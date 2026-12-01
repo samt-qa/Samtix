@@ -6,7 +6,7 @@
 
 **Lightweight, bilingual power tools for Windows, written in Rust.**
 
-Color Picker · Always on Top · Bulk Rename. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
+Color Picker · Always on Top · Bulk Rename · Clipboard. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
 
 [![CI](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml/badge.svg)](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8A1538.svg)](LICENSE)
@@ -41,6 +41,7 @@ Measured numbers and the method are in [docs/benchmarks.md](docs/benchmarks.md).
 | **Color Picker** | Pick any pixel on screen with a zoom loupe. The badge shows the value and the nearest color name (Arabic or English). Copies HEX, RGB, HSL, HSV, CMYK, CIELAB, Oklab, Oklch and 9 more formats, plus your own templates. An editor keeps your history (pin, delete), shows every format with a copy button, lighter and darker shades, and RGB/HSL sliders. Opens in 12–26 ms. | `Win+Shift+C` |
 | **Always on Top** | Pin the active window above all others, with a colored frame that follows it (the native DWM border on Windows 11 for thin frames). Theme, Windows accent or custom color; thickness, opacity, rounded corners, sound, excluded apps, and off during Game Mode. No hook is installed until something is pinned. | `Win+Ctrl+T` |
 | **Bulk Rename** | Search & replace (text or regex with groups), counters, date variables in English or Arabic, case changes, files/folders/subfolders. Live preview with a checkbox per item, conflicts shown in red with the reason, and Undo. Arabic-aware: remove tashkeel and tatweel, normalize hamza, taa marbuta and alef maqsura, convert ٠١٢ ↔ 012. Renames 10,000 files in about 1 s on an NTFS data drive. | “Rename with Samtix” in the Explorer context menu |
+| **Clipboard** | Searchable history of text, formatted text, images and copied files, in a native popup near the caret that opens in under 20 ms; type to filter (Arabic-aware), Enter pastes into the app you were in, Shift+Enter pastes plain text, pin or remove items. Skips anything an app marks private (password managers) and apps you exclude; history stays in memory unless you turn on encrypted saving. Paste stack: copy several things, then paste them one by one with Ctrl+V. Optional sync between your own PCs on the local network, paired with a 6-digit code and encrypted end to end (off by default, see [clipboard-sync.md](docs/clipboard-sync.md)). | `Win+Alt+V` (history) · `Win+Alt+C` (paste stack) |
 
 The settings window also has: start when you sign in, run as administrator, shortcut conflict detection (against other Samtix tools and other programs), settings backup and restore, and an update check. Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -140,7 +141,7 @@ crates/core          OS-independent: Module trait, settings + migrations, Fluent
 crates/platform      Platform traits + Windows implementation (Linux/macOS stubs)
 crates/color-core    Color conversions and formats (pure, unit-tested)
 crates/rename-core   Rename engine (pure, unit-tested)
-crates/modules/*     Color Picker, Always on Top, Bulk Rename
+crates/modules/*     Color Picker, Always on Top, Bulk Rename, Clipboard
 apps/runner          The always-running `samtix` process
 apps/settings        Settings window: Tauri 2 (src-tauri/) + React + TypeScript (src/); also hosts the rename UI (rename.html)
 apps/rename-ui       The rename window `samtix-rename` (Tauri 2, shares the settings frontend)
@@ -213,6 +214,7 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 | منتقي الألوان | التقط أي لون من الشاشة مع عدسة تكبير، واعرف اسم أقرب لون بالعربية أو الإنجليزية، وانسخه بالتنسيق الذي تريده (HEX وRGB وHSL وOklch و13 تنسيقًا آخر، أو قالبك الخاص). ومعه محرر يحفظ سجل الألوان مع التثبيت والحذف، ويعرض كل التنسيقات ودرجات أفتح وأغمق. يظهر خلال 12 إلى 26 مللي ثانية. | `Win+Shift+C` |
 | تثبيت النافذة فوق الكل | ثبّت النافذة النشطة فوق باقي النوافذ بإطار ملوّن يتبعها (حدود DWM الأصلية في ويندوز 11 للإطار الرفيع)، مع اختيار اللون والسماكة والشفافية واستثناء برامج معيّنة وإيقافها في وضع الألعاب. | `Win+Ctrl+T` |
 | إعادة التسمية بالجملة | بحث واستبدال (نص أو تعابير نمطية)، وعدّادات، وتواريخ بأسماء عربية أو إنجليزية، وتغيير حالة الأحرف، مع معاينة حيّة وتعارضات بالأحمر مع سببها، وتراجع. ومعها إزالة التشكيل والتطويل، وتوحيد الهمزات والتاء المربوطة والألف المقصورة، وتحويل الأرقام ٠١٢ ↔ 012. تعيد تسمية 10,000 ملف في نحو ثانية واحدة على قرص بيانات NTFS. | «إعادة التسمية بـ Samtix» من قائمة الزر الأيمن في المستكشف |
+| الحافظة | سجل قابل للبحث للنصوص والنصوص المنسّقة والصور والملفات المنسوخة، في نافذة صغيرة قرب المؤشر تظهر في أقل من 20 مللي ثانية؛ اكتب للتصفية (مع مراعاة العربية)، وEnter يلصق في البرنامج الذي كنت فيه، وShift+Enter يلصق نصًا عاديًا، مع التثبيت والحذف. يتجاهل ما يَسِمه البرنامج بأنه خاص (مديرو كلمات المرور) والبرامج التي تستثنيها، ويبقى السجل في الذاكرة ما لم تفعّل حفظه مشفّرًا. وحزمة اللصق: انسخ عدة أشياء ثم الصقها واحدًا تلو الآخر بـ Ctrl+V. ومزامنة اختيارية بين أجهزتك على الشبكة المحلية، تقترن برمز من 6 أرقام ومشفّرة من طرف إلى طرف (متوقفة افتراضيًا). | `Win+Alt+V` (السجل) · `Win+Alt+C` (حزمة اللصق) |
 
 وفي نافذة الإعدادات أيضًا: التشغيل عند تسجيل الدخول، والتشغيل كمسؤول، وكشف تعارض الاختصارات، والنسخ الاحتياطي والاستعادة، والبحث عن تحديثات.
 

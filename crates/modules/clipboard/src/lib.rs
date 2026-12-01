@@ -79,6 +79,17 @@ impl Clipboard {
         Self::default()
     }
 
+    /// Put items into the history directly (benchmarks and demos; the
+    /// real path is the clipboard listener).
+    #[doc(hidden)]
+    pub fn seed_history(&self, items: Vec<Content>) {
+        if let Some(Ok(mut s)) = self.shared.as_ref().map(|s| s.lock()) {
+            for c in items {
+                s.remember(c, Origin::Local);
+            }
+        }
+    }
+
     fn shared(&self) -> Result<&Shared> {
         self.shared
             .as_ref()

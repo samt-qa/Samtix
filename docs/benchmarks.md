@@ -143,3 +143,59 @@ chunk). Like the settings window it runs only while open. Five launches in a row
 per selected file, as Explorer may do) ended with **one** process and one window
 (debug build: 42 MB working set for the exe, plus WebView2 children).
 
+
+## Clipboard (2026-12-01)
+
+Release build, Rust 1.100.1. The runner itself could not be started for this
+measurement (another Samtix runner was running and the single-instance lock allows one
+per session), so a runner-like harness was measured instead: the same platform event
+loop and tray icon, with the Clipboard tool off or enabled with its default settings
+(history on and watching the clipboard, paste stack ready, sync off). Same sampling
+method as above (3 s wait, 10 s of `Get-Process`), two runs each:
+
+```powershell
+cargo build --release -p samtix-module-clipboard --example idle_cost
+target\release\examples\idle_cost.exe off   # or: on
+```
+
+| Metric | Tool off | Tool on (defaults) | Notes |
+|---|---|---|---|
+| Working set, idle | 10.3 MB | **10.4 MB** | listener window + two hotkeys |
+| Private bytes, idle | 1.7 MB | **1.7 MB** | empty history |
+| CPU time over 10 s idle | 0 ms | **0 ms** | no timer, no polling, no hook |
+| Threads | 4 | 4 | sync off: no network thread |
+
+| Popup | Result | Target |
+|---|---|---|
+| Hotkey → popup painted, 200 history items, Arabic UI (`idle_cost popup`, 5 runs) | **7.7–18.9 ms** (18.9, 9.6, 7.7, 8.2, 10.2) | < 150 ms ✅ |
+| `show_popup` alone, 30 rows (`popup_live`, LTR / RTL) | 14.8 ms / 7.2 ms | — |
+
+| Runner binary (`samtix.exe`, release) | Size |
+|---|---|
+| Before the Clipboard tool | 857 KB |
+| With it | 1,315 KB (+458 KB: Noise/X25519/ChaCha20/BLAKE2s, SPAKE2, PNG codec, popup) |
+
+Why a native popup: the popup is a plain Win32/GDI window created on the hotkey and
+destroyed on close, inside the runner. It needs no second process and no copy of the
+history outside the runner, and costs nothing while closed. A WebView2 popup would
+either stay resident (the settings window costs about 270 MB private with its WebView2
+children, Phase 1) or start a WebView on every press, which takes hundreds of ms.
+
+Memory while in use is bounded: the history is capped at the item limit and 64 MB
+in total (images kept as PNG plus a 48 px thumbnail; text over 4 MB is not recorded).
+With sync on, three more threads wait in the OS (UDP discovery, TCP accept, send queue)
+and use no CPU while idle. Sync was not measured live here, because listening on the
+network would raise the Windows Firewall prompt on the test machine.
+
+Clipboard capture itself (reading formats, privacy checks, paste) could not be timed on
+this machine: in the sandbox the tests ran in, `OpenClipboard` fails with
+`ERROR_ACCESS_DENIED` for every process. The capture and paste-stack paths are covered
+by the `#[ignore]` live tests below, which need a normal desktop session:
+
+```powershell
+cargo test -p samtix-platform clip_formats_live -- --ignored
+cargo test -p samtix-module-clipboard live_ -- --ignored --test-threads=1
+```
+
+They put their own test text on the clipboard and restore the previous text afterwards
+(other formats of what was there are lost).
