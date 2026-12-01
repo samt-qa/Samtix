@@ -1,0 +1,179 @@
+/* Quick Folders window. Builds on the settings stylesheet and the rename
+   window's `rn-` classes, with `qf-` classes. Logical properties only. */
+
+.qf-body {
+  display: grid;
+  grid-template-columns: minmax(340px, 46%) 1fr;
+  min-block-size: 0;
+}
+
+.qf-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-block-size: 0;
+  padding: 16px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--border);
+}
+
+.qf-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.qf-path {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Cascadia Mono", Consolas, ui-monospace, "IBM Plex Sans Arabic", monospace;
+  font-size: 0.9em;
+}
+
+.qf-muted {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: 0.88em;
+}
+
+.qf-editor-panel {
+  flex: 1;
+  min-block-size: 340px;
+}
+
+.qf-label {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.qf-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rn-panel .qf-select {
+  inline-size: auto;
+  max-inline-size: 100%;
+  min-block-size: 32px;
+}
+
+.qf-editor {
+  flex: 1;
+  min-block-size: 180px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.55;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+.qf-hint {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.qf-template-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qf-name-form {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.qf-name-form .rn-input {
+  flex: 1;
+  font-family: inherit;
+}
+
+.qf-preview-title {
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.qf-count-chip {
+  margin-inline-start: 8px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+.qf-table {
+  min-block-size: 200px;
+}
+
+.qf-line {
+  position: absolute;
+  inset-inline: 0;
+  block-size: 30px;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.qf-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 100%;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+
+.qf-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.qf-row[data-status="create"] .qf-name {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.qf-row[data-status="exists"] .qf-name {
+  color: var(--text-muted);
+}
+
+.qf-row[data-status="invalid"] .qf-name {
+  color: var(--error);
+}
+
+.qf-chip {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--text-muted);
+  font-size: 0.78em;
+}
+
+.qf-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qf-footer .rn-toggle {
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .qf-body {
+    grid-template-columns: 340px 1fr;
+  }
+}

@@ -255,9 +255,16 @@ function clean(text: string): string[] {
     .filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
 }
 
+/** Subfolder levels offered (0 = all), plus a deeper stored value. */
+function levelOptions(current: number): number[] {
+  const base = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  return base.includes(current) ? base : [...base, current];
+}
+
 export function RenamePage() {
   const { l10n } = useLocalization();
   const historyId = useId();
+  const levelsId = useId();
   return (
     <ModulePage id="rename">
       {(ctx) => (
@@ -269,6 +276,63 @@ export function RenamePage() {
               checked={bool(ctx.settings.context_menu)}
               onChange={(v) => ctx.update({ context_menu: v })}
             />
+          </Group>
+          <Group title={l10n.getString("rn-group-adding")}>
+            <SwitchRow
+              label={l10n.getString("rn-drag-drop")}
+              hint={l10n.getString("rn-drag-drop-hint")}
+              checked={ctx.settings.drag_drop !== false}
+              onChange={(v) => ctx.update({ drag_drop: v })}
+            />
+            <SwitchRow
+              label={l10n.getString("rn-paste")}
+              hint={l10n.getString("rn-paste-hint")}
+              checked={ctx.settings.paste !== false}
+              onChange={(v) => ctx.update({ paste: v })}
+            />
+            <Row
+              label={l10n.getString("rn-subfolder-levels")}
+              hint={l10n.getString("rn-subfolder-levels-hint")}
+              htmlFor={levelsId}
+            >
+              <Select
+                id={levelsId}
+                value={String(num(ctx.settings.subfolder_levels, 0))}
+                options={levelOptions(num(ctx.settings.subfolder_levels, 0)).map((n) => ({
+                  value: String(n),
+                  label:
+                    n === 0
+                      ? l10n.getString("rn-levels-all")
+                      : l10n.getString("rn-levels-count", { count: n }),
+                }))}
+                onChange={(v) => ctx.update({ subfolder_levels: Number(v) })}
+              />
+            </Row>
+          </Group>
+          <Group title={l10n.getString("rn-group-folders")}>
+            <SwitchRow
+              label={l10n.getString("rn-qf-enabled")}
+              hint={l10n.getString("rn-qf-enabled-hint")}
+              checked={ctx.settings.quick_folders !== false}
+              onChange={(v) => ctx.update({ quick_folders: v })}
+            />
+            {[
+              { key: "folders_context_menu", id: "rn-qf-context-menu", hint: "rn-qf-context-menu-hint" },
+              { key: "folders_series", id: "rn-qf-series" },
+              { key: "folders_templates", id: "rn-qf-templates", hint: "rn-qf-templates-hint" },
+              { key: "folders_paste", id: "rn-qf-paste" },
+              { key: "folders_copy_structure", id: "rn-qf-copy" },
+              { key: "folders_open_after", id: "rn-qf-open-after" },
+            ].map((s) => (
+              <SwitchRow
+                key={s.key}
+                label={l10n.getString(s.id)}
+                hint={s.hint ? l10n.getString(s.hint) : undefined}
+                checked={ctx.settings[s.key] !== false}
+                disabled={ctx.settings.quick_folders === false}
+                onChange={(v) => ctx.update({ [s.key]: v })}
+              />
+            ))}
           </Group>
           <Group title={l10n.getString("rn-group-history")}>
             <SwitchRow

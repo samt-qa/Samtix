@@ -220,6 +220,71 @@ fn filters_files_folders_subfolders() {
     );
 }
 
+#[test]
+fn subfolder_levels_limit_nested_items() {
+    // Selected folder d (0) > a.txt (1), s1 (1) > b.txt (2), s2 (2) > c.txt (3)
+    let mut items = vec![
+        Item::new("C:/", "d", true),
+        Item::new("C:/d", "a.txt", false),
+        Item::new("C:/d", "s1", true),
+        Item::new("C:/d/s1", "b.txt", false),
+        Item::new("C:/d/s1", "s2", true),
+        Item::new("C:/d/s1/s2", "c.txt", false),
+    ];
+    for (item, depth) in items.iter_mut().zip([0, 1, 1, 2, 2, 3]) {
+        item.depth = depth;
+    }
+    let base = opts("", "");
+    let st = |o: &Options| -> Vec<bool> {
+        preview(&items, o, &Limits::WINDOWS, none)
+            .expect("ok")
+            .into_iter()
+            .map(|p| p.status != Status::Excluded)
+            .collect()
+    };
+    let with = |levels: u32, sub: bool| Options {
+        subfolder_levels: levels,
+        include_subfolders: sub,
+        text_case: TextCase::Upper,
+        ..base.clone()
+    };
+    assert_eq!(st(&with(0, true)), [true; 6], "0 = all levels");
+    assert_eq!(st(&with(1, true)), [true, true, true, false, false, false]);
+    assert_eq!(st(&with(2, true)), [true, true, true, true, true, false]);
+    assert_eq!(st(&with(3, true)), [true; 6]);
+    assert_eq!(st(&with(99, true)), [true; 6]);
+    // Subfolders off wins over any level: only the selection itself.
+    assert_eq!(
+        st(&with(2, false)),
+        [true, false, false, false, false, false]
+    );
+}
+
+#[test]
+fn subfolder_levels_depth_rule() {
+    let o = Options {
+        subfolder_levels: 2,
+        ..Options::default()
+    };
+    assert!(o.includes_depth(0) && o.includes_depth(1) && o.includes_depth(2));
+    assert!(!o.includes_depth(3));
+    assert!(Options::default().includes_depth(130));
+    let off = Options {
+        include_subfolders: false,
+        ..Options::default()
+    };
+    assert!(off.includes_depth(0) && !off.includes_depth(1));
+}
+
+#[test]
+fn options_without_levels_still_load() {
+    // Options saved by 0.1.0 have no `subfolder_levels`: all levels.
+    let o: Options = serde_json::from_str(r#"{"search":"a","include_subfolders":true}"#)
+        .expect("old options parse");
+    assert_eq!(o.subfolder_levels, 0);
+    assert_eq!(o.search, "a");
+}
+
 // ---------------------------------------------------------------------------
 // Counter
 

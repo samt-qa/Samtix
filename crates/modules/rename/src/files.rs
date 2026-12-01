@@ -41,7 +41,7 @@ pub const MAX_ITEMS: usize = 200_000;
 
 /// Deepest folder level walked below a selected folder (like PowerRename's
 /// `MAX_PATH / 2` guard).
-const MAX_DEPTH: u32 = 130;
+pub const MAX_DEPTH: u32 = 130;
 
 pub fn local_time(t: SystemTime) -> LocalDateTime {
     let dt: chrono::DateTime<Local> = t.into();
@@ -66,15 +66,29 @@ fn item_for(path: &Path, meta: &fs::Metadata, depth: u32) -> Option<Item> {
     Some(item)
 }
 
-/// List the selected paths and, for folders, everything inside them
-/// (depth 1+). Order: each selection followed by its content, folder
-/// entries sorted by name. Unreadable entries are skipped. Duplicated
-/// selections are listed once.
+/// What [`scan_limited`] found.
+#[derive(Debug, Default)]
+pub struct Scan {
+    pub items: Vec<Item>,
+    /// More items existed than the limit allowed; the rest was left out.
+    pub truncated: bool,
+}
+
+/// [`scan_limited`] with the [`MAX_ITEMS`] limit.
 pub fn scan(selection: &[PathBuf]) -> Vec<Item> {
-    let mut out = Vec::new();
+    scan_limited(selection, MAX_ITEMS).items
+}
+
+/// List the selected paths and, for folders, everything inside them
+/// (depth 1+), at most `limit` items. Order: each selection followed by its
+/// content, folder entries sorted by name. Unreadable entries are skipped.
+/// Duplicated selections are listed once.
+pub fn scan_limited(selection: &[PathBuf], limit: usize) -> Scan {
+    let mut scan = Scan::default();
     let mut seen = HashSet::new();
     for path in selection {
-        if out.len() >= MAX_ITEMS {
+        if scan.items.len() >= limit {
+            scan.truncated = true;
             break;
         }
         let Ok(meta) = fs::symlink_metadata(path) else {
@@ -89,15 +103,15 @@ pub fn scan(selection: &[PathBuf]) -> Vec<Item> {
             continue; // a drive root has no name to rename
         };
         let is_dir = item.is_dir;
-        out.push(item);
+        scan.items.push(item);
         if is_dir && !meta.file_type().is_symlink() {
-            walk(path, 1, &mut out);
+            walk(path, 1, limit, &mut scan);
         }
     }
-    out
+    scan
 }
 
-fn walk(dir: &Path, depth: u32, out: &mut Vec<Item>) {
+fn walk(dir: &Path, depth: u32, limit: usize, scan: &mut Scan) {
     if depth > MAX_DEPTH {
         return;
     }
@@ -105,7 +119,8 @@ fn walk(dir: &Path, depth: u32, out: &mut Vec<Item>) {
     let mut entries: Vec<_> = rd.filter_map(Result::ok).collect();
     entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
     for e in entries {
-        if out.len() >= MAX_ITEMS {
+        if scan.items.len() >= limit {
+            scan.truncated = true;
             return;
         }
         let path = e.path();
@@ -116,11 +131,23 @@ fn walk(dir: &Path, depth: u32, out: &mut Vec<Item>) {
             continue;
         };
         let recurse = item.is_dir && !meta.file_type().is_symlink();
-        out.push(item);
+        scan.items.push(item);
         if recurse {
-            walk(&path, depth + 1, out);
+            walk(&path, depth + 1, limit, scan);
         }
     }
+}
+
+/// Paths in pasted text, one per line (surrounding spaces and quotes, as
+/// in File Explorer's "Copy as path", are removed). Only absolute paths that
+/// exist are kept, so ordinary text pastes nothing.
+pub fn paths_in_text(text: &str) -> Vec<PathBuf> {
+    text.lines()
+        .map(|l| l.trim().trim_matches('"').trim())
+        .filter(|l| !l.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute() && fs::symlink_metadata(p).is_ok())
+        .collect()
 }
 
 /// Names already present in folders, for conflict checks without a disk
@@ -275,6 +302,49 @@ mod tests {
         );
         assert!(items[0].is_dir);
         assert!(items[1].modified.is_some());
+    }
+
+    #[test]
+    fn scan_walks_deep_trees_and_respects_the_limit() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let root = t.path().join("root");
+        // root/l1/l2/l3/l4/l5 with one file per level.
+        let mut dir = root.clone();
+        for level in 1..=5 {
+            dir = dir.join(format!("l{level}"));
+            fs::create_dir_all(&dir).expect("mkdir");
+            touch(&dir.join(format!("f{level}.txt")), "x");
+        }
+        let all = scan_limited(std::slice::from_ref(&root), MAX_ITEMS);
+        assert!(!all.truncated);
+        assert_eq!(all.items.len(), 11); // root + 5 folders + 5 files
+        // l5 is at depth 5, the file inside it at depth 6.
+        assert_eq!(all.items.iter().map(|i| i.depth).max(), Some(6));
+        let deepest = all.items.iter().find(|i| i.name == "f5.txt").expect("f5");
+        assert_eq!(deepest.depth, 6);
+
+        let cut = scan_limited(std::slice::from_ref(&root), 4);
+        assert!(cut.truncated);
+        assert_eq!(cut.items.len(), 4);
+        let exact = scan_limited(std::slice::from_ref(&root), 11);
+        assert!(!exact.truncated, "nothing was left out");
+    }
+
+    #[test]
+    fn pasted_text_keeps_existing_absolute_paths() {
+        let t = tempfile::tempdir().expect("tempdir");
+        let a = t.path().join("a b.txt");
+        touch(&a, "a");
+        let d = t.path().join("dir");
+        fs::create_dir_all(&d).expect("mkdir");
+        let text = format!(
+            "  \"{}\"  \r\n{}\r\n\r\nhello world\nrelative.txt\n{}",
+            a.display(),
+            d.display(),
+            t.path().join("missing.txt").display()
+        );
+        assert_eq!(paths_in_text(&text), [a, d]);
+        assert!(paths_in_text("").is_empty());
     }
 
     #[test]

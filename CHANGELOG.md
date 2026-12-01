@@ -33,6 +33,35 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Samtix, and after a crash on the next start. Windows that draw their own transparency
   are left alone.
 
+#### Bulk Rename: adding items faster
+- Drop files and folders anywhere on the Bulk Rename window to add them; folders bring
+  everything inside them, however deeply nested. The window shows a drop zone while you
+  drag.
+- Paste with Ctrl+V (outside text boxes) or the new Paste button: adds files and folders
+  copied in File Explorer, or paths copied as text (one per line).
+- "Subfolder levels" (All, 1, 2, 3, …) next to "Items inside subfolders" limits how deep
+  inside the added folders items are renamed.
+- Folders in the list can be folded and unfolded, show how many items they contain, and
+  "Expand all" / "Collapse all" keep deep trees readable.
+- Large folders are read in the background with a "Reading folders…" note; you are told
+  when the 200,000-item limit leaves items out.
+- Settings: switches for drag and drop and for pasting, and the subfolder levels a new
+  rename starts with.
+
+#### Quick Folders: create many folders at once
+- A new "Create folders" window: type one folder per line and nest with indentation,
+  `/`, or cells pasted from Excel; expand series such as `Chapter {1..10}`, `{01..12}`,
+  `{a..e}`, Arabic letters, `{2025,2026}/{01..12}`; insert numbers, months, days, years
+  or today's date; start from built-in templates or save your own; copy the folder
+  structure (folders only) of an existing folder.
+- A live preview shows what will be created, what already exists, and why a name cannot
+  be used (invalid characters, reserved names, trailing dots or spaces, too long).
+- Ctrl+Enter creates, the folder can open afterwards, and Undo removes only the folders
+  it created that are still empty.
+- Open it with "Create folders here…" in the File Explorer context menu (on folders and
+  on the empty area of an open folder), or with "Create folders" in the Bulk Rename
+  window. Each part has its own switch in Settings; uninstalling removes the menu entry.
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

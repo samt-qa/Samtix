@@ -23,6 +23,14 @@ ru-group-include = Include
 ru-include-files = Files
 ru-include-folders = Folders
 ru-include-subfolders = Items inside subfolders
+ru-subfolder-levels = Subfolder levels
+ru-subfolder-levels-hint = 1 = only what is directly inside the folders you added.
+ru-levels-all = All levels
+ru-levels-count =
+    { $count ->
+        [one] { $count } level
+       *[other] { $count } levels
+    }
 
 ## Text case
 
@@ -79,6 +87,26 @@ ru-count-rename = To rename: { $count }
 ru-count-conflicts = Conflicts: { $count }
 ru-add-files = Add files
 ru-add-folder = Add folder
+ru-paste = Paste
+ru-create-folders = Create folders
+ru-create-folders-hint = Create many new folders at once
+ru-paste-hint = Add files and folders copied in File Explorer (Ctrl+V)
+ru-paste-empty = The clipboard has no files, folders or paths to add.
+ru-scanning = Reading folders…
+ru-limit-hit = The list holds at most { $limit } items, so some items were not added.
+ru-drop-title = Drop to add
+ru-drop-hint = Files and folders, with everything inside them
+ru-empty-drop = You can also drop files and folders here.
+ru-empty-paste = Or copy them in File Explorer and press Ctrl+V here.
+ru-expand = Expand
+ru-collapse = Collapse
+ru-expand-all = Expand all
+ru-collapse-all = Collapse all
+ru-folder-items =
+    { $count ->
+        [one] { $count } item inside
+       *[other] { $count } items inside
+    }
 ru-folder = Folder
 ru-file = File
 ru-empty = Right-click files or folders in File Explorer and choose “Rename with Samtix”, or add them here.

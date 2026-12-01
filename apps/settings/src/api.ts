@@ -184,7 +184,22 @@ function mockBridge(): Bridge {
       ghost_hotkey: "Win+Ctrl+G",
       ghost_opacity: 60,
     },
-    rename: { context_menu: true, remember_last: true, max_history: 20 },
+    rename: {
+      context_menu: true,
+      remember_last: true,
+      max_history: 20,
+      drag_drop: true,
+      paste: true,
+      subfolder_levels: 0,
+      quick_folders: true,
+      folders_context_menu: true,
+      folders_series: true,
+      folders_templates: true,
+      folder_templates: [],
+      folders_paste: true,
+      folders_copy_structure: true,
+      folders_open_after: true,
+    },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);

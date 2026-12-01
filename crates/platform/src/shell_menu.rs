@@ -9,9 +9,21 @@ use std::path::PathBuf;
 
 use crate::Result;
 
-/// One context-menu verb for files and folders.
+/// Where a verb appears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VerbTarget {
+    /// Right-click on files and folders (several at once).
+    #[default]
+    FilesAndFolders,
+    /// Right-click on one folder, or on the empty background of an open
+    /// folder (the path passed is that folder).
+    Folders,
+}
+
+/// One context-menu verb.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellVerb {
+    pub target: VerbTarget,
     /// Registry key name, e.g. `SamtixRename`. ASCII letters/digits only.
     pub key: String,
     /// Menu text.

@@ -5,6 +5,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Theme } from "../api";
@@ -34,6 +35,8 @@ export interface Options {
   include_files: boolean;
   include_folders: boolean;
   include_subfolders: boolean;
+  /** 0 = all levels; N = items at most N levels below an added folder. */
+  subfolder_levels: number;
   text_case: TextCase;
   time_source: "created" | "modified";
   date_names: "en" | "ar";
@@ -50,6 +53,7 @@ export const DEFAULT_OPTIONS: Options = {
   include_files: true,
   include_folders: true,
   include_subfolders: true,
+  subfolder_levels: 0,
   text_case: "none",
   time_source: "modified",
   date_names: "en",
@@ -99,10 +103,38 @@ export interface RunResult {
   can_undo: boolean;
 }
 
+/** Module settings from the settings window (`rename.json`). */
+export interface Prefs {
+  remember_last: boolean;
+  max_history: number;
+  drag_drop: boolean;
+  paste: boolean;
+  subfolder_levels: number;
+  /** Quick Folders is on: show "Create folders". */
+  quick_folders: boolean;
+}
+
+/** Answer to adding paths (dialog, drop, paste). */
+export interface AddResult {
+  items: ItemRow[];
+  /** Paths offered (0 = nothing to paste). */
+  found: number;
+  added: number;
+  /** The list limit was reached and some items were left out. */
+  truncated: boolean;
+  limit: number;
+}
+
+export type DragDrop =
+  | { type: "enter"; paths: string[] }
+  | { type: "over" }
+  | { type: "drop"; paths: string[] }
+  | { type: "leave" };
+
 export interface Startup {
   language: string;
   theme: Theme;
-  prefs: { remember_last: boolean; max_history: number };
+  prefs: Prefs;
   ui: { options: Options; search_history: string[]; replace_history: string[] };
   can_undo: boolean;
   items: ItemRow[];
@@ -111,7 +143,10 @@ export interface Startup {
 interface Bridge {
   startup(): Promise<Startup>;
   items(): Promise<ItemRow[]>;
-  addPaths(paths: string[]): Promise<ItemRow[]>;
+  addPaths(paths: string[]): Promise<AddResult>;
+  pastePaths(): Promise<AddResult>;
+  prefs(): Promise<Prefs>;
+  openFolders(target: string | null): Promise<void>;
   preview(options: Options, unchecked: number[]): Promise<PreviewResult>;
   apply(options: Options, unchecked: number[]): Promise<RunResult>;
   undo(): Promise<RunResult>;
@@ -122,6 +157,7 @@ interface Bridge {
   setTitle(title: string): Promise<void>;
   setWindowTheme(theme: Theme): Promise<void>;
   onItemsChanged(cb: () => void): Promise<() => void>;
+  onDragDrop(cb: (e: DragDrop) => void): Promise<() => void>;
 }
 
 const asList = (p: string | string[] | null): string[] =>
@@ -131,6 +167,9 @@ const tauriBridge: Bridge = {
   startup: () => invoke("startup"),
   items: () => invoke("items"),
   addPaths: (paths) => invoke("add_paths", { paths }),
+  pastePaths: () => invoke("paste_paths"),
+  prefs: () => invoke("prefs"),
+  openFolders: (target) => invoke("open_folders", { target }),
   preview: (options, unchecked) => invoke("preview", { options, unchecked }),
   apply: (options, unchecked) => invoke("apply", { options, unchecked }),
   undo: () => invoke("undo"),
@@ -145,6 +184,12 @@ const tauriBridge: Bridge = {
   setTitle: (title) => getCurrentWindow().setTitle(title),
   setWindowTheme: (theme) => getCurrentWindow().setTheme(theme === "system" ? null : theme),
   onItemsChanged: (cb) => listen("items-changed", () => cb()),
+  onDragDrop: (cb) =>
+    getCurrentWebview().onDragDropEvent((e) => {
+      const p = e.payload;
+      if (p.type === "enter" || p.type === "drop") cb({ type: p.type, paths: p.paths });
+      else cb({ type: p.type });
+    }),
 };
 
 // ---------------------------------------------------------------------------
@@ -158,6 +203,11 @@ function mockBridge(): Bridge {
     { name: "IMG_0002.JPG", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف", is_dir: false, depth: 1 },
     { name: "مُحَمَّد ٢٠٢٤.png", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف", is_dir: false, depth: 1 },
     { name: "notes.txt", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف", is_dir: false, depth: 1 },
+    { name: "اليوم الأول", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف", is_dir: true, depth: 1 },
+    { name: "IMG_0101.JPG", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف\\اليوم الأول", is_dir: false, depth: 2 },
+    { name: "الشاطئ", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف\\اليوم الأول", is_dir: true, depth: 2 },
+    { name: "IMG_0201.JPG", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف\\اليوم الأول\\الشاطئ", is_dir: false, depth: 3 },
+    { name: "IMG_0202.JPG", parent: "C:\\Users\\you\\Pictures\\رحلة الصيف\\اليوم الأول\\الشاطئ", is_dir: false, depth: 3 },
     ...Array.from({ length: 300 }, (_, i) => ({
       name: `DSC_${String(i + 10).padStart(4, "0")}.jpg`,
       parent: "C:\\Users\\you\\Pictures\\رحلة الصيف",
@@ -165,6 +215,40 @@ function mockBridge(): Bridge {
       depth: 1,
     })),
   ];
+  const prefs: Prefs = {
+    remember_last: true,
+    max_history: 20,
+    drag_drop: query.get("drop") !== "0",
+    paste: query.get("paste") !== "0",
+    subfolder_levels: 0,
+    quick_folders: query.get("folders") !== "0",
+  };
+  // Adding pretends to read a nested folder for a moment ("Reading folders…").
+  let added = 0;
+  const fakeAdd = async (paths: string[]): Promise<AddResult> => {
+    await new Promise((r) => setTimeout(r, 600));
+    const root = "C:\\Users\\you\\Desktop";
+    for (const p of paths) {
+      const name = p.split(/[\\/]/).pop() || p;
+      const dir = `${root}\\${name}`;
+      added++;
+      items = [
+        ...items,
+        { name, parent: root, is_dir: true, depth: 0 },
+        { name: `a ${added}.txt`, parent: dir, is_dir: false, depth: 1 },
+        { name: "sub", parent: dir, is_dir: true, depth: 1 },
+        { name: "deeper", parent: `${dir}\\sub`, is_dir: true, depth: 2 },
+        { name: `b ${added}.txt`, parent: `${dir}\\sub\\deeper`, is_dir: false, depth: 3 },
+      ];
+    }
+    return {
+      items,
+      found: paths.length,
+      added: paths.length * 5,
+      truncated: query.get("limit") === "1" && paths.length > 0,
+      limit: 200000,
+    };
+  };
   const renameOne = (name: string, o: Options, index: number): string | null => {
     if (!o.search) return null;
     let re: RegExp;
@@ -189,7 +273,7 @@ function mockBridge(): Bridge {
     startup: async () => ({
       language: query.get("lang") ?? "ar",
       theme: (query.get("theme") as Theme | null) ?? "system",
-      prefs: { remember_last: true, max_history: 20 },
+      prefs,
       ui: {
         options: { ...DEFAULT_OPTIONS, search: "IMG_", replace: "photo_${start=1,padding=3}" },
         search_history: ["IMG_", "DSC_"],
@@ -199,7 +283,12 @@ function mockBridge(): Bridge {
       items,
     }),
     items: async () => items,
-    addPaths: async () => items,
+    addPaths: fakeAdd,
+    pastePaths: () => fakeAdd(query.get("clip") === "0" ? [] : ["Pasted folder"]),
+    prefs: async () => prefs,
+    openFolders: async (target) => {
+      window.open(`folders.html?lang=${query.get("lang") ?? "ar"}&target=${encodeURIComponent(target ?? "")}`);
+    },
     preview: async (o, unchecked) => {
       const off = new Set(unchecked);
       let index = 0;
@@ -243,6 +332,33 @@ function mockBridge(): Bridge {
     },
     setWindowTheme: ok,
     onItemsChanged: async () => () => {},
+    // HTML drag events stand in for the webview's native drag and drop.
+    onDragDrop: async (cb) => {
+      let depth = 0;
+      const enter = (e: DragEvent) => {
+        e.preventDefault();
+        if (depth++ === 0) cb({ type: "enter", paths: [] });
+      };
+      const over = (e: DragEvent) => e.preventDefault();
+      const leave = () => {
+        if (--depth === 0) cb({ type: "leave" });
+      };
+      const drop = (e: DragEvent) => {
+        e.preventDefault();
+        depth = 0;
+        cb({ type: "drop", paths: [...(e.dataTransfer?.files ?? [])].map((f) => f.name) });
+      };
+      window.addEventListener("dragenter", enter);
+      window.addEventListener("dragover", over);
+      window.addEventListener("dragleave", leave);
+      window.addEventListener("drop", drop);
+      return () => {
+        window.removeEventListener("dragenter", enter);
+        window.removeEventListener("dragover", over);
+        window.removeEventListener("dragleave", leave);
+        window.removeEventListener("drop", drop);
+      };
+    },
   };
 }
 

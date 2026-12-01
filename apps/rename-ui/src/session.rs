@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use samtix_core::settings::{SettingsStore, Theme, write_json_atomic};
-use samtix_module_rename::files::{self, NameCache};
+use samtix_module_rename::files::{self, MAX_DEPTH, MAX_ITEMS, NameCache, Scan};
 use samtix_module_rename::{ID, JOURNAL_FILE, UI_STATE_FILE, default_settings};
 use samtix_rename_core::{
     Item, Journal, Limits, Options, Outcome, Preview, RenameOp, Status, preview,
@@ -34,21 +34,57 @@ pub struct UiState {
 pub struct Prefs {
     pub remember_last: bool,
     pub max_history: usize,
+    /// Dropping files and folders on the window adds them.
+    pub drag_drop: bool,
+    /// Ctrl+V and the "Paste" button add what the clipboard holds.
+    pub paste: bool,
+    /// "Subfolder levels" a new rename starts with (0 = all).
+    pub subfolder_levels: u32,
+    /// The "Create folders" button (Quick Folders is on).
+    pub quick_folders: bool,
 }
 
 impl Prefs {
     fn from_settings(v: &Value) -> Self {
+        let flag = |key: &str| v.get(key).and_then(Value::as_bool).unwrap_or(true);
         Self {
-            remember_last: v
-                .get("remember_last")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
+            remember_last: flag("remember_last"),
             max_history: v
                 .get("max_history")
                 .and_then(Value::as_u64)
                 .map_or(20, |n| usize::try_from(n.min(100)).unwrap_or(20)),
+            drag_drop: flag("drag_drop"),
+            paste: flag("paste"),
+            subfolder_levels: v
+                .get("subfolder_levels")
+                .and_then(Value::as_u64)
+                .map_or(0, |n| {
+                    u32::try_from(n.min(u64::from(MAX_DEPTH))).unwrap_or(0)
+                }),
+            quick_folders: flag("quick_folders"),
         }
     }
+
+    /// Options of a fresh rename (nothing remembered).
+    fn default_options(self) -> Options {
+        Options {
+            subfolder_levels: self.subfolder_levels,
+            ..Options::default()
+        }
+    }
+}
+
+/// Answer to adding paths (dialog, drop, paste).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AddResult {
+    pub items: Vec<ItemRow>,
+    /// Paths that were offered (for "nothing to paste").
+    pub found: usize,
+    /// Items newly listed.
+    pub added: usize,
+    /// The list reached [`MAX_ITEMS`] and some items were left out.
+    pub truncated: bool,
+    pub limit: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -177,26 +213,54 @@ impl Session {
         matches!(files::load_journal(&self.journal_path()), Ok(Some(_)))
     }
 
-    /// Add paths (from the command line or another Explorer launch).
-    /// Returns whether anything new was listed.
-    pub fn add_paths(&mut self, paths: Vec<PathBuf>) -> bool {
+    /// The paths in `paths` that are not selected yet (each once).
+    pub fn fresh_paths(&self, paths: Vec<PathBuf>) -> Vec<PathBuf> {
         let mut known: HashSet<String> = self.selection.iter().map(|p| dedupe_key(p)).collect();
-        let fresh: Vec<PathBuf> = paths
+        paths
             .into_iter()
             .filter(|p| known.insert(dedupe_key(p)))
-            .collect();
+            .collect()
+    }
+
+    /// How many more items the list may hold.
+    pub fn room(&self) -> usize {
+        MAX_ITEMS.saturating_sub(self.items.len())
+    }
+
+    /// Add what [`files::scan_limited`] found for `fresh` (from
+    /// [`Self::fresh_paths`]). The scan runs without the session lock, so
+    /// paths and items another add listed meanwhile are skipped here.
+    /// Returns the number of new items and whether the limit cut the list.
+    pub fn merge(&mut self, fresh: Vec<PathBuf>, scan: Scan) -> (usize, bool) {
+        let fresh = self.fresh_paths(fresh);
         if fresh.is_empty() {
-            return false;
+            return (0, false);
         }
         let listed: HashSet<PathBuf> = self.items.iter().map(Item::path).collect();
-        let new_items: Vec<Item> = files::scan(&fresh)
+        let room = self.room();
+        let mut new_items: Vec<Item> = scan
+            .items
             .into_iter()
             .filter(|i| !listed.contains(&i.path()))
             .collect();
+        let truncated = scan.truncated || new_items.len() > room;
+        new_items.truncate(room);
         self.selection.extend(fresh);
-        let added = !new_items.is_empty();
+        let added = new_items.len();
         self.items.extend(new_items);
-        added
+        (added, truncated)
+    }
+
+    /// Add paths (from the command line or another Explorer launch),
+    /// scanning while the session is borrowed. Returns whether anything new
+    /// was listed.
+    pub fn add_paths(&mut self, paths: Vec<PathBuf>) -> bool {
+        let fresh = self.fresh_paths(paths);
+        if fresh.is_empty() {
+            return false;
+        }
+        let scan = files::scan_limited(&fresh, self.room());
+        self.merge(fresh, scan).0 > 0
     }
 
     pub fn rows(&self) -> Vec<ItemRow> {
@@ -294,8 +358,8 @@ impl Session {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
-        if !prefs.remember_last {
-            ui.options = Options::default();
+        if !prefs.remember_last || !self.ui_path().exists() {
+            ui.options = prefs.default_options();
         }
         ui.search_history.truncate(prefs.max_history);
         ui.replace_history.truncate(prefs.max_history);
@@ -310,7 +374,7 @@ impl Session {
         ui.options = if prefs.remember_last {
             opts.clone()
         } else {
-            Options::default()
+            prefs.default_options()
         };
         if add_history {
             push_history(&mut ui.search_history, &opts.search, prefs.max_history);
@@ -448,6 +512,64 @@ mod tests {
             Prefs::from_settings(&serde_json::json!({"remember_last": false, "max_history": 500}));
         assert!(!p.remember_last);
         assert_eq!(p.max_history, 100);
+        // New switches default to on, levels to "all".
+        assert!(p.drag_drop && p.paste);
+        assert_eq!(p.subfolder_levels, 0);
+        let p = Prefs::from_settings(&serde_json::json!({
+            "drag_drop": false, "paste": false, "subfolder_levels": 9999
+        }));
+        assert!(!p.drag_drop && !p.paste);
+        assert_eq!(p.subfolder_levels, MAX_DEPTH);
+        assert_eq!(
+            Prefs::from_settings(&default_settings()),
+            Prefs {
+                remember_last: true,
+                max_history: 20,
+                drag_drop: true,
+                paste: true,
+                subfolder_levels: 0,
+                quick_folders: true
+            }
+        );
+    }
+
+    #[test]
+    fn default_levels_apply_to_fresh_options() {
+        let (_t, cfg, data) = setup();
+        fs::create_dir_all(&cfg).expect("mkdir");
+        let mut settings = default_settings();
+        settings["subfolder_levels"] = 2.into();
+        SettingsStore::new(&cfg)
+            .save_module(ID, &settings, 1)
+            .expect("save settings");
+        let s = Session::new(cfg.clone(), vec![data]);
+        // Nothing remembered yet: the default from the settings window.
+        assert_eq!(s.startup().ui.options.subfolder_levels, 2);
+        // Once options are remembered, they win.
+        let o = Options {
+            subfolder_levels: 1,
+            ..Options::default()
+        };
+        s.remember(&o, false);
+        assert_eq!(s.startup().ui.options.subfolder_levels, 1);
+    }
+
+    #[test]
+    fn merge_after_unlocked_scan() {
+        let (_t, cfg, data) = setup();
+        let mut s = Session::new(cfg, vec![data.join("a 1.txt")]);
+        let fresh = s.fresh_paths(vec![data.join("Sub"), data.join("a 1.txt")]);
+        assert_eq!(fresh, [data.join("Sub")]);
+        let scan = files::scan_limited(&fresh, s.room());
+        // Another add listed the same folder meanwhile: merged once.
+        assert!(s.add_paths(vec![data.join("Sub")]));
+        assert_eq!(s.merge(fresh, scan), (0, false));
+        assert_eq!(s.rows().len(), 3);
+        // A cut scan is reported.
+        let fresh = s.fresh_paths(vec![data.clone()]);
+        let scan = files::scan_limited(&fresh, 1);
+        assert!(scan.truncated);
+        assert_eq!(s.merge(fresh, scan), (1, true));
     }
 
     #[test]
