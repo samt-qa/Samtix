@@ -7,18 +7,20 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
-- Installer (`Samtix-<version>-x64-setup.exe`), installs for the current user without administrator rights.
-- Portable zip (`Samtix-<version>-x64-portable.zip`): run `samtix.exe` from any folder, settings are kept in a `data` folder next to it.
-- winget package `Samt.Samtix` (available once accepted into winget-pkgs).
-- Changelog, refreshed README and screenshots, and a guide for adding a new tool ([docs/adding-a-module.md](docs/adding-a-module.md)).
-
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a
 settings window in Arabic and English.
 
 ### Added
+
+#### Install
+- Installer (`Samtix-0.1.0-x64-setup.exe`) in English and Arabic. Installs for the current
+  user without administrator rights; uninstalling removes everything Samtix registered
+  and asks before deleting your settings.
+- Portable zip (`Samtix-0.1.0-x64-portable.zip`): run `samtix.exe` from any folder, settings
+  are kept in a `data` folder next to it.
+- winget package `Samt.Samtix` (available once accepted into winget-pkgs).
 
 #### Samtix in the background
 - A small native process (`samtix.exe`) in the notification area: about 11 MB of memory
@@ -55,8 +57,8 @@ settings window in Arabic and English.
 
 #### Always on Top (`Win+Ctrl+T`)
 - Pin the active window above all others, and press again to unpin.
-- A colored frame follows the pinned window. On Windows 11, thin frames use the window's
-  own border. Choose the theme color, the Windows accent color or a custom color, plus
+- A colored frame with smooth, rounded corners follows the pinned window and joins it
+  without a gap. On Windows 11, thin frames use the window's own border. Choose the theme color, the Windows accent color or a custom color, plus
   thickness, opacity and rounded corners.
 - Optional sound, a list of excluded apps, and an option to stay off during Game Mode.
 - Windows pinned before a crash are taken back on the next start, and everything is
@@ -85,6 +87,9 @@ settings window in Arabic and English.
 - Bulk Rename does not yet appear in the Windows 11 compact context menu, and does not
   support image metadata variables or regex look-around.
 - Windows only for now. Linux and macOS are planned.
+- The files are not code-signed yet, so Windows SmartScreen may warn the first time you
+  run the installer. Choose "More info" then "Run anyway", and compare the file with
+  `SHA256SUMS.txt`.
 
 [Unreleased]: https://github.com/samt-qa/Samtix/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/samt-qa/Samtix/releases/tag/v0.1.0
