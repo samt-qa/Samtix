@@ -18,12 +18,16 @@ const base = (size: number) => ({
   focusable: false,
 });
 
-/** Same mark as `samtix_core::brand::render_icon_rgba` and the app icon. */
+/** The app icon (`src-tauri/icons/icon.svg`) with flat colors; the tray uses its small variant. */
 export function BrandMark({ size = 28 }: P) {
   return (
     <svg width={size} height={size} viewBox="0 0 1024 1024" aria-hidden focusable={false}>
-      <rect width="1024" height="1024" rx="225" fill="#8A1538" />
-      <polygon points="512,164 717,819 641,819 512,676 383,819 307,819" fill="#D4B465" />
+      <rect x="32" y="32" width="960" height="960" rx="216" fill="#8A1538" />
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M352 816 L512 656 L672 816" stroke="#F4F4F5" strokeOpacity={0.5} strokeWidth={96} />
+        <path d="M224 720 L512 432 L800 720" stroke="#F4F4F5" strokeWidth={128} />
+      </g>
+      <polygon points="512,136 600,224 512,312 424,224" fill="#D4B465" />
     </svg>
   );
 }

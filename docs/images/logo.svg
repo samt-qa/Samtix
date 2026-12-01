@@ -1,5 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Same mark as samt_core::brand::render_icon_rgba: burgundy rounded square, gold needle. -->
-  <rect width="1024" height="1024" rx="225" fill="#8A1538"/>
-  <polygon points="512,164 717,819 641,819 512,676 383,819 307,819" fill="#D4B465"/>
+  <!-- Samtix mark: a heading (chevron) climbing along a path toward a guiding star (gold diamond).
+       Samt (سَمْت) is the bearing a traveller holds, the way desert and sea navigators steered by a star.
+       Keep in sync with icon-small.svg (16-24 px) and samtix_core::brand::render_icon_rgba (tray). -->
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="32" x2="0" y2="992">
+      <stop offset="0" stop-color="#A3214A"/>
+      <stop offset="1" stop-color="#71102D"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8CF88"/>
+      <stop offset="1" stop-color="#B8963E"/>
+    </linearGradient>
+    <clipPath id="right"><rect x="512" y="0" width="512" height="1024"/></clipPath>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#bg)"/>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#sheen)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M224 720 L512 432 L800 720" stroke="#4E0A1F" stroke-opacity=".3" stroke-width="128" transform="translate(0 20)"/>
+    <path d="M352 816 L512 656 L672 816" stroke="#F4F4F5" stroke-opacity=".5" stroke-width="96"/>
+    <path d="M224 720 L512 432 L800 720" stroke="#FFFFFF" stroke-width="128"/>
+    <path d="M224 720 L512 432 L800 720" stroke="#DCD7DD" stroke-width="128" clip-path="url(#right)"/>
+  </g>
+  <polygon points="512,136 600,224 512,312 424,224" fill="url(#gold)" stroke="url(#gold)" stroke-width="16" stroke-linejoin="round"/>
 </svg>

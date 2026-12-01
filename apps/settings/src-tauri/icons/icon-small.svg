@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Small-size Samtix mark (16-24 px, tray): heading and guiding star only, flat colors.
+       Matches samtix_core::brand::render_icon_rgba. -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#8A1538"/>
+  <path d="M224 736 L512 448 L800 736" fill="none" stroke="#F4F4F5" stroke-width="160" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="512,128 624,240 512,352 400,240" fill="#D4B465"/>
+</svg>

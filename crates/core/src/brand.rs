@@ -59,60 +59,69 @@ pub const fn rgb_parts(c: Rgb) -> (u8, u8, u8) {
 }
 
 /// Render the app mark at `size`×`size` as straight-alpha RGBA bytes:
-/// a burgundy rounded square with a gold "samt" (bearing) needle.
-/// Drawn in code so the tray icon is sharp at every DPI without asset files.
+/// a burgundy rounded square with a light heading chevron (the "samt", a path
+/// or bearing) under a gold guiding star. This is the small-size variant of
+/// the app icon (`apps/settings/src-tauri/icons/icon-small.svg`), in the same
+/// 1024-unit geometry, drawn in code so the tray icon is sharp at every DPI
+/// without asset files.
 pub fn render_icon_rgba(size: u32) -> Vec<u8> {
     const SS: u32 = 4; // supersampling per axis
-    let s = size as f32;
+    let unit = 1024.0 / size as f32; // icon units per pixel
     let (pr, pg, pb) = rgb_parts(LIGHT.primary);
+    let (wr, wg, wb) = rgb_parts(LIGHT.surface);
     let (ar, ag, ab) = rgb_parts(DARK.accent);
-    let radius = s * 0.22;
-    // Needle: triangle from the top-centre down to a base above the bottom.
-    let (tip_y, base_y, half_w) = (s * 0.16, s * 0.80, s * 0.20);
-    let cx = s / 2.0;
 
-    let in_rounded_square = |x: f32, y: f32| {
-        let dx = (radius - x).max(x - (s - radius)).max(0.0);
-        let dy = (radius - y).max(y - (s - radius)).max(0.0);
-        dx * dx + dy * dy <= radius * radius
+    // Rounded square: 32..992 with corner radius 216.
+    let in_tile = |x: f32, y: f32| {
+        let (lo, hi, r) = (32.0 + 216.0, 992.0 - 216.0, 216.0);
+        let dx = (lo - x).max(x - hi).max(0.0);
+        let dy = (lo - y).max(y - hi).max(0.0);
+        dx * dx + dy * dy <= r * r
     };
-    let in_needle = |x: f32, y: f32| {
-        if y < tip_y || y > base_y {
-            return false;
-        }
-        let t = (y - tip_y) / (base_y - tip_y);
-        // Concave base ("arrowhead") reads better than a flat triangle.
-        let w = half_w * t;
-        let notch = (base_y - y) < s * 0.14 && (x - cx).abs() < (s * 0.14 - (base_y - y)) * 0.9;
-        (x - cx).abs() <= w && !notch
+    // Distance from (x, y) to segment a-b.
+    let seg = |x: f32, y: f32, (ax, ay): (f32, f32), (bx, by): (f32, f32)| {
+        let (vx, vy) = (bx - ax, by - ay);
+        let t = (((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)).clamp(0.0, 1.0);
+        ((x - ax - t * vx).powi(2) + (y - ay - t * vy).powi(2)).sqrt()
     };
+    // Heading chevron: (224,736) -> (512,448) -> (800,736), stroke 160 wide,
+    // round caps and join.
+    let in_chevron = |x: f32, y: f32| {
+        let apex = (512.0, 448.0);
+        seg(x, y, (224.0, 736.0), apex).min(seg(x, y, apex, (800.0, 736.0))) <= 80.0
+    };
+    // Guiding star: diamond centred at (512,240), half-diagonal 112.
+    let in_star = |x: f32, y: f32| (x - 512.0).abs() + (y - 240.0).abs() <= 112.0;
 
     let mut out = vec![0u8; (size * size * 4) as usize];
     for py in 0..size {
         for px in 0..size {
-            let (mut cover, mut gold) = (0u32, 0u32);
+            let (mut cover, mut white, mut gold) = (0u32, 0u32, 0u32);
             for sy in 0..SS {
                 for sx in 0..SS {
-                    let x = px as f32 + (sx as f32 + 0.5) / SS as f32;
-                    let y = py as f32 + (sy as f32 + 0.5) / SS as f32;
-                    if in_rounded_square(x, y) {
+                    let x = (px as f32 + (sx as f32 + 0.5) / SS as f32) * unit;
+                    let y = (py as f32 + (sy as f32 + 0.5) / SS as f32) * unit;
+                    if in_tile(x, y) {
                         cover += 1;
-                        if in_needle(x, y) {
+                        if in_star(x, y) {
                             gold += 1;
+                        } else if in_chevron(x, y) {
+                            white += 1;
                         }
                     }
                 }
             }
-            let i = ((py * size + px) * 4) as usize;
             if cover == 0 {
                 continue;
             }
-            let mix = |a: u8, b: u8| {
-                ((u32::from(a) * (cover - gold) + u32::from(b) * gold) / cover) as u8
+            let base = cover - white - gold;
+            let mix = |p: u8, w: u8, a: u8| {
+                ((u32::from(p) * base + u32::from(w) * white + u32::from(a) * gold) / cover) as u8
             };
-            out[i] = mix(pr, ar);
-            out[i + 1] = mix(pg, ag);
-            out[i + 2] = mix(pb, ab);
+            let i = ((py * size + px) * 4) as usize;
+            out[i] = mix(pr, wr, ar);
+            out[i + 1] = mix(pg, wg, ag);
+            out[i + 2] = mix(pb, wb, ab);
             out[i + 3] = (cover * 255 / (SS * SS)) as u8;
         }
     }
