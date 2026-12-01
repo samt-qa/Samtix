@@ -369,10 +369,7 @@ impl Module for AlwaysOnTop {
             .and_then(Value::as_str)
             .and_then(|s| s.parse().ok())
             .or_else(|| DEFAULT_HOTKEY.parse().ok())
-            .map(|hotkey| HotkeyBinding {
-                action: ACTION_TOGGLE,
-                hotkey,
-            })
+            .map(|hotkey| HotkeyBinding::new(ACTION_TOGGLE, hotkey))
             .into_iter()
             .collect()
     }

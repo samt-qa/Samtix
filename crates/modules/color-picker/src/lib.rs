@@ -239,10 +239,7 @@ impl Module for ColorPicker {
 
     fn hotkeys(&self, settings: &Value) -> Vec<HotkeyBinding> {
         hotkey_from(settings, DEFAULT_HOTKEY)
-            .map(|hotkey| HotkeyBinding {
-                action: ACTION_ACTIVATE,
-                hotkey,
-            })
+            .map(|hotkey| HotkeyBinding::new(ACTION_ACTIVATE, hotkey))
             .into_iter()
             .collect()
     }
