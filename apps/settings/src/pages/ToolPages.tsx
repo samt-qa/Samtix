@@ -67,6 +67,12 @@ export function ColorPickerPage(props: { onOpenEditor: () => void }) {
                   onChange={(v) => ctx.update({ history_length: v })}
                 />
               </Row>
+              <SwitchRow
+                label={l10n.getString("cp-show-contrast")}
+                hint={l10n.getString("cp-show-contrast-hint")}
+                checked={ctx.settings.show_contrast_checker !== false}
+                onChange={(v) => ctx.update({ show_contrast_checker: v })}
+              />
               <OpenEditorRow onOpen={props.onOpenEditor} />
             </Group>
             <FormatsGroup settings={ctx.settings} update={ctx.update} />

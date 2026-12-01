@@ -7,6 +7,23 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+#### Color Picker
+- Developer copy formats, each with its own switch in the format list (off until you
+  turn them on): **CSS oklch** (`oklch(68.78% 0.133 35.78)`, valid CSS Color 4 syntax),
+  **Tailwind** (the nearest class of the default palette, e.g. `red-400`, picked by the
+  smallest Oklab difference), **Tailwind exact** (the arbitrary value `[#E07A5F]`, for
+  when the nearest class is not close enough), **SwiftUI**
+  (`Color(red: 0.878, green: 0.478, blue: 0.373)`) and **Flutter / Compose**
+  (`Color(0xFFE07A5F)`, the same code in Flutter and Jetpack Compose).
+- Custom formats accept `%Tw` (nearest Tailwind class) and the `t` formatter (0–1 with
+  three decimals, e.g. `%Ret`).
+- Contrast checker in the color editor: text and background colors (the selected color,
+  white, black or any color), the WCAG 2 contrast ratio, AA and AAA results for normal
+  and large text, a live text sample and a swap button. Turn it off with "Show the
+  contrast checker" on the Color Picker page.
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

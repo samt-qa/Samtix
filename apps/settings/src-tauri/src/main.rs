@@ -67,6 +67,7 @@ fn main() -> anyhow::Result<()> {
             color::color_info,
             color::color_from_hsl,
             color::color_preview,
+            color::color_contrast,
             color::copy_text,
         ])
         .setup(|app| {

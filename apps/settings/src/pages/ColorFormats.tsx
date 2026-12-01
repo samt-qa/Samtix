@@ -8,27 +8,10 @@
 import { useLocalization } from "@fluent/react";
 import { useEffect, useId, useState } from "react";
 import { api, type Settings } from "../api";
+import { BUILTIN_FORMATS } from "../colorFormats";
 import { Button, Group, Row, Switch } from "../components/Controls";
 
-export const BUILTIN_FORMATS = [
-  "HEX",
-  "RGB",
-  "HSL",
-  "HSV",
-  "HSB",
-  "HSI",
-  "HWB",
-  "CMYK",
-  "CIELAB",
-  "CIEXYZ",
-  "Oklab",
-  "Oklch",
-  "NCol",
-  "Decimal",
-  "VEC4",
-  "BGR",
-  "HEX Int",
-];
+export { BUILTIN_FORMATS };
 
 const SAMPLE_COLOR = "#8A1538";
 
