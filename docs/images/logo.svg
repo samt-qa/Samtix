@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Same mark as samt_core::brand::render_icon_rgba: burgundy rounded square, gold needle. -->
+  <rect width="1024" height="1024" rx="225" fill="#8A1538"/>
+  <polygon points="512,164 717,819 641,819 512,676 383,819 307,819" fill="#D4B465"/>
+</svg>
