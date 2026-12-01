@@ -2936,6 +2936,9 @@ dependencies = [
 [[package]]
 name = "samtix-color-core"
 version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "samtix-core"
@@ -2962,8 +2965,12 @@ dependencies = [
 name = "samtix-module-color-picker"
 version = "0.1.0"
 dependencies = [
+ "samtix-color-core",
  "samtix-core",
+ "samtix-platform",
+ "serde",
  "serde_json",
+ "tempfile",
  "tracing",
 ]
 
@@ -2997,6 +3004,7 @@ name = "samtix-settings"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "samtix-color-core",
  "samtix-core",
  "samtix-module-always-on-top",
  "samtix-module-color-picker",

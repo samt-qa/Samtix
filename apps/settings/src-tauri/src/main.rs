@@ -8,6 +8,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod backend;
+mod color;
 mod commands;
 
 use std::sync::Mutex;
@@ -61,6 +62,12 @@ fn main() -> anyhow::Result<()> {
             commands::export_settings,
             commands::import_settings,
             commands::start_runner,
+            color::color_history,
+            color::color_history_edit,
+            color::color_info,
+            color::color_from_hsl,
+            color::color_preview,
+            color::copy_text,
         ])
         .setup(|app| {
             // The window starts hidden and the UI shows it after the first

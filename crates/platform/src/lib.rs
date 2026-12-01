@@ -8,6 +8,7 @@
 
 pub mod ipc;
 pub mod menu;
+pub mod picker;
 pub mod pin;
 mod types;
 

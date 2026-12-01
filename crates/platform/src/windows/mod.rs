@@ -9,6 +9,8 @@
 
 pub(crate) mod always_on_top;
 mod autostart;
+mod clipboard;
+pub(crate) mod color_picker;
 mod event_loop;
 mod icon;
 mod instance;
