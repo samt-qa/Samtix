@@ -823,6 +823,65 @@ mod tests {
         }
     }
 
+    /// Idle memory of the real event loop with the four utility modules on
+    /// or off (`SAMTIX_BENCH=on|off`). The older tools stay off so their
+    /// hotkeys never clash with an installed Samtix. Settings live in a temp
+    /// folder. Run:
+    /// `cargo test -p samtix --release default_idle_memory -- --ignored --nocapture`
+    #[test]
+    #[ignore = "live: runs the Windows event loop for ~14 s and samples memory"]
+    fn default_idle_memory() {
+        let on = std::env::var("SAMTIX_BENCH").is_ok_and(|v| v == "on");
+        let dir = std::env::temp_dir().join(format!("samtix-bench-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = SettingsStore::new(&dir);
+        let mut general = GeneralSettings::default();
+        for m in builtin_modules() {
+            let new = ["undo_close", "disk_map", "port_inspector", "timers"].contains(&m.id());
+            general.modules.insert(m.id().to_owned(), new && on);
+        }
+        use samtix_platform::EventLoop;
+        let mut platform = samtix_platform::NativePlatform::new().expect("platform");
+        let proxy = platform.proxy();
+        let pid = std::process::id();
+        let sampler = std::thread::spawn(move || {
+            let sample = || {
+                let out = std::process::Command::new("powershell")
+                    .args([
+                        "-NoProfile",
+                        "-Command",
+                        &format!(
+                            "$p = Get-Process -Id {pid}; '{{0:N1}} MB ws, {{1:N1}} MB private, {{2}} ms cpu, {{3}} threads' -f ($p.WorkingSet64/1MB), ($p.PrivateMemorySize64/1MB), [int]$p.TotalProcessorTime.TotalMilliseconds, $p.Threads.Count"
+                        ),
+                    ])
+                    .output()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+                    .unwrap_or_default();
+                out
+            };
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let a = sample();
+            std::thread::sleep(std::time::Duration::from_secs(10));
+            let b = sample();
+            let _ = proxy.send(Event::Ipc(IpcMessage::Quit));
+            (a, b)
+        });
+        let mut app = App::new(store, general, builtin_modules());
+        app.start(&mut platform);
+        eprintln!("active: {:?}", app.active_ids());
+        platform
+            .run(&mut |p, ev| app.handle(p, ev))
+            .expect("event loop");
+        app.shutdown(&mut platform);
+        let (a, b) = sampler.join().expect("sampler");
+        eprintln!(
+            "modules {}: after 3 s: {a}\nmodules {}: after 13 s: {b}",
+            if on { "on" } else { "off" },
+            if on { "on" } else { "off" }
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn default_hotkeys_are_distinct() {
         let mut seen = Vec::new();

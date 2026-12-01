@@ -7,6 +7,34 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Undo Close Window** (استرجاع النوافذ المغلقة): `Win+Ctrl+Shift+Z` reopens the last
+  closed Explorer folder or app at its old position; `Win+Ctrl+Shift+H` lists the last
+  closed windows. Settings: list size, include Explorer, include apps, excluded apps, tray
+  entries. Elevated apps need a confirmation (and Windows' UAC prompt); system and UWP
+  windows are skipped. The history is kept in memory only.
+- **Disk space map** (خريطة المساحة): parallel scan with progress and cancel, treemap or
+  sunburst, sortable largest folders/files/types, drill down and up, show in Explorer,
+  move to the Recycle Bin after confirming. Optional “Analyze space with Samtix” entry in
+  the Explorer context menu (for folders, folder backgrounds and drives), removed by
+  `samtix --uninstall`. `Win+Ctrl+Shift+E`.
+- **Port Inspector** (من يحتل هذا المنفذ؟): TCP/UDP over IPv4 and IPv6 with PID, process
+  name, path, addresses and state; search by port; auto-refresh; end a process after
+  confirming, with a warning for system processes and a refusal for critical ones.
+  Access denied is explained, with a “Restart as administrator” button.
+  `Win+Ctrl+Shift+P`.
+- **Timers & Pomodoro** (المؤقتات): always-on-top, draggable, compact window with
+  countdown presets and custom durations, stopwatch and Pomodoro; sound and a Windows
+  notification at the end; compact mode with optional click-through; remembers its
+  position; Arabic-Indic or Latin digits. `Win+Ctrl+Shift+K`.
+- `samtix-utilities.exe`: one on-demand Tauri app for the disk map, port and timer
+  windows. It starts from the hotkey or the tray (“Open a tool”) and exits when its last
+  window closes. Included in the installer, the portable zip and the uninstaller's
+  process list.
+- Every new tool has its own on/off switch and a switch per feature (tray entries,
+  context menu, list, auto-refresh, sound, notification, click-through and so on).
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a
