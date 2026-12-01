@@ -29,6 +29,9 @@ pub enum IpcMessage {
     OpenSettings { page: Option<String> },
     /// Ask the runner to exit (used by the installer/updater).
     Quit,
+    /// Show a Windows notification from the tray icon (used by tool windows
+    /// that have no icon of their own, e.g. the timers).
+    Notify { title: String, body: String },
     /// Liveness check; no effect.
     Ping,
 }
@@ -76,6 +79,10 @@ mod tests {
             IpcMessage::OpenSettings { page: None },
             IpcMessage::Quit,
             IpcMessage::Ping,
+            IpcMessage::Notify {
+                title: "Samtix".into(),
+                body: "انتهى الوقت".into(),
+            },
         ];
         for m in msgs {
             let line = encode(&m).expect("encode");

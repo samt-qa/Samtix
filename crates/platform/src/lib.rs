@@ -8,13 +8,16 @@
 
 pub mod clipboard;
 pub mod clipboard_tool;
+pub mod closed_windows;
 pub mod fsops;
 pub mod ipc;
 pub mod menu;
 pub mod picker;
 pub mod pin;
+pub mod ports;
 pub mod screenshot;
 pub mod shell_menu;
+pub mod sound;
 pub mod text_io;
 mod types;
 

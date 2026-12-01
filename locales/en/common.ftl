@@ -17,6 +17,15 @@ module-screenshot-desc = Capture a region, the whole screen or the active window
 module-clipboard = Clipboard
 module-clipboard-desc = Searchable clipboard history, a paste stack, and optional encrypted sync between your own PCs.
 
+module-undo_close = Undo Close Window
+module-undo_close-desc = Reopen windows and Explorer folders you just closed, in the same place.
+module-disk_map = Disk Space Map
+module-disk_map-desc = See what fills a drive or folder as an interactive map and clean it up.
+module-port_inspector = Port Inspector
+module-port_inspector-desc = Find which program is using a network port, and end it if you need to.
+module-timers = Timers
+module-timers-desc = Floating countdowns, a stopwatch and Pomodoro sessions that stay on top.
+
 unsupported-os = Not supported on this system yet
 
 language-ar = العربية

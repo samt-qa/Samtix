@@ -409,3 +409,77 @@ cb-no-devices = لا أجهزة مقترنة بعد.
 cb-unpair = إلغاء الاقتران
 cb-unpair-named = إلغاء الاقتران مع { $name }
 cb-firewall-note = عند بدء المزامنة أو الاقتران أول مرة قد يطلب جدار حماية Windows السماح لـ Samtix على الشبكات الخاصة. اسمح به على الشبكات الخاصة فقط.
+
+## استرجاع النوافذ المغلقة
+
+uc-group-list = النوافذ المغلقة
+uc-list-enabled = قائمة النوافذ المغلقة مؤخرًا
+uc-list-enabled-hint = اختصار ثانٍ يعرض آخر النوافذ المغلقة؛ اختر واحدة لإعادة فتحها.
+uc-list-hotkey = اختصار القائمة
+uc-max-entries = عدد النوافذ التي تُتذكَّر
+uc-max-entries-hint = تُحفظ في الذاكرة فقط، ولا تُكتب على القرص أبدًا.
+uc-tray-entry = إظهارها في قائمة شريط المهام
+uc-tray-hint = يضيف «إعادة فتح آخر نافذة مغلقة» والقائمة إلى قائمة Samtix في شريط المهام.
+uc-group-what = ما الذي يُتذكَّر
+uc-include-explorer = مجلدات مستكشف الملفات
+uc-include-explorer-hint = يعيد فتح المجلد نفسه في الموضع نفسه.
+uc-include-apps = البرامج
+uc-include-apps-hint = يشغّل البرنامج مجددًا بسطر الأوامر نفسه وينقله إلى مكانه السابق.
+uc-exclusions = لا تتذكّر أبدًا
+uc-exclusions-hint = برنامج في كل سطر، مثل keepass.exe. نوافذ النظام تُتجاهل دائمًا.
+uc-privacy-note = البرامج التي كانت تعمل بصلاحيات المسؤول لا تُشغَّل مجددًا إلا بعد تأكيدك، ويطلب Windows الإذن. لا شيء يُعاد تشغيله دون علمك.
+
+## خريطة المساحة
+
+dm-group-integration = التكامل
+dm-context-menu = إظهارها في قائمة الزر الأيمن في المستكشف
+dm-context-menu-hint = انقر بالزر الأيمن على مجلد أو قرص أو داخل مجلد واختر «تحليل المساحة باستخدام Samtix».
+dm-tray-entry = إظهارها في قائمة شريط المهام
+dm-tray-hint = يضيف «خريطة المساحة» إلى قائمة Samtix في شريط المهام.
+dm-group-scan = الفحص
+dm-chart = المخطط
+dm-chart-treemap = مستطيلات
+dm-chart-sunburst = حلقات
+dm-show-hidden = احتساب الملفات المخفية وملفات النظام
+dm-show-hidden-hint = هي أيضًا تشغل مساحة (مثل ملف الترحيل).
+
+## من يحتل هذا المنفذ؟
+
+pi-group-list = القائمة
+pi-auto-refresh = التحديث تلقائيًا
+pi-refresh-seconds = التحديث كل (ثانية)
+pi-show-tcp = إظهار TCP
+pi-show-udp = إظهار UDP
+pi-listening-only = المنافذ المستمعة فقط
+pi-listening-only-hint = إخفاء الاتصالات الصادرة والقائمة.
+pi-tray-entry = إظهارها في قائمة شريط المهام
+pi-tray-hint = يضيف «من يحتل هذا المنفذ؟» إلى قائمة Samtix في شريط المهام.
+pi-admin-note = إنهاء أي عملية يطلب تأكيدك دائمًا. عمليات المستخدمين الآخرين والخدمات تحتاج صلاحيات المسؤول؛ تعرض النافذة إعادة التشغيل كمسؤول، ولا تفعل ذلك من تلقاء نفسها.
+
+## المؤقتات
+
+tm-group-countdown = العدّ التنازلي
+tm-presets = مدد سريعة (بالدقائق)
+tm-presets-hint = تظهر أزرارًا في نافذة المؤقت، مثل 1، 5، 10، 25.
+tm-tray-entry = إظهارها في قائمة شريط المهام
+tm-tray-hint = يضيف «المؤقتات» إلى قائمة Samtix في شريط المهام.
+tm-group-pomodoro = بومودورو
+tm-work-min = التركيز (دقائق)
+tm-short-break-min = استراحة قصيرة (دقائق)
+tm-long-break-min = استراحة طويلة (دقائق)
+tm-cycles = جلسات التركيز قبل الاستراحة الطويلة
+tm-cycles-hint = الدورة الواحدة هي هذا العدد من جلسات التركيز تتخللها استراحات قصيرة.
+tm-auto-start = بدء المرحلة التالية تلقائيًا
+tm-auto-start-hint = وإلا ينتظرك المؤقت بعد كل مرحلة.
+tm-group-alerts = عند انتهاء الوقت
+tm-sound = تشغيل صوت
+tm-notification = إظهار إشعار Windows
+tm-notification-hint = يُظهره Samtix من منطقة الإشعارات أثناء عمله.
+tm-group-window = النافذة
+tm-always-on-top = إبقاء المؤقت فوق النوافذ الأخرى
+tm-click-through = السماح بتمرير النقرات في الوضع المصغّر
+tm-click-through-hint = تذهب النقرات إلى النافذة التي تحته. اضغط اختصار المؤقتات مرة أخرى ليصبح المؤقت قابلًا للنقر.
+tm-digits = الأرقام
+tm-digits-auto = حسب لغة التطبيق
+tm-digits-latin = لاتينية (0123)
+tm-digits-arabic = عربية هندية (٠١٢٣)

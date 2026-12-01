@@ -13,7 +13,11 @@ use std::path::{Path, PathBuf};
 
 use samtix_core::i18n::Localizer;
 use samtix_core::settings::SettingsStore;
-use samtix_platform::shell_menu::{self, ShellVerb, VerbTarget};
+use samtix_platform::shell_menu::{self, FILES_AND_FOLDERS, ShellTarget, ShellVerb};
+
+/// Where "Create folders here…" appears: on a folder, and on the empty
+/// area inside an open folder.
+const FOLDER_TARGETS: &[ShellTarget] = &[ShellTarget::Folders, ShellTarget::FolderBackground];
 use serde_json::Value;
 
 use crate::{ID, default_settings};
@@ -69,7 +73,7 @@ pub fn wanted_folders(module_enabled: bool, settings: &Value) -> bool {
 }
 
 fn register(
-    target: VerbTarget,
+    targets: &[ShellTarget],
     key: &str,
     label_id: &str,
     args: Vec<String>,
@@ -81,20 +85,20 @@ fn register(
     if !exe.exists() {
         tracing::warn!("{} not found; the menu entry will not work", exe.display());
     }
-    shell_menu::register(&ShellVerb {
-        target,
+    let verb = ShellVerb {
         key: key.into(),
         label: Localizer::new(language).t(label_id),
         exe,
         args,
-    })
+    };
+    shell_menu::register_for(&verb, targets)
 }
 
 /// Add or remove the entries. `language` picks the menu text.
 pub fn apply(want: Wanted, language: &str) -> samtix_platform::Result<()> {
     let rename = if want.rename {
         register(
-            VerbTarget::FilesAndFolders,
+            FILES_AND_FOLDERS,
             VERB_KEY,
             "rename-shell-verb",
             Vec::new(),
@@ -105,14 +109,14 @@ pub fn apply(want: Wanted, language: &str) -> samtix_platform::Result<()> {
     };
     let folders = if want.folders {
         register(
-            VerbTarget::Folders,
+            FOLDER_TARGETS,
             FOLDERS_VERB_KEY,
             "folders-shell-verb",
             vec![NEW_FOLDERS_FLAG.to_owned()],
             language,
         )
     } else {
-        shell_menu::unregister(FOLDERS_VERB_KEY)
+        shell_menu::unregister_for(FOLDERS_VERB_KEY, FOLDER_TARGETS)
     };
     rename.and(folders)
 }

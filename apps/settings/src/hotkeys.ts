@@ -109,6 +109,9 @@ export function usedHotkeys(module: string, s: Record<string, unknown>): UsedHot
     add("hotkey", s.hotkey, s.history_enabled !== false);
     add("stack_hotkey", s.stack_hotkey, s.stack_enabled !== false);
 
+  } else if (module === "undo_close") {
+    add("hotkey", s.hotkey);
+    add("list_hotkey", s.list_hotkey, s.list_enabled !== false);
   } else if (module === "always_on_top") {
     add("hotkey", s.hotkey);
     add("ghost_hotkey", s.ghost_hotkey, s.ghost_enabled === true);

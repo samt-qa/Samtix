@@ -15,6 +15,7 @@ pub(crate) mod clip_paste;
 pub(crate) mod clip_popup;
 pub(crate) mod clip_window;
 pub(crate) mod clipboard;
+pub(crate) mod closed_windows;
 pub(crate) mod color_picker;
 pub(crate) mod dpapi;
 mod event_loop;
@@ -22,8 +23,10 @@ pub(crate) mod fsops;
 mod icon;
 mod instance;
 mod keys;
+pub(crate) mod ports;
 pub(crate) mod screenshot;
 pub(crate) mod shell_menu;
+pub(crate) mod sound;
 pub(crate) mod test_edit;
 pub(crate) mod text_io;
 

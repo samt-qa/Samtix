@@ -183,6 +183,17 @@ mod tests {
             "folders.ftl",
             include_str!("../../../locales/en/folders.ftl"),
         ),
+        // Utilities windows (apps/utilities-ui): disk map, ports, timers.
+        (
+            "ar",
+            "utilities.ftl",
+            include_str!("../../../locales/ar/utilities.ftl"),
+        ),
+        (
+            "en",
+            "utilities.ftl",
+            include_str!("../../../locales/en/utilities.ftl"),
+        ),
     ];
 
     fn ids(lang: &str) -> BTreeSet<String> {

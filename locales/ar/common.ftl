@@ -17,6 +17,15 @@ module-screenshot-desc = التقط منطقة أو الشاشة كاملة أو
 module-clipboard = الحافظة
 module-clipboard-desc = سجل حافظة قابل للبحث، وحزمة لصق، ومزامنة مشفّرة اختيارية بين أجهزتك.
 
+module-undo_close = استرجاع النوافذ المغلقة
+module-undo_close-desc = أعد فتح النوافذ ومجلدات المستكشف التي أغلقتها للتو، في المكان نفسه.
+module-disk_map = خريطة المساحة
+module-disk_map-desc = اعرف ما يملأ القرص أو المجلد عبر خريطة تفاعلية، ونظّفه.
+module-port_inspector = من يحتل هذا المنفذ؟
+module-port_inspector-desc = اعرف البرنامج الذي يستخدم منفذ شبكة، وأنهِه عند الحاجة.
+module-timers = المؤقتات
+module-timers-desc = عدّادات تنازلية عائمة وساعة إيقاف وجلسات بومودورو تبقى فوق النوافذ.
+
 unsupported-os = غير مدعوم على هذا النظام بعد
 
 language-ar = العربية

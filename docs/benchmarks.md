@@ -231,3 +231,34 @@ cargo test -p samtix-module-clipboard live_ -- --ignored --test-threads=1
 
 They put their own test text on the clipboard and restore the previous text afterwards
 (other formats of what was there are lost).
+
+## Utilities: Undo Close Window, Disk space map, Port Inspector, Timers (2026-12-01)
+
+Idle memory of the real Windows event loop with the four new modules on or off. The
+older tools were off in both runs, settings came from a temporary folder, and samples
+were taken 3 s and 13 s after start. Another Samtix runner was already running on the
+test machine (single-instance lock), so this was measured with the opt-in test that
+drives the same `App` and `NativePlatform` as `samtix.exe`, inside the release test
+binary:
+
+```powershell
+$env:SAMTIX_BENCH = 'on'   # or 'off'
+cargo test -p samtix --release default_idle_memory -- --ignored --nocapture
+```
+
+| Release, idle (two runs each) | Four modules off | Four modules on |
+|---|---|---|
+| Working set | 11.1 MB | 12.4–12.5 MB |
+| Private bytes | 2.1 MB | 2.3–2.4 MB |
+| CPU over 10 s idle | 0 ms | 0–15 ms |
+| Threads | 6 | 6 |
+
+The difference comes from Undo Close Window, the only one of the four that works inside
+the runner: out-of-context WinEvent hooks (window destroyed/hidden, foreground,
+move/size end, minimize end) and a small in-memory list. The few milliseconds of CPU are
+those hooks running while other windows on the machine changed. Disk space map, Port
+Inspector and Timers only register a hotkey (and optionally a tray entry) in the runner.
+Their windows live in `samtix-utilities.exe` (release: 4.2 MB), which runs only while one
+of them is open: about 26–28 MB working set for the exe plus one WebView2 process tree,
+and **0** once the last window is closed.
+

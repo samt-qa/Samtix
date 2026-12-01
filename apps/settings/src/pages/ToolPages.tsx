@@ -223,7 +223,12 @@ export function AlwaysOnTopPage() {
 }
 
 /** One program name per line; saved as a trimmed, de-duplicated list. */
-function ExclusionList(props: { id: string; value: string[]; onChange: (v: string[]) => void }) {
+export function ExclusionList(props: {
+  id: string;
+  value: string[];
+  onChange: (v: string[]) => void;
+  placeholder?: string;
+}) {
   const [text, setText] = useState(props.value.join("\n"));
   const joined = props.value.join("\n");
   // Follow outside changes (import, focus refresh) without fighting typing.
@@ -238,7 +243,7 @@ function ExclusionList(props: { id: string; value: string[]; onChange: (v: strin
       rows={4}
       spellCheck={false}
       value={text}
-      placeholder="game.exe"
+      placeholder={props.placeholder ?? "game.exe"}
       onChange={(e) => {
         setText(e.target.value);
         props.onChange(clean(e.target.value));

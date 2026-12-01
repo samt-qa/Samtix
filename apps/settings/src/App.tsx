@@ -16,6 +16,7 @@ import { GeneralPage } from "./pages/GeneralPage";
 import { ScreenshotPage } from "./pages/ScreenshotPage";
 import { SnippetsPage, TextToolsPage } from "./pages/TextPages";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
+import { DiskMapPage, PortInspectorPage, TimersPage, UndoClosePage } from "./pages/UtilityPages";
 import { isEnabled, useStore } from "./store";
 
 const PAGES = [
@@ -28,6 +29,10 @@ const PAGES = [
   "snippets",
   "screenshot",
   "clipboard",
+  "undo_close",
+  "disk_map",
+  "port_inspector",
+  "timers",
   "about",
 ] as const;
 type Page = (typeof PAGES)[number];
@@ -121,6 +126,10 @@ function Shell() {
         {page === "snippets" && <SnippetsPage />}
         {page === "screenshot" && <ScreenshotPage />}
         {page === "clipboard" && <ClipboardPage />}
+        {page === "undo_close" && <UndoClosePage />}
+        {page === "disk_map" && <DiskMapPage />}
+        {page === "port_inspector" && <PortInspectorPage />}
+        {page === "timers" && <TimersPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

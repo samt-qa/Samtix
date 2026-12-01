@@ -41,6 +41,7 @@ pub fn load_runtime(s: State<'_, Shared>) -> RuntimeState {
 pub fn save_general(s: State<'_, Shared>, general: GeneralSettings) -> CmdResult<()> {
     s.backend.save_general(&general).map_err(err_chain)?;
     sync_rename_menu(&s);
+    sync_disk_map_menu(&s);
     Ok(())
 }
 
@@ -50,7 +51,17 @@ pub fn save_module(s: State<'_, Shared>, id: String, settings: Value) -> CmdResu
     if id == samtix_module_rename::ID {
         sync_rename_menu(&s);
     }
+    if id == samtix_module_utilities::disk_map::ID {
+        sync_disk_map_menu(&s);
+    }
     Ok(())
+}
+
+/// Same for "Analyze space with Samtix" (Disk space map).
+fn sync_disk_map_menu(s: &Shared) {
+    if let Err(e) = samtix_module_utilities::context_menu::sync(s.backend.config_dir()) {
+        tracing::warn!("disk map context menu: {e}");
+    }
 }
 
 /// Keep the Explorer "Rename with Samtix" entry in line with the settings,

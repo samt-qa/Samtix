@@ -16,12 +16,20 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     chunkSizeWarningLimit: 600,
-    // Three windows share this project: settings (index.html), the Bulk
-    // Rename window (rename.html) and Quick Folders (folders.html), the last
-    // two embedded by apps/rename-ui. Paths are relative to this folder,
-    // where npm runs the build.
+    // Several windows share this project: settings (index.html), the Bulk
+    // Rename window (rename.html, embedded by apps/rename-ui) and the
+    // utility windows (diskmap/ports/timers.html, apps/utilities-ui), plus Quick Folders
+    // (folders.html, apps/rename-ui). Paths
+    // are relative to this folder, where npm runs the build.
     rolldownOptions: {
-      input: { main: "index.html", rename: "rename.html", folders: "folders.html" },
+      input: {
+        main: "index.html",
+        rename: "rename.html",
+        folders: "folders.html",
+        diskmap: "diskmap.html",
+        ports: "ports.html",
+        timers: "timers.html",
+      },
     },
   },
 });

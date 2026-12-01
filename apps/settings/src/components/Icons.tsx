@@ -124,6 +124,51 @@ export function ClipboardIcon({ size = 20 }: P) {
   );
 }
 
+/** A window with a curved "back" arrow (Undo Close Window). */
+export function UndoWindowIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3" y="4" width="18" height="14" rx="2" />
+      <path d="M3 8h18" />
+      <path d="M8 11.5h6a2.5 2.5 0 0 1 0 5h-3" />
+      <path d="m10 9.5-2 2 2 2" />
+    </svg>
+  );
+}
+
+/** Nested rectangles of a treemap (Disk space map). */
+export function TreemapIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M12 3v18M12 12h9M16.5 12v9M3 14h9" />
+    </svg>
+  );
+}
+
+/** A plug with a magnifier (Port Inspector). */
+export function PortIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M7 3v4M11 3v4" />
+      <path d="M5 7h8v3a4 4 0 0 1-8 0z" />
+      <path d="M9 14v3a3 3 0 0 0 3 3h1" />
+      <circle cx="17.5" cy="15.5" r="3" />
+      <path d="m19.7 17.7 1.8 1.8" />
+    </svg>
+  );
+}
+
+/** A stopwatch (Timers). */
+export function TimerIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M12 13.5V10M10 2.5h4M12 2.5V6M18.5 6.5 20 5" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -140,6 +185,14 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <CameraCropIcon size={size} />;
     case "clipboard":
       return <ClipboardIcon size={size} />;
+    case "undo_close":
+      return <UndoWindowIcon size={size} />;
+    case "disk_map":
+      return <TreemapIcon size={size} />;
+    case "port_inspector":
+      return <PortIcon size={size} />;
+    case "timers":
+      return <TimerIcon size={size} />;
   }
 }
 
