@@ -1,5 +1,6 @@
 tray-tooltip = Samtix
 tray-open-settings = Open settings
+tray-tools = Open a tool
 tray-modules = Modules
 tray-language = Language
 tray-exit = Exit

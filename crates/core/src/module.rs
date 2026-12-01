@@ -69,6 +69,15 @@ pub struct HotkeyBinding {
     pub hotkey: Hotkey,
 }
 
+/// An entry a module adds to the tray menu while it is enabled. Choosing it
+/// calls [`Module::on_hotkey`] with `action`, exactly like the shortcut.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayAction {
+    pub action: &'static str,
+    /// Fluent id of the menu text (`runner.ftl`).
+    pub label: &'static str,
+}
+
 pub trait Module: Send {
     /// Stable id, also the settings file name: `"color_picker"`.
     fn id(&self) -> &'static str;
@@ -90,6 +99,12 @@ pub trait Module: Send {
     /// Hotkeys wanted for the given settings. Only queried while enabled, so a
     /// disabled module never holds a hotkey.
     fn hotkeys(&self, _settings: &serde_json::Value) -> Vec<HotkeyBinding> {
+        Vec::new()
+    }
+
+    /// Tray menu entries wanted for the given settings. Only queried while
+    /// enabled, so a disabled module adds nothing to the menu.
+    fn tray_actions(&self, _settings: &serde_json::Value) -> Vec<TrayAction> {
         Vec::new()
     }
 

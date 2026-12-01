@@ -2997,6 +2997,7 @@ dependencies = [
  "directories",
  "interprocess",
  "samtix-core",
+ "samtix-utilities-core",
  "thiserror 2.0.21",
  "tracing",
  "windows 0.101.0",

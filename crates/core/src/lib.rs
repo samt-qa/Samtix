@@ -11,4 +11,4 @@ pub mod ipc;
 pub mod module;
 pub mod settings;
 
-pub use module::{HotkeyBinding, Module, ModuleContext, Os};
+pub use module::{HotkeyBinding, Module, ModuleContext, Os, TrayAction};

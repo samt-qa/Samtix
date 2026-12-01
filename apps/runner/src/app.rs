@@ -28,6 +28,8 @@ const MENU_EXIT: MenuId = MenuId(2);
 const MENU_LANG_AR: MenuId = MenuId(10);
 const MENU_LANG_EN: MenuId = MenuId(11);
 const MENU_MODULE_BASE: u32 = 100;
+/// Tool entries modules add while enabled (`Module::tray_actions`).
+const MENU_ACTION_BASE: u32 = 1000;
 
 const SETTINGS_EXE: &str = if cfg!(windows) {
     "samtix-settings.exe"
@@ -58,6 +60,9 @@ pub struct App {
     loc: Localizer,
     slots: Vec<Slot>,
     next_hotkey: u32,
+    /// Tray tool entries of the current menu: (slot, action), indexed by
+    /// `MenuId - MENU_ACTION_BASE`.
+    tray: Vec<(usize, &'static str)>,
 }
 
 impl App {
@@ -94,6 +99,7 @@ impl App {
             general,
             slots,
             next_hotkey: 1,
+            tray: Vec::new(),
         }
     }
 
@@ -232,6 +238,19 @@ impl App {
         }
     }
 
+    /// A tool entry of the tray menu: same path as the module's shortcut.
+    fn on_tray_action(&mut self, n: u32) {
+        let Some(&(i, action)) = self.tray.get((n - MENU_ACTION_BASE) as usize) else {
+            return;
+        };
+        let Some(slot) = self.slots.get_mut(i).filter(|s| s.active) else {
+            return;
+        };
+        if let Err(e) = slot.module.on_hotkey(action) {
+            tracing::error!("{}: tray action failed: {e}", slot.module.id());
+        }
+    }
+
     fn on_menu<P: RunnerPlatform>(&mut self, p: &mut P, id: MenuId) -> Flow {
         match id {
             MENU_EXIT => return Flow::Exit,
@@ -242,6 +261,7 @@ impl App {
                 self.loc = Localizer::new(&self.general.language);
                 self.refresh_tray(p);
             }
+            MenuId(n) if n >= MENU_ACTION_BASE => self.on_tray_action(n),
             MenuId(n) if n >= MENU_MODULE_BASE => {
                 let i = (n - MENU_MODULE_BASE) as usize;
                 if let Some(slot) = self.slots.get(i) {
@@ -265,6 +285,7 @@ impl App {
             }
             IpcMessage::OpenSettings { page } => self.open_settings(p, page.as_deref()),
             IpcMessage::Quit => return Flow::Exit,
+            IpcMessage::Notify { title, body } => notify(p, NotifyKind::Info, &title, &body),
             IpcMessage::Ping => {}
         }
         Flow::Continue
@@ -348,6 +369,7 @@ impl App {
             self.register_hotkeys(p, i);
         }
         tracing::info!("{id}: settings applied live");
+        self.refresh_tray(p);
         self.write_state();
     }
 
@@ -394,6 +416,15 @@ impl App {
     }
 
     fn refresh_tray<P: RunnerPlatform>(&mut self, p: &mut P) {
+        self.tray.clear();
+        let mut tools = Menu::new();
+        for (i, slot) in self.slots.iter().enumerate().filter(|(_, s)| s.active) {
+            for a in slot.module.tray_actions(&slot.settings) {
+                let id = MenuId(MENU_ACTION_BASE + self.tray.len() as u32);
+                tools = tools.action(id, self.loc.t(a.label));
+                self.tray.push((i, a.action));
+            }
+        }
         let l = &self.loc;
         let mut modules = Menu::new();
         for (i, slot) in self.slots.iter().enumerate() {
@@ -413,9 +444,13 @@ impl App {
         let languages = Menu::new()
             .check(MENU_LANG_AR, l.t("language-ar"), lang == "ar", true)
             .check(MENU_LANG_EN, l.t("language-en"), lang == "en", true);
-        let menu = Menu::new()
+        let mut menu = Menu::new()
             .action(MENU_OPEN_SETTINGS, l.t("tray-open-settings"))
-            .separator()
+            .separator();
+        if !self.tray.is_empty() {
+            menu = menu.submenu(l.t("tray-tools"), tools);
+        }
+        let menu = menu
             .submenu(l.t("tray-modules"), modules)
             .submenu(l.t("tray-language"), languages)
             .separator()
@@ -602,6 +637,15 @@ mod tests {
                 .into_iter()
                 .collect()
         }
+        fn tray_actions(&self, s: &Value) -> Vec<samtix_core::TrayAction> {
+            if s["tray"].as_bool() == Some(false) {
+                return Vec::new();
+            }
+            vec![samtix_core::TrayAction {
+                action: "go",
+                label: "tray-open-settings",
+            }]
+        }
     }
 
     fn setup(
@@ -703,5 +747,69 @@ mod tests {
         assert_eq!(app.loc.language(), "en");
         assert_eq!(app.handle(&mut p, Event::Menu(MENU_EXIT)), Flow::Exit);
         assert_eq!(app.handle(&mut p, Event::Ipc(IpcMessage::Quit)), Flow::Exit);
+    }
+
+    #[test]
+    fn tray_actions_follow_enabled_state() {
+        let (mut app, mut p, hits) = setup("tray");
+        app.start(&mut p);
+        assert_eq!(app.tray, [(0, "go")]);
+        app.handle(&mut p, Event::Menu(MenuId(MENU_ACTION_BASE)));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Unknown entries are ignored.
+        app.handle(&mut p, Event::Menu(MenuId(MENU_ACTION_BASE + 7)));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // Settings may drop the entry.
+        app.store
+            .save_module(
+                "test_mod",
+                &json!({"hotkey": "Win+Shift+C", "tray": false}),
+                1,
+            )
+            .expect("save");
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::ModuleSettingsChanged {
+                module: "test_mod".into(),
+            }),
+        );
+        assert!(app.tray.is_empty());
+
+        // A disabled module adds nothing and its old ids do nothing.
+        app.store
+            .save_module("test_mod", &json!({"hotkey": "Win+Shift+C"}), 1)
+            .expect("save");
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::ModuleSettingsChanged {
+                module: "test_mod".into(),
+            }),
+        );
+        assert_eq!(app.tray.len(), 1);
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::SetModuleEnabled {
+                module: "test_mod".into(),
+                enabled: false,
+            }),
+        );
+        assert!(app.tray.is_empty());
+        app.handle(&mut p, Event::Menu(MenuId(MENU_ACTION_BASE)));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn notify_ipc_shows_a_notification() {
+        let (mut app, mut p, _) = setup("notify");
+        app.start(&mut p);
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::Notify {
+                title: "Samtix".into(),
+                body: "done".into(),
+            }),
+        );
+        assert_eq!(p.notifications, ["Samtix"]);
     }
 }

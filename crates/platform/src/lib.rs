@@ -6,12 +6,15 @@
 //! `windows/`, and every block carries a `// SAFETY:` comment.
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod closed_windows;
 pub mod fsops;
 pub mod ipc;
 pub mod menu;
 pub mod picker;
 pub mod pin;
+pub mod ports;
 pub mod shell_menu;
+pub mod sound;
 mod types;
 
 #[cfg(windows)]

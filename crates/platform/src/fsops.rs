@@ -14,6 +14,18 @@ pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     imp::rename_no_replace(from, to)
 }
 
+/// Move a file or folder to the Recycle Bin. Windows itself asks before an
+/// item is deleted for good instead (too large for the bin, network drive).
+/// `ErrorKind::Interrupted` when the user cancelled that question.
+pub fn move_to_recycle_bin(path: &Path) -> io::Result<()> {
+    imp::move_to_recycle_bin(path)
+}
+
+/// Open the file manager with `path` selected.
+pub fn reveal(path: &Path) -> io::Result<()> {
+    imp::reveal(path)
+}
+
 #[cfg(windows)]
 use crate::windows::fsops as imp;
 
@@ -45,6 +57,20 @@ mod imp {
     #[cfg(not(unix))]
     fn same_entry(_a: &std::fs::Metadata, _b: &std::fs::Metadata) -> bool {
         false
+    }
+
+    pub fn move_to_recycle_bin(_path: &Path) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "no Recycle Bin support on this system yet",
+        ))
+    }
+
+    pub fn reveal(_path: &Path) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "not supported on this system yet",
+        ))
     }
 }
 

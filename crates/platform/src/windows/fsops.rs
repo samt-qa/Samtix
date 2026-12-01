@@ -1,12 +1,20 @@
 //! `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`: one call, never
 //! replaces. PowerRename goes through `IFileOperation` instead
 //! (`lib/PowerRenameManager.cpp`), which is far heavier per item.
+//!
+//! Recycle Bin: `SHFileOperationW(FO_DELETE)` with `FOF_ALLOWUNDO`;
+//! `FOF_WANTNUKEWARNING` keeps Windows' own warning when an item cannot go to
+//! the bin and would be deleted for good.
 
 use std::io;
 use std::path::Path;
 
 use ::windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
-use ::windows::core::HSTRING;
+use ::windows::Win32::UI::Shell::{
+    FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_WANTNUKEWARNING,
+    SHFILEOPSTRUCTW, SHFileOperationW,
+};
+use ::windows::core::{HSTRING, PCWSTR, w};
 
 pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     let from = HSTRING::from(from.as_os_str());
@@ -23,4 +31,63 @@ pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
             io::Error::other(e.message())
         }
     })
+}
+
+pub fn move_to_recycle_bin(path: &Path) -> io::Result<()> {
+    let abs = std::path::absolute(path)?;
+    if !abs.exists() {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    // pFrom is a list: NUL-separated, ending with two NULs.
+    let mut from: Vec<u16> =
+        std::os::windows::ffi::OsStrExt::encode_wide(abs.as_os_str()).collect();
+    from.extend([0, 0]);
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(from.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR | FOF_WANTNUKEWARNING).0
+            as u16,
+        ..Default::default()
+    };
+    // SAFETY: `from` is a double-NUL-terminated list that outlives the call;
+    // the struct is fully initialised.
+    let r = unsafe { SHFileOperationW(&mut op) };
+    if op.fAnyOperationsAborted.as_bool() {
+        return Err(io::Error::from(io::ErrorKind::Interrupted));
+    }
+    if r != 0 {
+        return Err(io::Error::other(format!(
+            "moving to the Recycle Bin failed (code {r:#x})"
+        )));
+    }
+    Ok(())
+}
+
+pub fn reveal(path: &Path) -> io::Result<()> {
+    let params = HSTRING::from(format!("/select,\"{}\"", path.display()));
+    super::shell_execute(w!("open"), &HSTRING::from("explorer.exe"), &params)
+        .map_err(|e| io::Error::other(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Moves a temporary file of its own to the Recycle Bin.
+    /// `cargo test -p samtix-platform -- --ignored recycle_temp_file`
+    #[test]
+    #[ignore = "adds a small temporary file to the Recycle Bin"]
+    fn recycle_temp_file() {
+        let dir = std::env::temp_dir().join(format!("samtix-recycle-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let f = dir.join("samtix-disk-map-test.txt");
+        std::fs::write(&f, "test").expect("write");
+        move_to_recycle_bin(&f).expect("recycle");
+        assert!(!f.exists());
+        assert_eq!(
+            move_to_recycle_bin(&f).map_err(|e| e.kind()),
+            Err(io::ErrorKind::NotFound)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

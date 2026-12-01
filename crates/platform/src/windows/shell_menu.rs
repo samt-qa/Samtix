@@ -13,11 +13,19 @@ use ::windows::Win32::System::Registry::{
 };
 use ::windows::core::{HSTRING, PCWSTR};
 
-use crate::shell_menu::ShellVerb;
+use crate::shell_menu::{ShellTarget, ShellVerb};
 use crate::{PlatformError, Result};
 
-/// Classes the verb is added to: every file type, and folders.
-const CLASSES: &[&str] = &["*", "Directory"];
+/// Registry class of a target and the placeholder Explorer replaces with
+/// the clicked item (`%V` is the open folder for background clicks).
+fn class_of(t: ShellTarget) -> (&'static str, &'static str) {
+    match t {
+        ShellTarget::Files => ("*", "%1"),
+        ShellTarget::Folders => ("Directory", "%1"),
+        ShellTarget::FolderBackground => ("Directory\\Background", "%V"),
+        ShellTarget::Drives => ("Drive", "%1"),
+    }
+}
 
 fn check(e: WIN32_ERROR) -> Result<()> {
     if e.is_ok() {
@@ -48,10 +56,10 @@ fn quote(arg: &str) -> String {
 }
 
 /// The `command` default value: `"exe" args "%1"`.
-pub(crate) fn command_line(verb: &ShellVerb) -> String {
+pub(crate) fn command_line(verb: &ShellVerb, placeholder: &str) -> String {
     let mut parts = vec![format!("\"{}\"", verb.exe.display())];
     parts.extend(verb.args.iter().map(|a| quote(a)));
-    parts.push("\"%1\"".to_owned());
+    parts.push(format!("\"{placeholder}\""));
     parts.join(" ")
 }
 
@@ -78,11 +86,12 @@ fn set_string(subkey: &str, name: Option<&str>, value: &str) -> Result<()> {
     check(e)
 }
 
-pub fn register(verb: &ShellVerb) -> Result<()> {
+pub fn register(verb: &ShellVerb, targets: &[ShellTarget]) -> Result<()> {
     valid_key(&verb.key)?;
-    let command = command_line(verb);
     let icon = format!("\"{}\",0", verb.exe.display());
-    for class in CLASSES {
+    for &t in targets {
+        let (class, placeholder) = class_of(t);
+        let command = command_line(verb, placeholder);
         let base = verb_path(class, &verb.key);
         set_string(&base, None, &verb.label)?;
         set_string(&base, Some("MUIVerb"), &verb.label)?;
@@ -93,9 +102,10 @@ pub fn register(verb: &ShellVerb) -> Result<()> {
     Ok(())
 }
 
-pub fn unregister(key: &str) -> Result<()> {
+pub fn unregister(key: &str, targets: &[ShellTarget]) -> Result<()> {
     valid_key(key)?;
-    for class in CLASSES {
+    for &t in targets {
+        let (class, _) = class_of(t);
         let path = HSTRING::from(verb_path(class, key));
         // SAFETY: valid root key and NUL-terminated subkey path. Deletes only
         // the verb's own subtree.
@@ -107,10 +117,11 @@ pub fn unregister(key: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn is_registered(key: &str) -> Result<bool> {
+pub fn is_registered(key: &str, targets: &[ShellTarget]) -> Result<bool> {
     valid_key(key)?;
     let mut all = true;
-    for class in CLASSES {
+    for &t in targets {
+        let (class, _) = class_of(t);
         let path = HSTRING::from(format!("{}\\command", verb_path(class, key)));
         // SAFETY: size-only query of the default value (no data buffer);
         // strings are valid for the call.
@@ -148,9 +159,10 @@ mod tests {
             args: vec!["--from-shell".into(), "a b".into()],
         };
         assert_eq!(
-            command_line(&v),
+            command_line(&v, "%1"),
             r#""C:\Program Files\Samtix\samtix-rename.exe" --from-shell "a b" "%1""#
         );
+        assert!(command_line(&v, "%V").ends_with("\"%V\""));
     }
 
     #[test]
@@ -158,8 +170,15 @@ mod tests {
         assert!(valid_key("SamtixRename").is_ok());
         assert!(valid_key("").is_err());
         assert!(valid_key("a\\b").is_err());
-        assert!(unregister("..\\x").is_err());
+        assert!(unregister("..\\x", ALL).is_err());
     }
+
+    const ALL: &[ShellTarget] = &[
+        ShellTarget::Files,
+        ShellTarget::Folders,
+        ShellTarget::FolderBackground,
+        ShellTarget::Drives,
+    ];
 
     /// Writes a throw-away verb under HKCU and removes it again.
     #[test]
@@ -175,18 +194,18 @@ mod tests {
         struct Cleanup(String);
         impl Drop for Cleanup {
             fn drop(&mut self) {
-                let _ = unregister(&self.0);
+                let _ = unregister(&self.0, ALL);
             }
         }
         let _guard = Cleanup(key.clone());
 
-        assert!(!is_registered(&key).expect("query"));
-        register(&v).expect("register");
-        assert!(is_registered(&key).expect("query"));
-        register(&v).expect("register again (idempotent)");
-        unregister(&key).expect("unregister");
-        assert!(!is_registered(&key).expect("query"));
+        assert!(!is_registered(&key, ALL).expect("query"));
+        register(&v, ALL).expect("register");
+        assert!(is_registered(&key, ALL).expect("query"));
+        register(&v, ALL).expect("register again (idempotent)");
+        unregister(&key, ALL).expect("unregister");
+        assert!(!is_registered(&key, ALL).expect("query"));
         // Removing twice is fine.
-        unregister(&key).expect("second unregister");
+        unregister(&key, ALL).expect("second unregister");
     }
 }
