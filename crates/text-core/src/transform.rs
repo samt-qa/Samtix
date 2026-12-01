@@ -1,7 +1,41 @@
 //! The text actions of the Text Tools menu.
 
 use crate::arabic::{self, DigitStyle, LetterOptions};
+use crate::dev::{self, DevError};
+use crate::lines::{self, Counts};
 use crate::{case, translit};
+
+/// Menu group of an action (a submenu or a section between separators).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Group {
+    Arabic,
+    Case,
+    Lines,
+    Developer,
+    /// Actions that show something instead of changing the text.
+    Info,
+}
+
+impl Group {
+    pub const ALL: [Group; 5] = [
+        Group::Arabic,
+        Group::Case,
+        Group::Lines,
+        Group::Developer,
+        Group::Info,
+    ];
+
+    /// Stable id: message `tt-group-<id>`.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Group::Arabic => "arabic",
+            Group::Case => "case",
+            Group::Lines => "lines",
+            Group::Developer => "developer",
+            Group::Info => "info",
+        }
+    }
+}
 
 /// One action of the menu. The order of [`Transform::ALL`] is the menu order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -18,10 +52,36 @@ pub enum Transform {
     Sentence,
     TrimSpaces,
     RemoveEmptyLines,
+    SortAsc,
+    SortDesc,
+    RemoveDuplicateLines,
+    ReverseLines,
+    JoinLines,
+    UnwrapParagraphs,
+    Base64Encode,
+    Base64Decode,
+    UrlEncode,
+    UrlDecode,
+    JsonPretty,
+    JsonMinify,
+    EscapeQuotes,
+    UnescapeQuotes,
+    Counts,
+}
+
+/// What an action produced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// Replace the selection with this text.
+    Replace(String),
+    /// Show these counts; the selection stays as it is.
+    Counts(Counts),
+    /// The text is not valid input for the action; leave it unchanged.
+    Error(DevError),
 }
 
 impl Transform {
-    pub const ALL: [Transform; 12] = [
+    pub const ALL: [Transform; 27] = [
         Transform::RemoveTashkeel,
         Transform::RemoveTatweel,
         Transform::NormalizeLetters,
@@ -34,6 +94,21 @@ impl Transform {
         Transform::Sentence,
         Transform::TrimSpaces,
         Transform::RemoveEmptyLines,
+        Transform::SortAsc,
+        Transform::SortDesc,
+        Transform::RemoveDuplicateLines,
+        Transform::ReverseLines,
+        Transform::JoinLines,
+        Transform::UnwrapParagraphs,
+        Transform::Base64Encode,
+        Transform::Base64Decode,
+        Transform::UrlEncode,
+        Transform::UrlDecode,
+        Transform::JsonPretty,
+        Transform::JsonMinify,
+        Transform::EscapeQuotes,
+        Transform::UnescapeQuotes,
+        Transform::Counts,
     ];
 
     /// Stable id: settings key `action_<id>` and message `tt-action-<id>`.
@@ -51,6 +126,21 @@ impl Transform {
             Transform::Sentence => "sentence",
             Transform::TrimSpaces => "trim_spaces",
             Transform::RemoveEmptyLines => "remove_empty_lines",
+            Transform::SortAsc => "sort_asc",
+            Transform::SortDesc => "sort_desc",
+            Transform::RemoveDuplicateLines => "remove_duplicate_lines",
+            Transform::ReverseLines => "reverse_lines",
+            Transform::JoinLines => "join_lines",
+            Transform::UnwrapParagraphs => "unwrap_paragraphs",
+            Transform::Base64Encode => "base64_encode",
+            Transform::Base64Decode => "base64_decode",
+            Transform::UrlEncode => "url_encode",
+            Transform::UrlDecode => "url_decode",
+            Transform::JsonPretty => "json_pretty",
+            Transform::JsonMinify => "json_minify",
+            Transform::EscapeQuotes => "escape_quotes",
+            Transform::UnescapeQuotes => "unescape_quotes",
+            Transform::Counts => "counts",
         }
     }
 
@@ -58,19 +148,43 @@ impl Transform {
         Self::ALL.into_iter().find(|t| t.id() == id)
     }
 
-    /// Arabic actions come first in the menu, then a separator, then the rest.
-    pub const fn is_arabic(self) -> bool {
-        matches!(
-            self,
-            Transform::RemoveTashkeel
-                | Transform::RemoveTatweel
-                | Transform::NormalizeLetters
-                | Transform::DigitsArabic
-                | Transform::DigitsLatin
-                | Transform::Transliterate
-        )
+    pub const fn group(self) -> Group {
+        use Transform::*;
+        match self {
+            RemoveTashkeel | RemoveTatweel | NormalizeLetters | DigitsArabic | DigitsLatin
+            | Transliterate => Group::Arabic,
+            Upper | Lower | Title | Sentence => Group::Case,
+            TrimSpaces | RemoveEmptyLines | SortAsc | SortDesc | RemoveDuplicateLines
+            | ReverseLines | JoinLines | UnwrapParagraphs => Group::Lines,
+            Base64Encode | Base64Decode | UrlEncode | UrlDecode | JsonPretty | JsonMinify
+            | EscapeQuotes | UnescapeQuotes => Group::Developer,
+            Counts => Group::Info,
+        }
     }
 
+    /// Switched on in a fresh install: everything but the developer tools.
+    pub const fn default_on(self) -> bool {
+        !matches!(self.group(), Group::Developer)
+    }
+
+    /// Run the action on `text`.
+    pub fn run(self, text: &str, letters: LetterOptions) -> Outcome {
+        let replaced = |r: Result<String, DevError>| match r {
+            Ok(s) => Outcome::Replace(s),
+            Err(e) => Outcome::Error(e),
+        };
+        match self {
+            Transform::Counts => Outcome::Counts(lines::counts(text)),
+            Transform::Base64Decode => replaced(dev::base64_decode(text)),
+            Transform::UrlDecode => replaced(dev::url_decode(text)),
+            Transform::JsonPretty => replaced(dev::json_pretty(text)),
+            Transform::JsonMinify => replaced(dev::json_minify(text)),
+            other => Outcome::Replace(other.apply(text, letters)),
+        }
+    }
+
+    /// The new text for actions that always succeed; the others return the
+    /// text unchanged when it is not valid input (see [`Transform::run`]).
     pub fn apply(self, text: &str, letters: LetterOptions) -> String {
         match self {
             Transform::RemoveTashkeel => arabic::strip_tashkeel(text),
@@ -83,56 +197,28 @@ impl Transform {
             Transform::Lower => case::lower(text),
             Transform::Title => case::title_lines(text),
             Transform::Sentence => case::sentences(text),
-            Transform::TrimSpaces => trim_spaces(text),
-            Transform::RemoveEmptyLines => remove_empty_lines(text),
+            Transform::TrimSpaces => lines::trim_spaces(text),
+            Transform::RemoveEmptyLines => lines::remove_empty_lines(text),
+            Transform::SortAsc => lines::sort(text, false),
+            Transform::SortDesc => lines::sort(text, true),
+            Transform::RemoveDuplicateLines => lines::remove_duplicates(text),
+            Transform::ReverseLines => lines::reverse(text),
+            Transform::JoinLines => lines::join(text),
+            Transform::UnwrapParagraphs => lines::unwrap_paragraphs(text),
+            Transform::Base64Encode => dev::base64_encode(text),
+            Transform::UrlEncode => dev::url_encode(text),
+            Transform::EscapeQuotes => dev::escape_quotes(text),
+            Transform::UnescapeQuotes => dev::unescape_quotes(text),
+            Transform::Base64Decode
+            | Transform::UrlDecode
+            | Transform::JsonPretty
+            | Transform::JsonMinify => match self.run(text, letters) {
+                Outcome::Replace(s) => s,
+                _ => text.to_owned(),
+            },
+            Transform::Counts => text.to_owned(),
         }
     }
-}
-
-/// Split into `(line, line ending)` pairs, keeping `\r\n`, `\n` or nothing.
-fn lines(text: &str) -> impl Iterator<Item = (&str, &str)> {
-    text.split_inclusive('\n').map(|l| {
-        if let Some(body) = l.strip_suffix("\r\n") {
-            (body, "\r\n")
-        } else if let Some(body) = l.strip_suffix('\n') {
-            (body, "\n")
-        } else {
-            (l, "")
-        }
-    })
-}
-
-/// Trim every line and collapse runs of spaces and tabs inside it to one
-/// space. Line breaks are kept.
-pub fn trim_spaces(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for (line, end) in lines(text) {
-        let mut first = true;
-        for word in line.split([' ', '\t', '\u{00A0}', '\u{3000}']) {
-            if word.is_empty() {
-                continue;
-            }
-            if !first {
-                out.push(' ');
-            }
-            out.push_str(word.trim());
-            first = false;
-        }
-        out.push_str(end);
-    }
-    out
-}
-
-/// Remove lines that are empty or only whitespace.
-pub fn remove_empty_lines(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for (line, end) in lines(text) {
-        if !line.trim().is_empty() {
-            out.push_str(line);
-            out.push_str(end);
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -144,11 +230,23 @@ mod tests {
     }
 
     #[test]
-    fn ids_round_trip() {
+    fn ids_round_trip_and_groups() {
         for t in Transform::ALL {
             assert_eq!(Transform::from_id(t.id()), Some(t));
         }
         assert_eq!(Transform::from_id("nope"), None);
+        // ALL is ordered by group, so each group is one block in the menu.
+        let groups: Vec<Group> = Transform::ALL.iter().map(|t| t.group()).collect();
+        let mut seen = Vec::new();
+        for g in groups {
+            if seen.last() != Some(&g) {
+                assert!(!seen.contains(&g), "{g:?} is split");
+                seen.push(g);
+            }
+        }
+        assert_eq!(seen, Group::ALL);
+        assert!(!Transform::JsonPretty.default_on());
+        assert!(Transform::SortAsc.default_on() && Transform::Counts.default_on());
     }
 
     #[test]
@@ -173,29 +271,34 @@ mod tests {
     }
 
     #[test]
-    fn case_actions() {
+    fn case_and_line_actions() {
         assert_eq!(apply(Transform::Upper, "abc"), "ABC");
         assert_eq!(apply(Transform::Lower, "ABC"), "abc");
         assert_eq!(apply(Transform::Title, "war and peace"), "War and Peace");
         assert_eq!(apply(Transform::Sentence, "HI. BYE"), "Hi. Bye");
+        assert_eq!(apply(Transform::SortDesc, "a\nc\nb"), "c\nb\na");
+        assert_eq!(apply(Transform::JoinLines, "a\nb"), "a b");
     }
 
     #[test]
-    fn spaces() {
+    fn outcomes() {
+        let l = LetterOptions::ALL;
         assert_eq!(
-            trim_spaces("  hello    world \t!\r\n\t a  b  \nlast  "),
-            "hello world !\r\na b\nlast"
+            Transform::JsonMinify.run("{ \"a\": 1 }", l),
+            Outcome::Replace("{\"a\":1}".into())
         );
-        assert_eq!(trim_spaces(""), "");
-        assert_eq!(trim_spaces("مرحبا   بك"), "مرحبا بك");
-    }
-
-    #[test]
-    fn empty_lines() {
-        assert_eq!(remove_empty_lines("a\n\n  \nb\n"), "a\nb\n");
-        assert_eq!(remove_empty_lines("a\r\n\r\nb"), "a\r\nb");
-        assert_eq!(remove_empty_lines("a\n\n\n"), "a\n");
-        assert_eq!(remove_empty_lines("\n\n"), "");
-        assert_eq!(remove_empty_lines("a\nb"), "a\nb");
+        assert_eq!(
+            Transform::JsonPretty.run("{bad", l),
+            Outcome::Error(DevError::InvalidJson)
+        );
+        assert_eq!(apply(Transform::JsonPretty, "{bad"), "{bad");
+        assert!(matches!(
+            Transform::Counts.run("a b", l),
+            Outcome::Counts(Counts { words: 2, .. })
+        ));
+        assert_eq!(
+            Transform::Base64Encode.run("hi", l),
+            Outcome::Replace("aGk=".into())
+        );
     }
 }

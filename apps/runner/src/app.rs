@@ -41,6 +41,8 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_color_picker::ColorPicker::new()),
         Box::new(samtix_module_always_on_top::AlwaysOnTop::new()),
         Box::new(samtix_module_rename::Rename::new()),
+        Box::new(samtix_module_text_tools::TextTools::new()),
+        Box::new(samtix_module_snippets::Snippets::new()),
     ]
 }
 

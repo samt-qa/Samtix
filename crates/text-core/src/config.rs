@@ -64,7 +64,7 @@ impl TextToolsConfig {
         m.insert("menu".into(), json!(true));
         m.insert("menu_hotkey".into(), json!(DEFAULT_MENU_HOTKEY));
         for t in Transform::ALL {
-            m.insert(action_key(t), json!(true));
+            m.insert(action_key(t), json!(t.default_on()));
         }
         m.insert("normalize_hamza".into(), json!(true));
         m.insert("normalize_taa_marbuta".into(), json!(true));
@@ -82,7 +82,7 @@ impl TextToolsConfig {
             menu_hotkey: str_or(s, "menu_hotkey", DEFAULT_MENU_HOTKEY),
             actions: Transform::ALL
                 .into_iter()
-                .filter(|&t| bool_or(s, &action_key(t), true))
+                .filter(|&t| bool_or(s, &action_key(t), t.default_on()))
                 .collect(),
             letters: LetterOptions {
                 hamza: bool_or(s, "normalize_hamza", true),
@@ -157,7 +157,12 @@ mod tests {
         assert!(c.layout_fix && c.switch_layout && c.select_line && c.menu);
         assert_eq!(c.layout_hotkey, DEFAULT_LAYOUT_HOTKEY);
         assert_eq!(c.menu_hotkey, DEFAULT_MENU_HOTKEY);
-        assert_eq!(c.actions, Transform::ALL);
+        let defaults: Vec<Transform> = Transform::ALL
+            .into_iter()
+            .filter(|t| t.default_on())
+            .collect();
+        assert_eq!(c.actions, defaults);
+        assert!(!c.actions.contains(&Transform::JsonPretty));
         assert_eq!(c.letters, LetterOptions::ALL);
         assert!(c.menu_active());
     }
@@ -176,7 +181,14 @@ mod tests {
         assert_eq!(c.layout_hotkey, DEFAULT_LAYOUT_HOTKEY);
         assert_eq!(c.menu_hotkey, DEFAULT_MENU_HOTKEY);
         assert!(!c.actions.contains(&Transform::Upper));
-        assert_eq!(c.actions.len(), Transform::ALL.len() - 1);
+        let on = Transform::ALL.iter().filter(|t| t.default_on()).count();
+        assert_eq!(c.actions.len(), on - 1);
+        s["action_json_pretty"] = json!(true);
+        assert!(
+            TextToolsConfig::from_settings(&s)
+                .actions
+                .contains(&Transform::JsonPretty)
+        );
         assert!(!c.letters.hamza && c.letters.taa_marbuta);
 
         for t in Transform::ALL {

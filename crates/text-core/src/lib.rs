@@ -6,6 +6,8 @@
 //! - [`arabic`] and [`case`]: character-level transforms shared with the Bulk
 //!   Rename engine (`samtix-rename-core` uses them).
 //! - [`translit`]: Arabic → Latin transliteration.
+//! - [`lines`] and [`dev`]: line tools (sort, join...) and developer tools
+//!   (Base64, URL encoding, JSON).
 //! - [`transform`]: the text actions offered by the Text Tools menu.
 //! - [`snippets`]: saved texts, `{date}` / `{time}` placeholders and how to
 //!   insert them.
@@ -16,7 +18,9 @@
 pub mod arabic;
 pub mod case;
 pub mod config;
+pub mod dev;
 pub mod layout;
+pub mod lines;
 pub mod snippets;
 pub mod transform;
 pub mod translit;

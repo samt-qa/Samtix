@@ -17,6 +17,7 @@ mod icon;
 mod instance;
 mod keys;
 pub(crate) mod shell_menu;
+pub(crate) mod text_io;
 
 use std::path::{Path, PathBuf};
 
