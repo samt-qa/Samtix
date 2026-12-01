@@ -78,6 +78,17 @@ export function RenameIcon({ size = 20 }: P) {
   );
 }
 
+export function CameraCropIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+      <rect x="7" y="8.5" width="10" height="8" rx="1.5" />
+      <path d="M10 8.5l.8-1.5h2.4l.8 1.5" />
+      <circle cx="12" cy="12.5" r="2" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -86,6 +97,8 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <PinIcon size={size} />;
     case "rename":
       return <RenameIcon size={size} />;
+    case "screenshot":
+      return <CameraCropIcon size={size} />;
   }
 }
 

@@ -12,10 +12,11 @@ import { direction, localization, normalizeLang } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { GeneralPage } from "./pages/GeneralPage";
+import { ScreenshotPage } from "./pages/ScreenshotPage";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
 import { isEnabled, useStore } from "./store";
 
-const PAGES = ["general", "color_picker", "color_picker_editor", "always_on_top", "rename", "about"] as const;
+const PAGES = ["general", "color_picker", "color_picker_editor", "always_on_top", "rename", "screenshot", "about"] as const;
 type Page = (typeof PAGES)[number];
 
 function asPage(p: string | null | undefined): Page {
@@ -103,6 +104,7 @@ function Shell() {
         {page === "color_picker_editor" && <ColorEditorPage onBack={() => setPage("color_picker")} />}
         {page === "always_on_top" && <AlwaysOnTopPage />}
         {page === "rename" && <RenamePage />}
+        {page === "screenshot" && <ScreenshotPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

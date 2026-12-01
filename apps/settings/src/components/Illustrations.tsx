@@ -166,6 +166,83 @@ function RenameArt() {
   );
 }
 
+function ScreenshotArt() {
+  // A desktop frozen under a dim layer; the dragged area stays bright, with
+  // its size badge, and the capture lands in a folder as an image file.
+  const sel = { x: 46, y: 30, w: 92, h: 52 };
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <defs>
+        <g id="ss-desktop">
+          <rect x="10" y="10" width="200" height="110" rx="10" fill="var(--surface)" />
+          <rect x="22" y="20" width="84" height="58" rx="5" {...frame} />
+          <rect x="22" y="20" width="84" height="10" rx="5" {...bar} />
+          <rect x="30" y="38" width="44" height="5" rx="2.5" fill="var(--text-muted)" opacity="0.55" />
+          <rect x="30" y="48" width="62" height="5" rx="2.5" fill="var(--text-muted)" opacity="0.4" />
+          <rect x="30" y="58" width="36" height="5" rx="2.5" fill="var(--text-muted)" opacity="0.4" />
+          <rect x="88" y="44" width="70" height="56" rx="5" {...frame} />
+          <rect x="88" y="44" width="70" height="10" rx="5" {...bar} />
+          <circle cx="110" cy="74" r="10" fill="var(--accent)" opacity="0.85" />
+          <path d="M96 94 L112 80 L122 88 L134 76 L150 94 Z" fill="var(--primary)" opacity="0.75" />
+        </g>
+        <clipPath id="ss-screen">
+          <rect x="10" y="10" width="200" height="110" rx="10" />
+        </clipPath>
+        <clipPath id="ss-sel">
+          <rect x={sel.x} y={sel.y} width={sel.w} height={sel.h} />
+        </clipPath>
+      </defs>
+      <use href="#ss-desktop" />
+      <rect x="10" y="10" width="200" height="110" rx="10" fill="#000" opacity="0.42" clipPath="url(#ss-screen)" />
+      <use href="#ss-desktop" clipPath="url(#ss-sel)" />
+      <rect x={sel.x} y={sel.y} width={sel.w} height={sel.h} fill="none" stroke="var(--primary)" strokeWidth="2" />
+      <rect x="10" y="10" width="200" height="110" rx="10" fill="none" stroke="var(--border)" strokeWidth="2" />
+
+      {/* Size badge */}
+      <rect x={sel.x} y={sel.y + sel.h + 5} width="50" height="13" rx="4" fill="#1E1E22" />
+      <text
+        x={sel.x + 25}
+        y={sel.y + sel.h + 14.5}
+        direction="ltr"
+        textAnchor="middle"
+        fontFamily="ui-monospace, Consolas, monospace"
+        fontSize="7.5"
+        fontWeight="600"
+        fill="#FFFFFF"
+      >
+        920 × 520
+      </text>
+
+      {/* Crosshair at the dragged corner */}
+      <g stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round">
+        <path d={`M${sel.x + sel.w} ${sel.y + sel.h - 7}v14M${sel.x + sel.w - 7} ${sel.y + sel.h}h14`} />
+      </g>
+
+      {/* Folder receiving the image file */}
+      <g>
+        <path d="M160 74h14l4 5h22a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4h-40a4 4 0 0 1-4-4V78a4 4 0 0 1 4-4z" fill="var(--accent)" />
+        <rect x="170" y="62" width="22" height="28" rx="3" fill="var(--surface-2)" stroke="var(--border)" strokeWidth="1.5" />
+        <rect x="174" y="67" width="14" height="10" rx="1.5" fill="var(--primary)" opacity="0.8" />
+        <text
+          x="181"
+          y="86"
+          direction="ltr"
+          textAnchor="middle"
+          fontFamily="ui-monospace, Consolas, monospace"
+          fontSize="6"
+          fontWeight="700"
+          fill="var(--text)"
+        >
+          PNG
+        </text>
+        <path d="M156 86h28a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4h-28a4 4 0 0 1-4-4V90a4 4 0 0 1 4-4z" transform="translate(8 0)" fill="var(--accent)" opacity="0.92" />
+        <path d={`M${sel.x + sel.w + 4} ${sel.y + 14} C 168 40, 176 46, 180 58`} fill="none" stroke="var(--primary)" strokeWidth="1.6" strokeDasharray="3 3" />
+        <path d="M176.5 55.5 L180 59 L183 55" fill="none" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
 export function Illustration({ id }: { id: ModuleId }) {
   switch (id) {
     case "color_picker":
@@ -174,5 +251,7 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <AlwaysOnTopArt />;
     case "rename":
       return <RenameArt />;
+    case "screenshot":
+      return <ScreenshotArt />;
   }
 }
