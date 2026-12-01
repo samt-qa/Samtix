@@ -110,6 +110,8 @@ export interface Prefs {
   drag_drop: boolean;
   paste: boolean;
   subfolder_levels: number;
+  /** Quick Folders is on: show "Create folders". */
+  quick_folders: boolean;
 }
 
 /** Answer to adding paths (dialog, drop, paste). */
@@ -144,6 +146,7 @@ interface Bridge {
   addPaths(paths: string[]): Promise<AddResult>;
   pastePaths(): Promise<AddResult>;
   prefs(): Promise<Prefs>;
+  openFolders(target: string | null): Promise<void>;
   preview(options: Options, unchecked: number[]): Promise<PreviewResult>;
   apply(options: Options, unchecked: number[]): Promise<RunResult>;
   undo(): Promise<RunResult>;
@@ -166,6 +169,7 @@ const tauriBridge: Bridge = {
   addPaths: (paths) => invoke("add_paths", { paths }),
   pastePaths: () => invoke("paste_paths"),
   prefs: () => invoke("prefs"),
+  openFolders: (target) => invoke("open_folders", { target }),
   preview: (options, unchecked) => invoke("preview", { options, unchecked }),
   apply: (options, unchecked) => invoke("apply", { options, unchecked }),
   undo: () => invoke("undo"),
@@ -217,6 +221,7 @@ function mockBridge(): Bridge {
     drag_drop: query.get("drop") !== "0",
     paste: query.get("paste") !== "0",
     subfolder_levels: 0,
+    quick_folders: query.get("folders") !== "0",
   };
   // Adding pretends to read a nested folder for a moment ("Reading folders…").
   let added = 0;
@@ -281,6 +286,9 @@ function mockBridge(): Bridge {
     addPaths: fakeAdd,
     pastePaths: () => fakeAdd(query.get("clip") === "0" ? [] : ["Pasted folder"]),
     prefs: async () => prefs,
+    openFolders: async (target) => {
+      window.open(`folders.html?lang=${query.get("lang") ?? "ar"}&target=${encodeURIComponent(target ?? "")}`);
+    },
     preview: async (o, unchecked) => {
       const off = new Set(unchecked);
       let index = 0;

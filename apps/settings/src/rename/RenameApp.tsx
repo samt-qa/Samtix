@@ -247,6 +247,14 @@ function Main({ startup }: { startup: Startup }) {
       return paths.length > 0 ? renameApi.addPaths(paths) : null;
     });
 
+  // Quick Folders opens on the first listed folder (or the folder of the
+  // first listed file).
+  const openFolders = () => {
+    const first = items.find((it) => it.depth === 0);
+    const target = first ? (first.is_dir ? `${first.parent}\\${first.name}` : first.parent) : null;
+    renameApi.openFolders(target).catch((e) => setMessage({ kind: "error", text: t("ru-error", { error: String(e) }) }));
+  };
+
   const paste = useCallback(() => addWith(() => renameApi.pastePaths(), true), [addWith]);
 
   // Drag and drop anywhere on the window (the webview reports file paths).
@@ -442,6 +450,11 @@ function Main({ startup }: { startup: Startup }) {
               {prefs.paste && (
                 <Button variant="ghost" onClick={paste} title={t("ru-paste-hint")}>
                   {t("ru-paste")}
+                </Button>
+              )}
+              {prefs.quick_folders && (
+                <Button variant="ghost" onClick={openFolders} title={t("ru-create-folders-hint")}>
+                  {t("ru-create-folders")}
                 </Button>
               )}
             </div>

@@ -6,8 +6,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use samtix_module_rename::files::{self, MAX_ITEMS};
 use samtix_rename_core::Options;
+use samtix_rename_core::folders::{BUILTIN_TEMPLATES, BuiltinTemplate, ParseOptions, Snippet};
 use tauri::State;
 
+use crate::folders;
 use crate::session::{AddResult, ItemRow, Prefs, PreviewResult, RunResult, Session, Startup};
 
 pub struct Shared {
@@ -124,4 +126,124 @@ pub fn undo(s: State<'_, Shared>) -> CmdResult<RunResult> {
 pub fn remember(s: State<'_, Shared>, options: Options) -> CmdResult<()> {
     lock(&s)?.remember(&options, false);
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Quick Folders (the `folders` window)
+
+/// Settings folder and the folder the Quick Folders window was opened for.
+pub struct FoldersState {
+    pub config_dir: PathBuf,
+    pub target: Mutex<Option<PathBuf>>,
+}
+
+fn err(e: &anyhow::Error) -> String {
+    format!("{e:#}")
+}
+
+#[derive(serde::Serialize)]
+pub struct QfStartup {
+    language: String,
+    theme: samtix_core::settings::Theme,
+    target: Option<PathBuf>,
+    prefs: folders::QfPrefs,
+    templates: Vec<folders::Template>,
+    builtins: &'static [BuiltinTemplate],
+    can_undo: bool,
+}
+
+#[tauri::command(async)]
+pub fn qf_startup(f: State<'_, FoldersState>) -> CmdResult<QfStartup> {
+    let general = samtix_core::settings::SettingsStore::new(&f.config_dir)
+        .load_general()
+        .unwrap_or_default();
+    Ok(QfStartup {
+        language: general.language,
+        theme: general.theme,
+        target: f.target.lock().map_err(|_| poisoned())?.clone(),
+        prefs: folders::prefs(&f.config_dir),
+        templates: folders::templates(&f.config_dir),
+        builtins: BUILTIN_TEMPLATES,
+        can_undo: folders::can_undo(&f.config_dir),
+    })
+}
+
+#[tauri::command(async)]
+pub fn qf_prefs(f: State<'_, FoldersState>) -> folders::QfPrefs {
+    folders::prefs(&f.config_dir)
+}
+
+/// Series are expanded only when both the window and the settings say so.
+fn parse_opts(f: &FoldersState, series: bool) -> ParseOptions {
+    ParseOptions {
+        series: series && folders::prefs(&f.config_dir).series,
+    }
+}
+
+#[tauri::command(async)]
+pub fn qf_preview(
+    f: State<'_, FoldersState>,
+    target: PathBuf,
+    text: String,
+    series: bool,
+) -> folders::FolderPreview {
+    folders::preview(&target, &text, parse_opts(&f, series))
+}
+
+#[tauri::command(async)]
+pub fn qf_create(
+    f: State<'_, FoldersState>,
+    target: PathBuf,
+    text: String,
+    series: bool,
+    open_after: bool,
+) -> CmdResult<folders::CreateResult> {
+    let r = folders::create(&f.config_dir, &target, &text, parse_opts(&f, series))
+        .map_err(|e| err(&e))?;
+    if open_after
+        && r.created > 0
+        && let Err(e) = samtix_platform::open_path(&target)
+    {
+        tracing::warn!("cannot open {}: {e}", target.display());
+    }
+    Ok(r)
+}
+
+#[tauri::command(async)]
+pub fn qf_undo(f: State<'_, FoldersState>) -> CmdResult<folders::UndoResult> {
+    folders::undo(&f.config_dir).map_err(|e| err(&e))
+}
+
+#[tauri::command(async)]
+pub fn qf_structure(f: State<'_, FoldersState>, source: PathBuf) -> CmdResult<folders::Structure> {
+    if !folders::prefs(&f.config_dir).copy_structure {
+        return Err("copying a structure is turned off in Settings".to_owned());
+    }
+    folders::structure(&source).map_err(|e| err(&e))
+}
+
+/// Plain text on the clipboard (a list copied from Excel, Notepad...).
+#[tauri::command(async)]
+pub fn qf_clipboard_text() -> Option<String> {
+    samtix_platform::clipboard::text()
+}
+
+#[tauri::command(async)]
+pub fn qf_save_templates(
+    f: State<'_, FoldersState>,
+    templates: Vec<folders::Template>,
+) -> CmdResult<Vec<folders::Template>> {
+    folders::save_templates(&f.config_dir, templates).map_err(|e| err(&e))
+}
+
+#[tauri::command(async)]
+pub fn qf_snippet(kind: Snippet, arabic: bool) -> String {
+    let now = files::local_time(std::time::SystemTime::now());
+    samtix_rename_core::folders::snippet(kind, arabic, (now.year, now.month, now.day))
+}
+
+/// Open (or focus) the Quick Folders window for `target`.
+#[tauri::command(async)]
+pub fn open_folders(app: tauri::AppHandle, target: Option<PathBuf>) -> CmdResult<()> {
+    crate::show_folders(&app, target).map_err(|e| err(&e))
 }

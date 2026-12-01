@@ -274,6 +274,31 @@ export function RenamePage() {
               />
             </Row>
           </Group>
+          <Group title={l10n.getString("rn-group-folders")}>
+            <SwitchRow
+              label={l10n.getString("rn-qf-enabled")}
+              hint={l10n.getString("rn-qf-enabled-hint")}
+              checked={ctx.settings.quick_folders !== false}
+              onChange={(v) => ctx.update({ quick_folders: v })}
+            />
+            {[
+              { key: "folders_context_menu", id: "rn-qf-context-menu", hint: "rn-qf-context-menu-hint" },
+              { key: "folders_series", id: "rn-qf-series" },
+              { key: "folders_templates", id: "rn-qf-templates", hint: "rn-qf-templates-hint" },
+              { key: "folders_paste", id: "rn-qf-paste" },
+              { key: "folders_copy_structure", id: "rn-qf-copy" },
+              { key: "folders_open_after", id: "rn-qf-open-after" },
+            ].map((s) => (
+              <SwitchRow
+                key={s.key}
+                label={l10n.getString(s.id)}
+                hint={s.hint ? l10n.getString(s.hint) : undefined}
+                checked={ctx.settings[s.key] !== false}
+                disabled={ctx.settings.quick_folders === false}
+                onChange={(v) => ctx.update({ [s.key]: v })}
+              />
+            ))}
+          </Group>
           <Group title={l10n.getString("rn-group-history")}>
             <SwitchRow
               label={l10n.getString("rn-remember-last")}

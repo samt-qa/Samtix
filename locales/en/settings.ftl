@@ -129,6 +129,17 @@ rn-levels-count =
         [one] { $count } level
        *[other] { $count } levels
     }
+rn-group-folders = Quick Folders
+rn-qf-enabled = Create folders quickly
+rn-qf-enabled-hint = A window that creates many folders, nested at any depth, from a short list. Open it with “Create folders” in the Bulk Rename window or from File Explorer.
+rn-qf-context-menu = Show “Create folders here…” in the File Explorer context menu
+rn-qf-context-menu-hint = On folders and on the empty area of an open folder.
+rn-qf-series = Series such as { "{1..10}" }, { "{01..12}" } and { "{a,b}" }
+rn-qf-templates = Templates
+rn-qf-templates-hint = Built-in templates, and saving your own lists to use again.
+rn-qf-paste = Paste list button
+rn-qf-copy = Copy the folder structure of an existing folder
+rn-qf-open-after = Open the folder after creating (starting choice)
 
 ## About page
 

@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the rename window may do. Everything else is denied.",
-  "windows": ["main"],
+  "description": "What the rename and Quick Folders windows may do. Everything else is denied.",
+  "windows": ["main", "folders"],
   "permissions": [
     "core:default",
     "core:window:allow-show",

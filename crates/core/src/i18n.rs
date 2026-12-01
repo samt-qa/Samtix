@@ -164,6 +164,17 @@ mod tests {
             "rename.ftl",
             include_str!("../../../locales/en/rename.ftl"),
         ),
+        // Quick Folders window (apps/rename-ui, folders.html).
+        (
+            "ar",
+            "folders.ftl",
+            include_str!("../../../locales/ar/folders.ftl"),
+        ),
+        (
+            "en",
+            "folders.ftl",
+            include_str!("../../../locales/en/folders.ftl"),
+        ),
     ];
 
     fn ids(lang: &str) -> BTreeSet<String> {

@@ -175,6 +175,14 @@ function mockBridge(): Bridge {
       drag_drop: true,
       paste: true,
       subfolder_levels: 0,
+      quick_folders: true,
+      folders_context_menu: true,
+      folders_series: true,
+      folders_templates: true,
+      folder_templates: [],
+      folders_paste: true,
+      folders_copy_structure: true,
+      folders_open_after: true,
     },
   };
   const key = "samtix-settings-mock";

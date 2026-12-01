@@ -40,6 +40,8 @@ pub struct Prefs {
     pub paste: bool,
     /// "Subfolder levels" a new rename starts with (0 = all).
     pub subfolder_levels: u32,
+    /// The "Create folders" button (Quick Folders is on).
+    pub quick_folders: bool,
 }
 
 impl Prefs {
@@ -59,6 +61,7 @@ impl Prefs {
                 .map_or(0, |n| {
                     u32::try_from(n.min(u64::from(MAX_DEPTH))).unwrap_or(0)
                 }),
+            quick_folders: flag("quick_folders"),
         }
     }
 
@@ -524,7 +527,8 @@ mod tests {
                 max_history: 20,
                 drag_drop: true,
                 paste: true,
-                subfolder_levels: 0
+                subfolder_levels: 0,
+                quick_folders: true
             }
         );
     }
