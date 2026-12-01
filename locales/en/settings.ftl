@@ -177,3 +177,77 @@ cp-copy = Copy
 cp-copy-value = Copy { $name }
 cp-copied = Copied { $value }
 unit-degrees = { $value }°
+
+## Undo Close Window
+
+uc-group-list = Closed windows
+uc-list-enabled = List of recently closed windows
+uc-list-enabled-hint = A second shortcut shows the last closed windows; pick one to reopen it.
+uc-list-hotkey = List shortcut
+uc-max-entries = Windows to remember
+uc-max-entries-hint = Kept in memory only, never saved to disk.
+uc-tray-entry = Show in the tray menu
+uc-tray-hint = Adds “Reopen last closed window” and the list to the Samtix tray menu.
+uc-group-what = What to remember
+uc-include-explorer = File Explorer folders
+uc-include-explorer-hint = Reopens the same folder at the same position.
+uc-include-apps = Programs
+uc-include-apps-hint = Starts the program again with the same command line and moves it to its old place.
+uc-exclusions = Never remember
+uc-exclusions-hint = One program per line, for example keepass.exe. System windows are always skipped.
+uc-privacy-note = Programs that ran as administrator are only started again after you confirm, and Windows asks for permission. Nothing is restarted silently.
+
+## Disk Space Map
+
+dm-group-integration = Integration
+dm-context-menu = Show in the File Explorer context menu
+dm-context-menu-hint = Right-click a folder, a drive or the inside of a folder and choose “Analyze space with Samtix”.
+dm-tray-entry = Show in the tray menu
+dm-tray-hint = Adds “Disk space map” to the Samtix tray menu.
+dm-group-scan = Scan
+dm-chart = Chart
+dm-chart-treemap = Treemap
+dm-chart-sunburst = Sunburst
+dm-show-hidden = Count hidden and system files
+dm-show-hidden-hint = They take space too (for example the page file).
+
+## Port Inspector
+
+pi-group-list = List
+pi-auto-refresh = Refresh automatically
+pi-refresh-seconds = Refresh every (seconds)
+pi-show-tcp = Show TCP
+pi-show-udp = Show UDP
+pi-listening-only = Only listening ports
+pi-listening-only-hint = Hide outgoing and established connections.
+pi-tray-entry = Show in the tray menu
+pi-tray-hint = Adds “Who is using this port?” to the Samtix tray menu.
+pi-admin-note = Ending a process always asks first. Processes of other users and services need administrator rights; the window offers to restart as administrator, it never does so on its own.
+
+## Timers
+
+tm-group-countdown = Countdown
+tm-presets = Quick durations (minutes)
+tm-presets-hint = Shown as buttons in the timer window, for example 1, 5, 10, 25.
+tm-tray-entry = Show in the tray menu
+tm-tray-hint = Adds “Timers” to the Samtix tray menu.
+tm-group-pomodoro = Pomodoro
+tm-work-min = Focus (minutes)
+tm-short-break-min = Short break (minutes)
+tm-long-break-min = Long break (minutes)
+tm-cycles = Focus sessions before a long break
+tm-cycles-hint = One cycle is this many focus sessions with short breaks between them.
+tm-auto-start = Start the next phase automatically
+tm-auto-start-hint = Otherwise the timer waits for you after each phase.
+tm-group-alerts = When time is up
+tm-sound = Play a sound
+tm-notification = Show a Windows notification
+tm-notification-hint = Shown by Samtix from the notification area while it runs.
+tm-group-window = Window
+tm-always-on-top = Keep the timer above other windows
+tm-click-through = Allow click-through in compact mode
+tm-click-through-hint = Clicks go to the window underneath. Press the timers shortcut again to make the timer clickable.
+tm-digits = Digits
+tm-digits-auto = Follow the app language
+tm-digits-latin = Latin (0123)
+tm-digits-arabic = Arabic-Indic (٠١٢٣)

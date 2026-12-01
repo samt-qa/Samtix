@@ -10,7 +10,14 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 
 export type Theme = "system" | "light" | "dark";
 export type Lang = "ar" | "en";
-export type ModuleId = "color_picker" | "always_on_top" | "rename";
+export type ModuleId =
+  | "color_picker"
+  | "always_on_top"
+  | "rename"
+  | "undo_close"
+  | "disk_map"
+  | "port_inspector"
+  | "timers";
 export type Settings = Record<string, unknown>;
 
 export interface GeneralSettings {
@@ -169,6 +176,47 @@ function mockBridge(): Bridge {
       disable_in_game_mode: true,
     },
     rename: { context_menu: true, remember_last: true, max_history: 20 },
+    undo_close: {
+      hotkey: "Win+Ctrl+Shift+Z",
+      list_enabled: true,
+      list_hotkey: "Win+Ctrl+Shift+H",
+      max_entries: 10,
+      include_explorer: true,
+      include_apps: true,
+      excluded_apps: [],
+      tray_entries: true,
+    },
+    disk_map: {
+      hotkey: "Win+Ctrl+Shift+E",
+      tray_entry: true,
+      context_menu: true,
+      chart: "treemap",
+      show_hidden: true,
+    },
+    port_inspector: {
+      hotkey: "Win+Ctrl+Shift+P",
+      tray_entry: true,
+      auto_refresh: true,
+      refresh_seconds: 3,
+      show_tcp: true,
+      show_udp: true,
+      listening_only: false,
+    },
+    timers: {
+      hotkey: "Win+Ctrl+Shift+K",
+      tray_entry: true,
+      presets: [1, 5, 10, 15, 25, 45],
+      work_min: 25,
+      short_break_min: 5,
+      long_break_min: 15,
+      cycles: 4,
+      auto_start: false,
+      sound: true,
+      notification: true,
+      always_on_top: true,
+      click_through: false,
+      digits: "auto",
+    },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);

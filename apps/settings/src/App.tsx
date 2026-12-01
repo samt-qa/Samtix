@@ -13,9 +13,21 @@ import { AboutPage } from "./pages/AboutPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
+import { DiskMapPage, PortInspectorPage, TimersPage, UndoClosePage } from "./pages/UtilityPages";
 import { isEnabled, useStore } from "./store";
 
-const PAGES = ["general", "color_picker", "color_picker_editor", "always_on_top", "rename", "about"] as const;
+const PAGES = [
+  "general",
+  "color_picker",
+  "color_picker_editor",
+  "always_on_top",
+  "rename",
+  "undo_close",
+  "disk_map",
+  "port_inspector",
+  "timers",
+  "about",
+] as const;
 type Page = (typeof PAGES)[number];
 
 function asPage(p: string | null | undefined): Page {
@@ -103,6 +115,10 @@ function Shell() {
         {page === "color_picker_editor" && <ColorEditorPage onBack={() => setPage("color_picker")} />}
         {page === "always_on_top" && <AlwaysOnTopPage />}
         {page === "rename" && <RenamePage />}
+        {page === "undo_close" && <UndoClosePage />}
+        {page === "disk_map" && <DiskMapPage />}
+        {page === "port_inspector" && <PortInspectorPage />}
+        {page === "timers" && <TimersPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

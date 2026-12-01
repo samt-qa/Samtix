@@ -166,6 +166,136 @@ function RenameArt() {
   );
 }
 
+/** A window fading out on the start side, and the same window coming back
+ *  in its old place, with the "reopen" arrow between them. */
+function UndoCloseArt() {
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      {/* Desktop */}
+      <rect x="8" y="8" width="204" height="114" rx="10" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.5" />
+      {/* Closed window: dashed outline */}
+      <rect x="22" y="26" width="78" height="58" rx="6" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="4 3" opacity="0.7" />
+      <path d="M88 32l6 6m0-6-6 6" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+      {/* Reopened window */}
+      <rect x="116" y="40" width="84" height="64" rx="6" {...frame} />
+      <rect x="116" y="40" width="84" height="13" rx="6" fill="var(--primary)" />
+      <rect x="126" y="62" width="44" height="5" rx="2.5" fill="var(--border)" />
+      <rect x="126" y="72" width="60" height="5" rx="2.5" fill="var(--border)" />
+      <rect x="126" y="82" width="34" height="5" rx="2.5" fill="var(--border)" />
+      {/* Folder icon in the reopened window */}
+      <path d="M170 82h18v12h-18z" fill="var(--accent)" opacity="0.9" />
+      <path d="M170 82l3-3h6l2 3" fill="var(--accent)" />
+      {/* Arrow: from the closed place to the new window */}
+      <path d="M62 96c10 18 46 22 60 6" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M114 96l9 6-2-10" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A treemap of a drive with one large block highlighted. */
+function DiskMapArt() {
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="10" y="10" width="200" height="110" rx="10" {...frame} />
+      <g stroke="var(--surface-2)" strokeWidth="2.5">
+        <rect x="18" y="18" width="104" height="94" rx="4" fill="var(--primary)" />
+        <rect x="122" y="18" width="80" height="52" rx="4" fill="var(--accent)" />
+        <rect x="122" y="70" width="44" height="42" rx="4" fill="color-mix(in srgb, var(--primary) 55%, var(--surface-2))" />
+        <rect x="166" y="70" width="36" height="22" rx="4" fill="color-mix(in srgb, var(--accent) 60%, var(--surface-2))" />
+        <rect x="166" y="92" width="36" height="20" rx="4" fill="var(--border)" />
+        <rect x="18" y="80" width="56" height="32" rx="4" fill="color-mix(in srgb, var(--primary) 75%, var(--surface-2))" />
+      </g>
+      <text x="30" y="40" direction="ltr" fontFamily="ui-monospace, Consolas, monospace" fontSize="11" fontWeight="700" fill="var(--on-primary)">
+        48 GB
+      </text>
+      <text x="132" y="38" direction="ltr" fontFamily="ui-monospace, Consolas, monospace" fontSize="9" fontWeight="700" fill="var(--surface-2)">
+        21 GB
+      </text>
+    </svg>
+  );
+}
+
+/** A port badge connected to a process row, with a search field. */
+function PortInspectorArt() {
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="10" y="10" width="200" height="110" rx="10" {...frame} />
+      {/* Search field with ":3000" */}
+      <rect x="22" y="22" width="110" height="22" rx="11" fill="var(--surface)" stroke="var(--primary)" strokeWidth="1.5" />
+      <circle cx="35" cy="33" r="5" fill="none" stroke="var(--primary)" strokeWidth="1.8" />
+      <path d="m39 37 4 4" stroke="var(--primary)" strokeWidth="1.8" strokeLinecap="round" />
+      <text x="50" y="37.5" direction="ltr" fontFamily="ui-monospace, Consolas, monospace" fontSize="11" fontWeight="700" fill="var(--text)">
+        3000
+      </text>
+      {/* Rows */}
+      {[56, 76, 96].map((y, i) => (
+        <g key={y}>
+          <rect
+            x="22"
+            y={y}
+            width="176"
+            height="16"
+            rx="4"
+            fill={i === 0 ? "var(--primary-soft)" : "var(--surface)"}
+            stroke={i === 0 ? "var(--primary)" : "none"}
+            strokeWidth="1.2"
+          />
+          <rect x="28" y={y + 5} width="22" height="6" rx="3" fill={i === 0 ? "var(--primary)" : "var(--border)"} />
+          <rect x="58" y={y + 5} width={i === 0 ? 54 : 40} height="6" rx="3" fill="var(--text-muted)" opacity="0.55" />
+          <circle cx="186" cy={y + 8} r="4" fill={i === 0 ? "var(--accent)" : "var(--border)"} />
+        </g>
+      ))}
+      {/* Plug */}
+      <g transform="translate(160 20)">
+        <path d="M8 0v7M16 0v7" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M4 7h16v6a8 8 0 0 1-16 0z" fill="var(--accent)" />
+      </g>
+    </svg>
+  );
+}
+
+/** A small floating timer card above a window, with a progress ring. */
+function TimersArt() {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="10" y="22" width="150" height="96" rx="8" {...frame} />
+      <rect x="10" y="22" width="150" height="15" rx="8" {...bar} />
+      <rect x="24" y="52" width="70" height="6" rx="3" fill="var(--border)" />
+      <rect x="24" y="66" width="96" height="6" rx="3" fill="var(--border)" />
+      <rect x="24" y="80" width="56" height="6" rx="3" fill="var(--border)" />
+      {/* Floating timer */}
+      <rect x="112" y="10" width="98" height="84" rx="12" fill="var(--surface-2)" stroke="var(--primary)" strokeWidth="2" />
+      <circle cx="161" cy="52" r={r} fill="none" stroke="var(--border)" strokeWidth="5" />
+      <circle
+        cx="161"
+        cy="52"
+        r={r}
+        fill="none"
+        stroke="var(--primary)"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeDasharray={`${c * 0.68} ${c}`}
+        transform="rotate(-90 161 52)"
+      />
+      <text
+        x="161"
+        y="56"
+        textAnchor="middle"
+        direction="ltr"
+        fontFamily="ui-monospace, Consolas, monospace"
+        fontSize="12"
+        fontWeight="700"
+        fill="var(--text)"
+      >
+        17:05
+      </text>
+      <circle cx="198" cy="20" r="4" fill="var(--accent)" />
+    </svg>
+  );
+}
+
 export function Illustration({ id }: { id: ModuleId }) {
   switch (id) {
     case "color_picker":
@@ -174,5 +304,13 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <AlwaysOnTopArt />;
     case "rename":
       return <RenameArt />;
+    case "undo_close":
+      return <UndoCloseArt />;
+    case "disk_map":
+      return <DiskMapArt />;
+    case "port_inspector":
+      return <PortInspectorArt />;
+    case "timers":
+      return <TimersArt />;
   }
 }

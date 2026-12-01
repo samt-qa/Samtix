@@ -16,11 +16,18 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     chunkSizeWarningLimit: 600,
-    // Two windows share this project: settings (index.html) and the Bulk
-    // Rename window (rename.html, embedded by apps/rename-ui). Paths are
-    // relative to this folder, where npm runs the build.
+    // Several windows share this project: settings (index.html), the Bulk
+    // Rename window (rename.html, embedded by apps/rename-ui) and the
+    // utility windows (diskmap/ports/timers.html, apps/utilities-ui). Paths
+    // are relative to this folder, where npm runs the build.
     rolldownOptions: {
-      input: { main: "index.html", rename: "rename.html" },
+      input: {
+        main: "index.html",
+        rename: "rename.html",
+        diskmap: "diskmap.html",
+        ports: "ports.html",
+        timers: "timers.html",
+      },
     },
   },
 });
