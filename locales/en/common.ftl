@@ -6,6 +6,8 @@ module-always_on_top = Always on Top
 module-always_on_top-desc = Pin any window above all others with a shortcut.
 module-rename = Bulk Rename
 module-rename-desc = Rename many files at once with search & replace, regex, counters and dates.
+module-screenshot = Screenshot
+module-screenshot-desc = Capture a region, the whole screen or the active window, then save it, copy it, or paste it anywhere, even as a file into a folder.
 
 unsupported-os = Not supported on this system yet
 

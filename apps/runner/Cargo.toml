@@ -21,6 +21,7 @@ samtix-platform.workspace = true
 samtix-module-color-picker.workspace = true
 samtix-module-always-on-top.workspace = true
 samtix-module-rename.workspace = true
+samtix-module-screenshot.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 tracing.workspace = true

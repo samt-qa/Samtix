@@ -14,3 +14,21 @@ notify-settings-invalid-body = { $file } could not be read; defaults are being u
 ## Bulk Rename (Phase 4): Explorer context-menu entry
 
 rename-shell-verb = Rename with Samtix
+
+## Screenshot: overlay, paste dialog and notification
+
+ss-region-hint = Drag to select an area · Esc to cancel
+ss-ask-title = Save the screenshot as
+ss-ask-body = Choose the format of the image file pasted into this folder.
+ss-ask-png = PNG
+ss-ask-jpeg = JPEG
+ss-ask-remember = Remember my choice
+ss-toast-saved-copied = Screenshot saved and copied
+ss-toast-saved = Screenshot saved
+ss-toast-copied = Screenshot copied
+ss-toast-size = { $width } × { $height } px · paste it anywhere
+ss-toast-open-folder = Open folder
+ss-toast-failed = Screenshot not saved
+ss-toast-failed-body = Check the folder in Samtix settings.
+ss-toast-saved-not-copied = Screenshot saved, not copied
+ss-toast-copied-not-saved = Screenshot copied, not saved
