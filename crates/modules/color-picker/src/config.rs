@@ -8,7 +8,8 @@
 //! `hotkey`, `click_action` (`"copy"` | `"editor"`), `default_format`,
 //! `formats` (`[{name, enabled}]`, order = display order, may name custom
 //! formats), `custom_formats` (`[{name, template}]`), `history_length`,
-//! `show_color_name`.
+//! `show_color_name`, `show_contrast_checker` (the editor's WCAG contrast
+//! checker; read by the settings app only).
 
 use samtix_color_core::Rgb;
 use samtix_color_core::format::{self, BUILTIN, DEFAULT_ENABLED};

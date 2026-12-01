@@ -1,5 +1,5 @@
-//! Color Picker editor: history, every enabled format of a color, shades and
-//! manual adjustment. The conversions all happen in Rust
+//! Color Picker editor: history, every enabled format of a color, shades,
+//! manual adjustment and the WCAG contrast checker. The conversions all happen in Rust
 //! (`samtix-color-core` through `samtix-module-color-picker`), the page only
 //! displays them.
 //!
@@ -11,12 +11,13 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use samtix_color_core::convert::{Hsl, from_hsl};
-use samtix_color_core::{Rgb, format};
+use samtix_color_core::{Rgb, contrast, format};
 use samtix_core::module::Module;
 use samtix_core::settings::SettingsStore;
 use samtix_module_color_picker::config::Config;
 use samtix_module_color_picker::history::{Entry, History};
 use samtix_module_color_picker::{ColorInfo, ColorPicker, ID, describe};
+use serde::Serialize;
 use tauri::State;
 
 use crate::commands::Shared;
@@ -105,6 +106,36 @@ pub fn color_preview(template: String, color: String) -> CmdResult<String> {
     Ok(format::format_color(c, &template, None))
 }
 
+/// WCAG 2.x contrast of text `fg` on background `bg` (contrast checker).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ContrastInfo {
+    /// Unrounded ratio, 1..=21.
+    pub ratio: f64,
+    /// Two decimals, never rounded up (`4.49` for 4.499).
+    pub display: String,
+    pub aa_normal: bool,
+    pub aa_large: bool,
+    pub aaa_normal: bool,
+    pub aaa_large: bool,
+}
+
+pub fn contrast_of(fg: &str, bg: &str) -> Result<ContrastInfo> {
+    let c = contrast::check(parse(fg)?, parse(bg)?);
+    Ok(ContrastInfo {
+        ratio: c.ratio,
+        display: contrast::display_ratio(c.ratio),
+        aa_normal: c.aa_normal,
+        aa_large: c.aa_large,
+        aaa_normal: c.aaa_normal,
+        aaa_large: c.aaa_large,
+    })
+}
+
+#[tauri::command(async)]
+pub fn color_contrast(fg: String, bg: String) -> CmdResult<ContrastInfo> {
+    contrast_of(&fg, &bg).map_err(err_chain)
+}
+
 #[tauri::command(async)]
 pub fn copy_text(text: String) -> CmdResult<()> {
     samtix_platform::picker::set_clipboard_text(&text).map_err(|e| e.to_string())
@@ -144,5 +175,16 @@ mod tests {
             Ok("1-2")
         );
         assert!(info(dir.path(), "#xyz", "en").is_err());
+    }
+
+    #[test]
+    fn contrast_command() {
+        let c = contrast_of("#000000", "#FFFFFF").expect("contrast");
+        assert_eq!(c.display, "21.00");
+        assert!(c.aa_normal && c.aaa_normal);
+        let c = contrast_of("#777777", "#fff").expect("contrast");
+        assert_eq!(c.display, "4.47");
+        assert!(c.aa_large && !c.aa_normal);
+        assert!(contrast_of("nope", "#fff").is_err());
     }
 }

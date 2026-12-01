@@ -1,5 +1,6 @@
 // Color Picker editor: history (pin, delete), every enabled format with a
-// copy button, lighter and darker shades, and manual RGB/HSL adjustment.
+// copy button, lighter and darker shades, manual RGB/HSL adjustment and the
+// WCAG contrast checker (its own switch, `show_contrast_checker`).
 // Opened by the runner after a pick (`--page color_picker_editor`) or from
 // the Color Picker page. Every conversion is done in Rust (`colorInfo`).
 // Follows PowerToys `ColorPickerUI/Views/ColorEditorView.xaml`.
@@ -10,6 +11,7 @@ import { api, type ColorInfo, type HistoryAction, type HistoryEntry } from "../a
 import { Button, Group, Kbd, Row, Slider } from "../components/Controls";
 import { PinIcon } from "../components/Icons";
 import { normalizeLang } from "../i18n";
+import { ContrastChecker } from "./ContrastChecker";
 import { useStore } from "../store";
 
 const icon = {
@@ -52,6 +54,7 @@ export function ColorEditorPage(props: { onBack: () => void }) {
   const lang = normalizeLang(state.general.language);
   const picker = state.modules.find((m) => m.id === "color_picker");
   const hotkey = String(picker?.settings.hotkey ?? "Win+Shift+C");
+  const showContrast = picker?.settings.show_contrast_checker !== false;
 
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
@@ -255,6 +258,8 @@ export function ColorEditorPage(props: { onBack: () => void }) {
             <AdjustRow label="cp-adjust-saturation" max={100} value={hsl[1]} unit="unit-percent" onChange={(v) => setHslPart(1, v)} />
             <AdjustRow label="cp-adjust-lightness" max={100} value={hsl[2]} unit="unit-percent" onChange={(v) => setHslPart(2, v)} />
           </Group>
+
+          {showContrast && <ContrastChecker current={info.hex} />}
         </>
       )}
     </div>

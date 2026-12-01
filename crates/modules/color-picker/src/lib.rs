@@ -199,7 +199,8 @@ impl Module for ColorPicker {
             "formats": config::default_formats_json(),
             "custom_formats": [],
             "history_length": config::DEFAULT_HISTORY,
-            "show_color_name": true
+            "show_color_name": true,
+            "show_contrast_checker": true
         })
     }
 
@@ -324,6 +325,24 @@ mod tests {
         let hk = m.hotkeys(&m.default_settings());
         assert_eq!(hk.len(), 1);
         assert_eq!(hk[0].hotkey.to_string(), "Win+Shift+C");
+    }
+
+    #[test]
+    fn new_features_have_their_own_switches() {
+        let s = ColorPicker::new().default_settings();
+        assert_eq!(s["show_contrast_checker"], true);
+        // The developer formats exist but are off until switched on.
+        let c = Config::from_settings(&s);
+        for name in [
+            "CSS oklch",
+            "Tailwind",
+            "Tailwind exact",
+            "SwiftUI",
+            "Flutter / Compose",
+        ] {
+            let f = c.formats.iter().find(|f| f.name == name);
+            assert_eq!(f.map(|f| f.enabled), Some(false), "{name}");
+        }
     }
 
     #[test]

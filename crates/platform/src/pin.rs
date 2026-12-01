@@ -49,11 +49,16 @@ pub enum PinSound {
     Off,
 }
 
+// Ghost mode: `ghost(w, frame, opacity)` makes a window semi-transparent
+// (`opacity` percent) and click-through, pinning it first if needed;
+// `unghost` restores it exactly (and unpins it if the ghost pinned it).
+// Unpinning a ghost, `unpin_all` and the end of the pin state also restore
+// it. Ghosts are tracked as pinned windows, so no extra hook or thread.
 #[cfg(windows)]
 pub use crate::windows::always_on_top::{
     accent_color, active_hooks, adopt_pinned, foreground_window, frame_kind, game_mode_active,
-    is_pinned, is_topmost, overlay_rect, pin, pinned_windows, play_sound, set_frame, unpin,
-    unpin_all, window_info,
+    ghost, ghosted_windows, is_ghosted, is_pinned, is_topmost, overlay_rect, pin, pinned_windows,
+    play_sound, set_frame, set_ghost_opacity, unghost, unghost_all, unpin, unpin_all, window_info,
 };
 
 #[cfg(not(windows))]
@@ -108,4 +113,20 @@ mod unsupported {
         None
     }
     pub fn play_sound(_sound: PinSound) {}
+    pub fn ghost(_w: WindowId, _frame: Option<FrameStyle>, _opacity: u8) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+    pub fn unghost(_w: WindowId) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+    pub fn is_ghosted(_w: WindowId) -> bool {
+        false
+    }
+    pub fn ghosted_windows() -> Vec<WindowId> {
+        Vec::new()
+    }
+    pub fn unghost_all() -> usize {
+        0
+    }
+    pub fn set_ghost_opacity(_opacity: u8) {}
 }

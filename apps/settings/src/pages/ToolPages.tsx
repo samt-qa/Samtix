@@ -6,7 +6,7 @@ import { useLocalization } from "@fluent/react";
 import { useEffect, useId, useState } from "react";
 import { Group, NumberInput, Row, Segmented, Select, Slider, SwitchRow } from "../components/Controls";
 import { CustomFormatsGroup, effectiveFormats, FormatsGroup, OpenEditorRow } from "./ColorFormats";
-import { ActivationGroup, ModulePage } from "./ModulePage";
+import { ActivationGroup, HotkeyRow, ModulePage } from "./ModulePage";
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" ? v : fallback);
 const bool = (v: unknown) => v === true;
@@ -67,6 +67,12 @@ export function ColorPickerPage(props: { onOpenEditor: () => void }) {
                   onChange={(v) => ctx.update({ history_length: v })}
                 />
               </Row>
+              <SwitchRow
+                label={l10n.getString("cp-show-contrast")}
+                hint={l10n.getString("cp-show-contrast-hint")}
+                checked={ctx.settings.show_contrast_checker !== false}
+                onChange={(v) => ctx.update({ show_contrast_checker: v })}
+              />
               <OpenEditorRow onOpen={props.onOpenEditor} />
             </Group>
             <FormatsGroup settings={ctx.settings} update={ctx.update} />
@@ -86,10 +92,13 @@ export function AlwaysOnTopPage() {
   const thickId = useId();
   const opacityId = useId();
   const exclId = useId();
+  const ghostOpacityId = useId();
   return (
     <ModulePage id="always_on_top">
       {(ctx) => {
         const frameOff = !bool(ctx.settings.frame_enabled);
+        const ghostOff = !bool(ctx.settings.ghost_enabled);
+        const ghostOpacity = num(ctx.settings.ghost_opacity, 60);
         const mode = str(ctx.settings.frame_color_mode, "theme") as ColorMode;
         const thickness = num(ctx.settings.frame_thickness, 4);
         const opacity = num(ctx.settings.frame_opacity, 100);
@@ -170,6 +179,32 @@ export function AlwaysOnTopPage() {
                 checked={bool(ctx.settings.disable_in_game_mode)}
                 onChange={(v) => ctx.update({ disable_in_game_mode: v })}
               />
+            </Group>
+            <Group title={l10n.getString("aot-group-ghost")}>
+              <SwitchRow
+                label={l10n.getString("aot-ghost-enabled")}
+                hint={l10n.getString("aot-ghost-enabled-hint")}
+                checked={!ghostOff}
+                onChange={(v) => ctx.update({ ghost_enabled: v })}
+              />
+              <HotkeyRow ctx={ctx} field="ghost_hotkey" disabled={ghostOff} />
+              <Row
+                label={l10n.getString("aot-ghost-opacity")}
+                hint={l10n.getString("aot-ghost-opacity-hint")}
+                htmlFor={ghostOpacityId}
+                disabled={ghostOff}
+              >
+                <Slider
+                  id={ghostOpacityId}
+                  min={20}
+                  max={90}
+                  step={5}
+                  value={ghostOpacity}
+                  disabled={ghostOff}
+                  display={l10n.getString("unit-percent", { value: ghostOpacity })}
+                  onChange={(v) => ctx.update({ ghost_opacity: v })}
+                />
+              </Row>
             </Group>
             <Group title={l10n.getString("aot-group-exclusions")}>
               <Row label={l10n.getString("aot-group-exclusions")} hint={l10n.getString("aot-exclusions-hint")} htmlFor={exclId} stacked>

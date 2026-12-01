@@ -7,6 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { BUILTIN_FORMATS } from "./colorFormats";
 
 export type Theme = "system" | "light" | "dark";
 export type Lang = "ar" | "en";
@@ -74,6 +75,17 @@ export interface ColorInfo {
   dark_text: boolean;
 }
 
+/** `ContrastInfo` in `src-tauri/src/color.rs` (WCAG 2.x). */
+export interface ContrastInfo {
+  ratio: number;
+  /** Two decimals, never rounded up. */
+  display: string;
+  aa_normal: boolean;
+  aa_large: boolean;
+  aaa_normal: boolean;
+  aaa_large: boolean;
+}
+
 export type HotkeyCheck =
   | { status: "invalid" }
   | { status: "free" | "taken" | "unknown"; hotkey: string };
@@ -102,6 +114,7 @@ interface Bridge {
   colorInfo(color: string, lang: Lang): Promise<ColorInfo>;
   colorFromHsl(h: number, s: number, l: number): Promise<string>;
   colorPreview(template: string, color: string): Promise<string>;
+  colorContrast(fg: string, bg: string): Promise<ContrastInfo>;
   copyText(text: string): Promise<void>;
 }
 
@@ -137,6 +150,7 @@ const tauriBridge: Bridge = {
   colorInfo: (color, lang) => invoke("color_info", { color, lang }),
   colorFromHsl: (h, s, l) => invoke("color_from_hsl", { h, s, l }),
   colorPreview: (template, color) => invoke("color_preview", { template, color }),
+  colorContrast: (fg, bg) => invoke("color_contrast", { fg, bg }),
   copyText: (text) => invoke("copy_text", { text }),
 };
 
@@ -149,12 +163,11 @@ function mockBridge(): Bridge {
       hotkey: "Win+Shift+C",
       click_action: "copy",
       default_format: "HEX",
-      formats: ["HEX", "RGB", "HSL", "HSV", "HSB", "HSI", "HWB", "CMYK", "CIELAB", "CIEXYZ", "Oklab", "Oklch", "NCol", "Decimal", "VEC4", "BGR", "HEX Int"].map(
-        (name, i) => ({ name, enabled: i < 3 }),
-      ),
+      formats: BUILTIN_FORMATS.map((name, i) => ({ name, enabled: i < 3 })),
       custom_formats: [],
       history_length: 20,
       show_color_name: true,
+      show_contrast_checker: true,
     },
     always_on_top: {
       hotkey: "Win+Ctrl+T",
@@ -167,6 +180,9 @@ function mockBridge(): Bridge {
       sound: false,
       excluded_apps: [],
       disable_in_game_mode: true,
+      ghost_enabled: false,
+      ghost_hotkey: "Win+Ctrl+G",
+      ghost_opacity: 60,
     },
     rename: { context_menu: true, remember_last: true, max_history: 20 },
   };
@@ -268,6 +284,7 @@ function mockBridge(): Bridge {
     },
     colorInfo: async (color) => mockColorInfo(color),
     colorFromHsl: async (h, s, l) => mockHsl(h, s / 100, l / 100),
+    colorContrast: async (fg, bg) => mockContrast(fg, bg),
     colorPreview: async (template, color) => {
       const [r, g, b] = mockRgb(color);
       return template.replace("%Re", String(r)).replace("%Gr", String(g)).replace("%Bl", String(b));
@@ -296,6 +313,27 @@ function mockHsl(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l);
   const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
   return mockHex(f(0) * 255, f(8) * 255, f(4) * 255);
+}
+
+/** Same math as `samtix_color_core::contrast` (WCAG 2.x). */
+function mockContrast(fg: string, bg: string): ContrastInfo {
+  const lum = (hex: string) => {
+    const [r, g, b] = mockRgb(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+  const ratio = (hi + 0.05) / (lo + 0.05);
+  return {
+    ratio,
+    display: (Math.floor(ratio * 100) / 100).toFixed(2),
+    aa_normal: ratio >= 4.5,
+    aa_large: ratio >= 3,
+    aaa_normal: ratio >= 7,
+    aaa_large: ratio >= 4.5,
+  };
 }
 
 function mockColorInfo(color: string): ColorInfo {

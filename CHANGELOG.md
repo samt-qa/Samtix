@@ -7,6 +7,32 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+#### Color Picker
+- Developer copy formats, each with its own switch in the format list (off until you
+  turn them on): **CSS oklch** (`oklch(68.78% 0.133 35.78)`, valid CSS Color 4 syntax),
+  **Tailwind** (the nearest class of the default palette, e.g. `red-400`, picked by the
+  smallest Oklab difference), **Tailwind exact** (the arbitrary value `[#E07A5F]`, for
+  when the nearest class is not close enough), **SwiftUI**
+  (`Color(red: 0.878, green: 0.478, blue: 0.373)`) and **Flutter / Compose**
+  (`Color(0xFFE07A5F)`, the same code in Flutter and Jetpack Compose).
+- Custom formats accept `%Tw` (nearest Tailwind class) and the `t` formatter (0–1 with
+  three decimals, e.g. `%Ret`).
+- Contrast checker in the color editor: text and background colors (the selected color,
+  white, black or any color), the WCAG 2 contrast ratio, AA and AAA results for normal
+  and large text, a live text sample and a swap button. Turn it off with "Show the
+  contrast checker" on the Color Picker page.
+
+#### Always on Top
+- Ghost mode (off by default): a second shortcut, `Win+Ctrl+G`, makes the active window
+  see-through and click-through and keeps it on top, so you can watch a video or a
+  reference over your work. Press it again to turn every ghost back into a normal window.
+  Choose the shortcut and the opacity (20–90%) in settings. The window's original
+  look is restored exactly when you un-ghost or unpin it, turn the tool off, exit
+  Samtix, and after a crash on the next start. Windows that draw their own transparency
+  are left alone.
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

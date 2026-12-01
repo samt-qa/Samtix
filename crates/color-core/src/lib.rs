@@ -15,11 +15,17 @@
 //! Color names are new in Samtix: instead of PowerToys' HSL buckets
 //! (`ColorNameHelper.cs`) the nearest entry of a name table is picked by ΔE in
 //! Oklab ([`names`]).
+//!
+//! Also new in Samtix: developer formats (Tailwind classes, SwiftUI, Flutter
+//! / Jetpack Compose, CSS `oklch()`), the Tailwind palette ([`tailwind`]) and
+//! the WCAG 2.x contrast checker ([`contrast`]).
 #![forbid(unsafe_code)]
 
+pub mod contrast;
 pub mod convert;
 pub mod format;
 pub mod names;
+pub mod tailwind;
 
 use std::fmt;
 use std::str::FromStr;

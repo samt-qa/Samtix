@@ -9,11 +9,17 @@
 //! - `src/common/utils/excluded_apps.h` — matching excluded apps by executable;
 //! - `Sound.h` — pin/unpin sounds.
 //!
-//! The Win32 side (topmost, frame, event hooks) is in
+//! Ghost mode is new in Samtix: a second hotkey (off by default) makes the
+//! foreground window semi-transparent and click-through, pinned on top, so a
+//! video or a reference can stay visible over your work; pressing it again
+//! turns every ghost back into a normal window.
+//!
+//! The Win32 side (topmost, frame, event hooks, ghosts) is in
 //! `samtix_platform::pin` (`crates/platform/src/windows/always_on_top.rs`).
 //! This crate holds the policy and stays free of OS calls.
 
 use samtix_core::brand;
+use samtix_core::hotkey::Hotkey;
 use samtix_core::module::{HotkeyBinding, Module, ModuleContext, Os, Result};
 use samtix_platform::WindowId;
 use samtix_platform::pin::{self, FrameStyle, PinSound, WindowInfo};
@@ -21,12 +27,18 @@ use serde_json::{Value, json};
 
 pub const ID: &str = "always_on_top";
 pub const ACTION_TOGGLE: &str = "toggle";
+pub const ACTION_GHOST: &str = "ghost";
 const DEFAULT_HOTKEY: &str = "Win+Ctrl+T";
+/// G for ghost; clashes with neither Win+Ctrl+T nor the Color Picker's
+/// Win+Shift+C, and Windows does not reserve it.
+pub const DEFAULT_GHOST_HOTKEY: &str = "Win+Ctrl+G";
+const DEFAULT_GHOST_OPACITY: u8 = 60;
 const DEFAULT_COLOR: &str = "#8A1538";
 
 /// Ranges used by the settings UI.
 const THICKNESS_RANGE: (u32, u32) = (1, 15);
 const OPACITY_RANGE: (u8, u8) = (10, 100);
+const GHOST_OPACITY_RANGE: (u8, u8) = (20, 90);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorMode {
@@ -49,6 +61,10 @@ pub struct Config {
     pub sound: bool,
     pub excluded_apps: Vec<String>,
     pub disable_in_game_mode: bool,
+    /// Ghost mode hotkey registered (off by default).
+    pub ghost_enabled: bool,
+    /// Opacity of a ghost, percent.
+    pub ghost_opacity: u8,
 }
 
 impl Default for Config {
@@ -83,6 +99,12 @@ impl Config {
             .map_or(100, |v| {
                 v.clamp(OPACITY_RANGE.0.into(), OPACITY_RANGE.1.into()) as u8
             });
+        let ghost_opacity = s
+            .get("ghost_opacity")
+            .and_then(Value::as_u64)
+            .map_or(DEFAULT_GHOST_OPACITY, |v| {
+                v.clamp(GHOST_OPACITY_RANGE.0.into(), GHOST_OPACITY_RANGE.1.into()) as u8
+            });
         let excluded_apps = match s.get("excluded_apps") {
             Some(Value::Array(a)) => a
                 .iter()
@@ -106,6 +128,8 @@ impl Config {
             sound: bool_or("sound", false),
             excluded_apps,
             disable_in_game_mode: bool_or("disable_in_game_mode", true),
+            ghost_enabled: bool_or("ghost_enabled", false),
+            ghost_opacity,
         }
     }
 
@@ -190,6 +214,9 @@ pub fn is_system_window(info: &WindowInfo) -> bool {
 pub enum Outcome {
     Pinned,
     Unpinned,
+    Ghosted,
+    /// Every ghost (this many) became a normal window again.
+    Unghosted(usize),
     Skipped(SkipReason),
 }
 
@@ -221,27 +248,70 @@ impl AlwaysOnTop {
         self.config.frame(accent)
     }
 
-    /// Pin or unpin `window` (the foreground window for the hotkey).
-    pub fn toggle(&mut self, window: Option<WindowId>) -> Outcome {
+    /// The checks shared by pinning and ghosting: Game Mode, a window to
+    /// act on, not the shell, not excluded.
+    fn target(
+        &self,
+        window: Option<WindowId>,
+    ) -> std::result::Result<(WindowId, WindowInfo), SkipReason> {
         if self.config.disable_in_game_mode && pin::game_mode_active() {
-            return Outcome::Skipped(SkipReason::GameMode);
+            return Err(SkipReason::GameMode);
         }
-        let Some(window) = window else {
-            return Outcome::Skipped(SkipReason::NoWindow);
-        };
-        let info = match pin::window_info(window) {
-            Ok(i) => i,
-            Err(e) => {
-                tracing::warn!(module = ID, "cannot inspect the window: {e}");
-                return Outcome::Skipped(SkipReason::NoWindow);
-            }
-        };
+        let window = window.ok_or(SkipReason::NoWindow)?;
+        let info = pin::window_info(window).map_err(|e| {
+            tracing::warn!(module = ID, "cannot inspect the window: {e}");
+            SkipReason::NoWindow
+        })?;
         if is_system_window(&info) {
-            return Outcome::Skipped(SkipReason::SystemWindow);
+            return Err(SkipReason::SystemWindow);
         }
         if self.config.is_excluded(&info.process_path) {
-            return Outcome::Skipped(SkipReason::Excluded);
+            return Err(SkipReason::Excluded);
         }
+        Ok((window, info))
+    }
+
+    /// Ghost hotkey: if any window is a ghost, turn every ghost back into a
+    /// normal window; otherwise make `window` (the foreground window) one.
+    pub fn toggle_ghost(&mut self, window: Option<WindowId>) -> Outcome {
+        let ghosts = pin::ghosted_windows().len();
+        if ghosts > 0 {
+            let n = pin::unghost_all();
+            if self.config.sound {
+                pin::play_sound(PinSound::Off);
+            }
+            tracing::info!(module = ID, unghosted = n, "ghost off");
+            return Outcome::Unghosted(n);
+        }
+        let (window, info) = match self.target(window) {
+            Ok(t) => t,
+            Err(reason) => return Outcome::Skipped(reason),
+        };
+        match pin::ghost(window, self.frame(), self.config.ghost_opacity) {
+            Ok(()) => {
+                if self.config.sound {
+                    pin::play_sound(PinSound::On);
+                }
+                tracing::info!(module = ID, process = %info.process_path, "ghost on");
+                Outcome::Ghosted
+            }
+            Err(e) => {
+                tracing::warn!(
+                    module = ID,
+                    process = %info.process_path,
+                    "cannot make the window a ghost: {e}"
+                );
+                Outcome::Skipped(SkipReason::Failed)
+            }
+        }
+    }
+
+    /// Pin or unpin `window` (the foreground window for the hotkey).
+    pub fn toggle(&mut self, window: Option<WindowId>) -> Outcome {
+        let (window, info) = match self.target(window) {
+            Ok(t) => t,
+            Err(reason) => return Outcome::Skipped(reason),
+        };
         // Like PowerToys, the hotkey toggles the topmost state, so it also
         // clears topmost from a window that set it itself.
         let topmost = pin::is_pinned(window) || pin::is_topmost(window).unwrap_or(false);
@@ -310,7 +380,10 @@ impl Module for AlwaysOnTop {
             "rounded_corners": true,
             "sound": false,
             "excluded_apps": [],
-            "disable_in_game_mode": true
+            "disable_in_game_mode": true,
+            "ghost_enabled": false,
+            "ghost_hotkey": DEFAULT_GHOST_HOTKEY,
+            "ghost_opacity": DEFAULT_GHOST_OPACITY
         })
     }
 
@@ -328,8 +401,14 @@ impl Module for AlwaysOnTop {
     }
 
     fn disable(&mut self) -> Result<()> {
-        // Only windows Samtix pinned; this also removes every event hook.
+        // Ghosts first (a window pinned before it became a ghost stays
+        // pinned until the next line), then only windows Samtix pinned;
+        // this also removes every event hook.
+        let ghosts = pin::unghost_all();
         let n = pin::unpin_all();
+        if ghosts > 0 {
+            tracing::info!(module = ID, ghosts, "ghosts restored");
+        }
         tracing::info!(module = ID, unpinned = n, "disabled");
         self.enabled = false;
         Ok(())
@@ -341,9 +420,16 @@ impl Module for AlwaysOnTop {
             return Ok(());
         }
         let exclusions_changed = config.excluded_apps != self.config.excluded_apps;
+        let opacity_changed = config.ghost_opacity != self.config.ghost_opacity;
         self.config = config;
         if self.enabled {
             pin::set_frame(self.frame());
+            if !self.config.ghost_enabled {
+                // Turning ghost mode off leaves no ghost behind.
+                pin::unghost_all();
+            } else if opacity_changed {
+                pin::set_ghost_opacity(self.config.ghost_opacity);
+            }
             if exclusions_changed {
                 self.unpin_excluded();
             }
@@ -352,10 +438,17 @@ impl Module for AlwaysOnTop {
     }
 
     fn on_hotkey(&mut self, action: &str) -> Result<()> {
-        if action == ACTION_TOGGLE && self.enabled {
-            let outcome = self.toggle(pin::foreground_window());
-            tracing::debug!(module = ID, ?outcome, "hotkey");
+        if !self.enabled {
+            return Ok(());
         }
+        let outcome = match action {
+            ACTION_TOGGLE => self.toggle(pin::foreground_window()),
+            ACTION_GHOST if self.config.ghost_enabled => {
+                self.toggle_ghost(pin::foreground_window())
+            }
+            _ => return Ok(()),
+        };
+        tracing::debug!(module = ID, action, ?outcome, "hotkey");
         Ok(())
     }
 
@@ -364,18 +457,34 @@ impl Module for AlwaysOnTop {
     }
 
     fn hotkeys(&self, settings: &Value) -> Vec<HotkeyBinding> {
-        settings
-            .get("hotkey")
-            .and_then(Value::as_str)
-            .and_then(|s| s.parse().ok())
-            .or_else(|| DEFAULT_HOTKEY.parse().ok())
+        let mut out: Vec<HotkeyBinding> = hotkey_from(settings, "hotkey", DEFAULT_HOTKEY)
             .map(|hotkey| HotkeyBinding {
                 action: ACTION_TOGGLE,
                 hotkey,
             })
             .into_iter()
-            .collect()
+            .collect();
+        // The ghost hotkey exists only while ghost mode is switched on.
+        if Config::from_settings(settings).ghost_enabled
+            && let Some(hotkey) = hotkey_from(settings, "ghost_hotkey", DEFAULT_GHOST_HOTKEY)
+            && !out.iter().any(|b| b.hotkey == hotkey)
+        {
+            out.push(HotkeyBinding {
+                action: ACTION_GHOST,
+                hotkey,
+            });
+        }
+        out
     }
+}
+
+/// Read `settings[key]` as a hotkey, falling back to `default`.
+fn hotkey_from(settings: &Value, key: &str, default: &str) -> Option<Hotkey> {
+    settings
+        .get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| s.parse().ok())
+        .or_else(|| default.parse().ok())
 }
 
 #[cfg(test)]
@@ -480,6 +589,72 @@ mod tests {
             "C:\\Windows\\notepad.exe",
             false
         )));
+    }
+
+    #[test]
+    fn ghost_mode_is_off_by_default_and_has_its_own_hotkey() {
+        let m = AlwaysOnTop::new();
+        let d = m.default_settings();
+        let c = Config::from_settings(&d);
+        assert!(!c.ghost_enabled);
+        assert_eq!(c.ghost_opacity, 60);
+        // Off: only the pin hotkey is registered.
+        let hk = m.hotkeys(&d);
+        assert_eq!(hk.len(), 1);
+        assert_eq!(hk[0].action, ACTION_TOGGLE);
+
+        let mut on = d.clone();
+        on["ghost_enabled"] = json!(true);
+        let hk = m.hotkeys(&on);
+        assert_eq!(hk.len(), 2);
+        assert_eq!(hk[1].action, ACTION_GHOST);
+        assert_eq!(hk[1].hotkey.to_string(), DEFAULT_GHOST_HOTKEY);
+        // Distinct from the other built-in shortcuts.
+        for other in ["Win+Ctrl+T", "Win+Shift+C"] {
+            assert_ne!(hk[1].hotkey.to_string(), other);
+        }
+
+        // Custom and invalid values.
+        on["ghost_hotkey"] = json!("Ctrl+Alt+F8");
+        assert_eq!(m.hotkeys(&on)[1].hotkey.to_string(), "Ctrl+Alt+F8");
+        on["ghost_hotkey"] = json!("nonsense");
+        assert_eq!(m.hotkeys(&on)[1].hotkey.to_string(), DEFAULT_GHOST_HOTKEY);
+        // The same keys as the pin hotkey are not registered twice.
+        on["ghost_hotkey"] = json!("Win+Ctrl+T");
+        assert_eq!(m.hotkeys(&on).len(), 1);
+    }
+
+    #[test]
+    fn ghost_opacity_is_clamped() {
+        let c = |v: Value| Config::from_settings(&json!({ "ghost_opacity": v })).ghost_opacity;
+        assert_eq!(c(json!(5)), 20);
+        assert_eq!(c(json!(100)), 90);
+        assert_eq!(c(json!(45)), 45);
+        assert_eq!(c(json!("x")), 60);
+    }
+
+    #[test]
+    fn ghost_hotkey_does_nothing_while_off_or_disabled() {
+        let mut m = AlwaysOnTop::new();
+        // Module not enabled: ignored.
+        assert!(m.on_hotkey(ACTION_GHOST).is_ok());
+        m.enabled = true;
+        // Ghost mode off: ignored, nothing becomes a ghost.
+        assert!(m.on_hotkey(ACTION_GHOST).is_ok());
+        assert!(pin::ghosted_windows().is_empty());
+        m.config.disable_in_game_mode = false;
+        assert_eq!(m.toggle_ghost(None), Outcome::Skipped(SkipReason::NoWindow));
+        assert_eq!(pin::active_hooks(), 0);
+    }
+
+    /// The default ghost hotkey can be registered with `RegisterHotKey`
+    /// (no other program or Windows itself owns it on this desktop).
+    /// `cargo test -p samtix-module-always-on-top -- --ignored ghost_hotkey_registers`
+    #[test]
+    #[ignore = "registers a global hotkey on the interactive desktop"]
+    fn ghost_hotkey_registers() {
+        let hk: Hotkey = DEFAULT_GHOST_HOTKEY.parse().expect("parse");
+        assert_eq!(samtix_platform::hotkey_available(&hk).ok(), Some(true));
     }
 
     #[test]

@@ -19,14 +19,17 @@
 //! | `Lc` `Ca` `Cb` | CIELAB L, a, b | `Lo` `Oa` `Ob` | Oklab L, a, b |
 //! | `Oc` `Oh` | Oklch chroma, hue | `Xv` `Yv` `Zv` | CIE XYZ × 100 |
 //! | `Dr` | decimal `0xRRGGBB` | `Dv` | decimal `0xBBGGRR` |
-//! | `Na` | color name (localized, supplied by the caller) | | |
+//! | `Na` | color name (localized, supplied by the caller) | `Tw` | nearest Tailwind class (`orange-400`) |
+//! | `Lp` | Oklab L in percent (`62.8`) | | |
 //!
 //! Formatters for the byte parameters: `b` decimal (default), `h`/`H` one hex
 //! digit, `x`/`X` two hex digits, `f` float `0..1` (`0.5`), `F` float without
-//! the leading zero (`.5`). `Lc`, `Ca`, `Cb` accept `i` (integer).
+//! the leading zero (`.5`), `t` float `0..1` with up to three decimals
+//! (`0.878`). `Lc`, `Ca`, `Cb` accept `i` (integer). The Oklab/Oklch values
+//! (`Lo` `Oa` `Ob` `Oc` `Oh`) accept `t` for three decimals instead of two.
 
 use crate::Rgb;
-use crate::convert;
+use crate::{convert, tailwind};
 
 /// One built-in format: its stable name and template.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +67,14 @@ pub const BUILTIN: &[BuiltinFormat] = &[
     f("VEC4", "(%Reff, %Grff, %Blff, 1f)"),
     f("BGR", "%Dv"),
     f("HEX Int", "0xFF%ReX%GrX%BlX"),
+    // Developer formats (new in Samtix).
+    f("CSS oklch", "oklch(%Lp% %Oct %Oh)"),
+    f("Tailwind", "%Tw"),
+    f("Tailwind exact", "[#%ReX%GrX%BlX]"),
+    f("SwiftUI", "Color(red: %Ret, green: %Grt, blue: %Blt)"),
+    // Flutter's `Color(0xAARRGGBB)` is also valid Jetpack Compose (Kotlin)
+    // code, so one format serves both.
+    f("Flutter / Compose", "Color(0xFF%ReX%GrX%BlX)"),
 ];
 
 /// Formats enabled out of the box (same three as PowerToys).
@@ -81,15 +92,18 @@ pub fn builtin_template(name: &str) -> Option<&'static str> {
 fn default_formatter(param: &str) -> Option<char> {
     Some(match param {
         "Re" | "Gr" | "Bl" | "Al" => 'b',
-        "Hu" | "Hn" | "Xv" | "Yv" | "Zv" | "Dr" | "Dv" => 'i',
+        "Hu" | "Hn" | "Xv" | "Yv" | "Zv" | "Dr" | "Dv" | "Tw" => 'i',
         "Cy" | "Ma" | "Ye" | "Bk" | "Si" | "Sl" | "Sb" | "Br" | "In" | "Ll" | "Va" | "Wh"
-        | "Bn" | "Lc" | "Ca" | "Cb" | "Lo" | "Oa" | "Ob" | "Oc" | "Oh" => 'p',
+        | "Bn" | "Lc" | "Ca" | "Cb" | "Lo" | "Oa" | "Ob" | "Oc" | "Oh" | "Lp" => 'p',
         _ => return None,
     })
 }
 
 fn is_formatter(c: char) -> bool {
-    matches!(c, 'b' | 'h' | 'H' | 'x' | 'X' | 'f' | 'F' | 'p' | 'i' | 's')
+    matches!(
+        c,
+        'b' | 'h' | 'H' | 'x' | 'X' | 'f' | 'F' | 'p' | 'i' | 's' | 't'
+    )
 }
 
 /// `Math.Round(v, digits)` (ties to even) printed like .NET's invariant
@@ -124,6 +138,7 @@ fn byte(v: u8, fmt: char) -> String {
         'X' => format!("{v:02X}"),
         'f' => short_float(f64::from(v) / 255.0, true),
         'F' => short_float(f64::from(v) / 255.0, false),
+        't' => num(f64::from(v) / 255.0, 3),
         _ => v.to_string(),
     }
 }
@@ -134,6 +149,8 @@ fn lab_value(v: f64, fmt: char) -> String {
 }
 
 fn parameter(c: Rgb, param: &str, fmt: char) -> String {
+    // Oklab/Oklch decimals: three with `t`, two otherwise.
+    let ok = if fmt == 't' { 3 } else { 2 };
     match param {
         "Re" => byte(c.r, fmt),
         "Gr" => byte(c.g, fmt),
@@ -154,11 +171,13 @@ fn parameter(c: Rgb, param: &str, fmt: char) -> String {
         "Lc" => lab_value(convert::to_lab(c).l, fmt),
         "Ca" => lab_value(convert::to_lab(c).a, fmt),
         "Cb" => lab_value(convert::to_lab(c).b, fmt),
-        "Lo" => num(convert::to_oklab(c).l, 2),
-        "Oa" => num(convert::to_oklab(c).a, 2),
-        "Ob" => num(convert::to_oklab(c).b, 2),
-        "Oc" => num(convert::to_oklch(c).c, 2),
-        "Oh" => num(convert::to_oklch(c).h, 2),
+        "Lo" => num(convert::to_oklab(c).l, ok),
+        "Lp" => num(convert::to_oklab(c).l * 100.0, 2),
+        "Oa" => num(convert::to_oklab(c).a, ok),
+        "Ob" => num(convert::to_oklab(c).b, ok),
+        "Oc" => num(convert::to_oklch(c).c, ok),
+        "Oh" => num(convert::to_oklch(c).h, ok),
+        "Tw" => tailwind::nearest_class(c).to_owned(),
         "Wh" => percent(convert::to_hwb(c).w),
         "Bn" => percent(convert::to_hwb(c).b),
         "Xv" => num(convert::to_xyz(c).x * 100.0, 4),
@@ -370,6 +389,47 @@ mod tests {
             format_builtin(g, "CIELAB").as_deref(),
             Some("CIELab(53.59, 0, 0)")
         );
+    }
+
+    #[test]
+    fn developer_formats() {
+        let c = Rgb::new(0xE0, 0x7A, 0x5F);
+        all(
+            c,
+            &[
+                ("SwiftUI", "Color(red: 0.878, green: 0.478, blue: 0.373)"),
+                ("Flutter / Compose", "Color(0xFFE07A5F)"),
+                ("Tailwind", "red-400"),
+                ("Tailwind exact", "[#E07A5F]"),
+                ("CSS oklch", "oklch(68.78% 0.133 35.78)"),
+            ],
+        );
+        all(
+            Rgb::new(255, 0, 0),
+            &[
+                ("SwiftUI", "Color(red: 1, green: 0, blue: 0)"),
+                // Reference: CSS Color 4 / culori, red = oklch(62.8% 0.2577 29.23).
+                ("CSS oklch", "oklch(62.8% 0.258 29.23)"),
+                ("Tailwind exact", "[#FF0000]"),
+            ],
+        );
+        all(
+            Rgb::BLACK,
+            &[
+                ("CSS oklch", "oklch(0% 0 0)"),
+                ("Tailwind", "black"),
+                ("SwiftUI", "Color(red: 0, green: 0, blue: 0)"),
+                ("Flutter / Compose", "Color(0xFF000000)"),
+            ],
+        );
+        all(
+            Rgb::WHITE,
+            &[("CSS oklch", "oklch(100% 0 0)"), ("Tailwind", "white")],
+        );
+        // Tailwind palette values name their own class.
+        all(Rgb::from_u32(0xfb923c), &[("Tailwind", "orange-400")]);
+        assert_eq!(format_color(c, "%Lot %Lo", None), "0.688 0.69");
+        assert_eq!(format_color(c, "%Rex%Ret", None), "e00.878");
     }
 
     #[test]

@@ -24,6 +24,12 @@
 //!   border is recoloured as well, so the ring joins it without a seam.
 //! - WinEvent hooks exist only while at least one window is pinned, and the
 //!   noisy ones (location changes) are scoped to the pinned windows' processes.
+//! - Ghost mode (new in Samtix): a pinned window made semi-transparent
+//!   (`WS_EX_LAYERED` + `SetLayeredWindowAttributes(LWA_ALPHA)`) and
+//!   click-through (`WS_EX_TRANSPARENT`). The original extended style and
+//!   layered attributes are kept in the pin state and in a window property,
+//!   and restored on un-ghost, unpin, disable and exit (and, after a crash,
+//!   on the next start).
 //!
 //! Everything here runs on the event-loop thread; the state is thread-local
 //! and the hook callbacks arrive through that thread's message loop.
@@ -33,7 +39,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ::windows::Win32::Foundation::{
-    COLORREF, CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
+    COLORREF, CloseHandle, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE,
+    SetLastError, WIN32_ERROR, WPARAM,
 };
 use ::windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_CLOAKED, DWMWA_COLOR_DEFAULT,
@@ -44,7 +51,7 @@ use ::windows::Win32::Graphics::Dwm::{
 use ::windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
     CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, HGDIOBJ,
-    SelectObject,
+    RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow, SelectObject,
 };
 use ::windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
 use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -60,13 +67,14 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
     EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EndDeferWindowPos, EnumWindows,
-    GWL_EXSTYLE, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetPropW, GetShellWindow,
-    GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, HTTRANSPARENT, HWND_NOTOPMOST,
-    HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, IsZoomed, OBJID_WINDOW, RegisterClassW,
+    GWL_EXSTYLE, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes,
+    GetPropW, GetShellWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
+    HTTRANSPARENT, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, IsZoomed,
+    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY, OBJID_WINDOW, RegisterClassW,
     RemovePropW, SW_HIDE, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    SetPropW, SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WINEVENT_OUTOFCONTEXT,
-    WM_NCHITTEST, WNDCLASSW, WS_DISABLED, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA,
+    UpdateLayeredWindow, WINEVENT_OUTOFCONTEXT, WM_NCHITTEST, WNDCLASSW, WS_DISABLED,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use ::windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
@@ -76,6 +84,9 @@ use crate::{PlatformError, Rect, Result, WindowId};
 
 /// Marks windows pinned by Samtix (survives a runner restart).
 const PIN_PROP: PCWSTR = w!("Samtix_AlwaysOnTop_Pinned");
+/// Marks ghosted windows; its value is the encoded [`GhostOrig`], so a
+/// window left ghosted by a crash can be restored on the next start.
+const GHOST_PROP: PCWSTR = w!("Samtix_AlwaysOnTop_Ghost");
 const FRAME_CLASS: PCWSTR = w!("SamtixPinFrame");
 /// Up to this thickness (logical px) a Windows 11 DWM border is used; it is a
 /// thin native line, so thicker frames need the overlay window.
@@ -114,6 +125,8 @@ struct Overlay {
     placed: Option<RECT>,
     /// Original native border colour, if we recoloured it (Windows 11).
     dwm_border: Option<Option<u32>>,
+    /// [`Ring::under`] for this window.
+    under: i32,
 }
 
 enum Frame {
@@ -126,6 +139,8 @@ enum Frame {
 struct Pinned {
     pid: u32,
     frame: Frame,
+    /// Set while the window is a ghost: its original state to restore.
+    ghost: Option<GhostOrig>,
 }
 
 #[derive(Default)]
@@ -190,8 +205,12 @@ impl State {
             Some(style) => create_frame(h, &style),
             None => Frame::None,
         };
-        if let Some(old) = self.windows.insert(key(h), Pinned { pid, frame }) {
+        let ghost = self.windows.get(&key(h)).and_then(|p| p.ghost);
+        if let Some(old) = self.windows.insert(key(h), Pinned { pid, frame, ghost }) {
             remove_frame(h, old.frame);
+        }
+        if ghost.is_some() {
+            self.set_overlay_under(h, 0);
         }
         self.sync_hooks();
     }
@@ -201,6 +220,10 @@ impl State {
         let Some(p) = self.windows.remove(&key(h)) else {
             return false;
         };
+        // A ghost becomes a normal window again before anything else.
+        if let Some(g) = p.ghost {
+            restore_ghost(h, &g);
+        }
         remove_frame(h, p.frame);
         // SAFETY: removing our own property; harmless if the window is gone.
         unsafe {
@@ -208,6 +231,21 @@ impl State {
         }
         self.sync_hooks();
         true
+    }
+
+    /// Re-render the overlay of `h` reaching `under` px under the window.
+    fn set_overlay_under(&mut self, h: HWND, under: i32) {
+        let style = self.style;
+        if let Some(Pinned {
+            frame: Frame::Overlay(o),
+            ..
+        }) = self.windows.get_mut(&key(h))
+            && o.under != under
+        {
+            o.under = under;
+            o.rendered = None;
+            place_overlay(h, o, style.as_ref());
+        }
     }
 
     fn on_event(&mut self, event: u32, h: HWND) {
@@ -551,6 +589,9 @@ struct Ring {
     r: i32,
     /// Round the outer corners (concentric with the window's).
     round_outside: bool,
+    /// How far the ring reaches under the window ([`UNDER`], or 0 while the
+    /// window is a see-through ghost, so no line shows through it).
+    under: i32,
 }
 
 /// Signed distance from `p` to the rounded rectangle `rect` (x0, y0, x1, y1)
@@ -569,7 +610,7 @@ fn rounded_rect_sd(p: (f32, f32), rect: (f32, f32, f32, f32), rad: f32) -> f32 {
 impl Ring {
     /// Thickness of the bands that hold the corners.
     fn band(&self) -> i32 {
-        (self.t + UNDER + self.r).min(self.h / 2)
+        (self.t + self.under + self.r).min(self.h / 2)
     }
 
     /// Coverage (0..=1) of the pixel at `(x, y)`.
@@ -582,8 +623,9 @@ impl Ring {
             0.0
         };
         let outer = rounded_rect_sd(p, (0.0, 0.0, w, h), outer_r);
-        let u = t + UNDER as f32;
-        let inner = rounded_rect_sd(p, (u, u, w - u, h - u), (r - UNDER as f32).max(0.0));
+        let under = self.under as f32;
+        let u = t + under;
+        let inner = rounded_rect_sd(p, (u, u, w - u, h - u), (r - under).max(0.0));
         let inside_outer = (0.5 - outer).clamp(0.0, 1.0);
         let inside_inner = (0.5 - inner).clamp(0.0, 1.0);
         inside_outer * (1.0 - inside_inner)
@@ -593,7 +635,7 @@ impl Ring {
     /// top, bottom, left, right.
     fn strips(&self) -> [(i32, i32, i32, i32); 4] {
         let b = self.band();
-        let side = (self.t + UNDER).min(self.w / 2);
+        let side = (self.t + self.under).min(self.w / 2);
         let mid = (self.h - 2 * b).max(0);
         [
             (0, 0, self.w, b),
@@ -692,6 +734,7 @@ fn create_overlay(target: HWND, style: &FrameStyle) -> Result<Overlay> {
         rendered: None,
         placed: None,
         dwm_border: set_dwm_border(target, style.color),
+        under: UNDER,
     };
     place_overlay(target, &mut o, Some(style));
     Ok(o)
@@ -804,8 +847,9 @@ fn place_overlay(target: HWND, o: &mut Overlay, style: Option<&FrameStyle>) {
         t,
         r: corner_radius(target, dpi),
         round_outside: style.rounded,
+        under: o.under,
     };
-    if ring.w <= 2 * (t + UNDER) || ring.h <= 2 * (t + UNDER) {
+    if ring.w <= 2 * (t + o.under) || ring.h <= 2 * (t + o.under) {
         o.hide();
         return;
     }
@@ -856,6 +900,247 @@ fn place_overlay(target: HWND, o: &mut Overlay, style: Option<&FrameStyle>) {
         right: x + ring.w,
         bottom: y + ring.h,
     });
+}
+
+// ---------------------------------------------------------------------------
+// Ghost mode
+// ---------------------------------------------------------------------------
+//
+// A ghost is a pinned window made semi-transparent and click-through. What
+// it looked like before is remembered here and in `GHOST_PROP` and put back
+// exactly: only the two style bits we change are touched (the app may change
+// others meanwhile), and a window that was already layered gets its own
+// colour key and alpha back. Windows that draw their own transparency with
+// `UpdateLayeredWindow` have no attributes to restore and are refused.
+
+/// The state of a window before it became a ghost.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct GhostOrig {
+    /// `WS_EX_LAYERED` was set.
+    layered: bool,
+    /// `WS_EX_TRANSPARENT` was set.
+    transparent: bool,
+    /// Layered attributes of an already layered window: colour key
+    /// (`COLORREF`), alpha and `LWA_*` flags.
+    attrs: Option<(u32, u8, u32)>,
+    /// Samtix pinned the window for the ghost (unpinned again with it).
+    pinned_by_ghost: bool,
+    /// The window was topmost on its own before (left topmost then).
+    topmost: bool,
+}
+
+impl GhostOrig {
+    /// Pack into a window property value (never 0). The colour key needs a
+    /// 64-bit `usize`, which every supported Windows build has.
+    fn encode(&self) -> u64 {
+        let (key, alpha, flags) = self.attrs.unwrap_or((0, 0, 0));
+        1 | (u64::from(self.layered) << 1)
+            | (u64::from(self.transparent) << 2)
+            | (u64::from(self.attrs.is_some()) << 3)
+            | (u64::from(self.pinned_by_ghost) << 4)
+            | (u64::from(self.topmost) << 5)
+            | (u64::from(alpha) << 8)
+            | (u64::from(flags & 0xFF) << 16)
+            | (u64::from(key & 0x00FF_FFFF) << 24)
+    }
+
+    fn decode(v: u64) -> Option<Self> {
+        if v & 1 == 0 {
+            return None;
+        }
+        let bit = |n: u32| v & (1 << n) != 0;
+        Some(Self {
+            layered: bit(1),
+            transparent: bit(2),
+            attrs: bit(3).then_some((
+                ((v >> 24) & 0x00FF_FFFF) as u32,
+                ((v >> 8) & 0xFF) as u8,
+                ((v >> 16) & 0xFF) as u32,
+            )),
+            pinned_by_ghost: bit(4),
+            topmost: bit(5),
+        })
+    }
+
+    /// Alpha of the ghost: `opacity` percent of the window's own alpha.
+    fn alpha(&self, opacity: u8) -> u8 {
+        let base = match self.attrs {
+            Some((_, a, flags)) if flags & LWA_ALPHA.0 != 0 => u32::from(a),
+            _ => 255,
+        };
+        let pct = u32::from(opacity.clamp(1, 100));
+        ((base * pct + 50) / 100).clamp(1, 255) as u8
+    }
+}
+
+fn ex_style(h: HWND) -> u32 {
+    // SAFETY: reading the extended style of any window handle is harmless.
+    unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 }
+}
+
+fn set_ex_style(h: HWND, style: u32) -> Result<()> {
+    // SAFETY: SetWindowLongPtrW returns the previous value, which may be 0;
+    // clearing the last error first tells a failure from a 0 style. Only the
+    // extended style is changed (no window procedure or pointer).
+    unsafe {
+        SetLastError(WIN32_ERROR(0));
+        if SetWindowLongPtrW(h, GWL_EXSTYLE, style as isize) == 0 {
+            let e = GetLastError();
+            if e.0 != 0 {
+                return Err(PlatformError::Os(format!(
+                    "cannot change the window style (error {})",
+                    e.0
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Layered attributes set with `SetLayeredWindowAttributes`, or `None` for
+/// a window that uses `UpdateLayeredWindow` (or was never given any).
+fn layered_attrs(h: HWND) -> Option<(u32, u8, u32)> {
+    let mut key = COLORREF(0);
+    let mut alpha = 0u8;
+    let mut flags = LAYERED_WINDOW_ATTRIBUTES_FLAGS(0);
+    // SAFETY: three local out buffers of the types the call expects.
+    unsafe {
+        GetLayeredWindowAttributes(
+            h,
+            Some(std::ptr::from_mut(&mut key)),
+            Some(std::ptr::from_mut(&mut alpha)),
+            Some(std::ptr::from_mut(&mut flags)),
+        )
+    }
+    .ok()
+    .map(|()| (key.0, alpha, flags.0))
+}
+
+fn set_layered_attrs(h: HWND, key: u32, alpha: u8, flags: u32) -> Result<()> {
+    // SAFETY: plain call on a layered window; fails harmlessly otherwise.
+    unsafe {
+        SetLayeredWindowAttributes(
+            h,
+            COLORREF(key),
+            alpha,
+            LAYERED_WINDOW_ATTRIBUTES_FLAGS(flags),
+        )
+    }
+    .map_err(os_err)
+}
+
+/// Make `h` see-through (`opacity` percent) and click-through.
+fn apply_ghost(h: HWND, orig: &GhostOrig, opacity: u8) -> Result<()> {
+    let ex = ex_style(h);
+    set_ex_style(h, ex | WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0)?;
+    // Keep the window's own colour key, if it has one.
+    let (key, keyed) = match orig.attrs {
+        Some((k, _, f)) => (k, f & LWA_COLORKEY.0),
+        None => (0, 0),
+    };
+    if let Err(e) = set_layered_attrs(h, key, orig.alpha(opacity), keyed | LWA_ALPHA.0) {
+        restore_style_bits(h, orig);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Put back the two style bits a ghost changes, leaving the others alone.
+fn restore_style_bits(h: HWND, orig: &GhostOrig) {
+    let mut ex = ex_style(h) & !(WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0);
+    if orig.layered {
+        ex |= WS_EX_LAYERED.0;
+    }
+    if orig.transparent {
+        ex |= WS_EX_TRANSPARENT.0;
+    }
+    if let Err(e) = set_ex_style(h, ex) {
+        tracing::warn!("cannot restore a ghosted window: {e}");
+    }
+}
+
+/// Undo [`apply_ghost`] and remove the ghost marker.
+fn restore_ghost(h: HWND, orig: &GhostOrig) {
+    if let Some((key, alpha, flags)) = orig.attrs {
+        let _ = set_layered_attrs(h, key, alpha, flags);
+    }
+    restore_style_bits(h, orig);
+    if !orig.layered {
+        // Leaving layered mode: the window must repaint itself (MSDN,
+        // "Using Layered Windows").
+        // SAFETY: plain repaint request; harmless if the window is gone.
+        unsafe {
+            let _ = RedrawWindow(
+                Some(h),
+                None,
+                None,
+                RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN,
+            );
+        }
+    }
+    // SAFETY: removing our own property; harmless if absent or gone.
+    unsafe {
+        let _ = RemovePropW(h, GHOST_PROP);
+    }
+}
+
+/// Windows still marked as ghosts by a previous run that ended without
+/// restoring them (a crash): make them normal again. Returns how many.
+fn restore_orphan_ghosts() -> usize {
+    let mut n = 0;
+    for k in windows_with_prop(GHOST_PROP) {
+        let h = HWND(k as *mut _);
+        if with_state(|s| s.windows.get(&k).is_some_and(|p| p.ghost.is_some())).unwrap_or(true) {
+            continue; // ours, still tracked
+        }
+        // SAFETY: plain query on an enumerated window.
+        let v = unsafe { GetPropW(h, GHOST_PROP) }.0 as usize as u64;
+        let Some(orig) = GhostOrig::decode(v) else {
+            continue;
+        };
+        restore_ghost(h, &orig);
+        if orig.pinned_by_ghost {
+            // SAFETY: removing our own marker.
+            unsafe {
+                let _ = RemovePropW(h, PIN_PROP);
+            }
+            if !orig.topmost {
+                set_topmost(h, false).ok();
+            }
+        }
+        n += 1;
+    }
+    n
+}
+
+/// Top-level windows that carry the property `prop`.
+fn windows_with_prop(prop: PCWSTR) -> Vec<isize> {
+    struct Search {
+        prop: PCWSTR,
+        found: Vec<isize>,
+    }
+    extern "system" fn collect(h: HWND, lparam: LPARAM) -> BOOL {
+        // SAFETY: `lparam` is the `&mut Search` passed to EnumWindows below,
+        // alive for the whole enumeration.
+        let search = unsafe { &mut *(lparam.0 as *mut Search) };
+        // SAFETY: plain query on an enumerated window.
+        if !unsafe { GetPropW(h, search.prop) }.is_invalid() {
+            search.found.push(key(h));
+        }
+        BOOL::from(true)
+    }
+    let mut search = Search {
+        prop,
+        found: Vec::new(),
+    };
+    // SAFETY: the callback only touches `search`, which outlives the call.
+    let _ = unsafe {
+        EnumWindows(
+            Some(collect),
+            LPARAM(std::ptr::from_mut(&mut search) as isize),
+        )
+    };
+    search.found
 }
 
 // ---------------------------------------------------------------------------
@@ -981,27 +1266,15 @@ pub fn unpin_all() -> usize {
 
 /// Re-track windows still marked as pinned by a previous Samtix run (for
 /// example after a crash), so they get their frame and are unpinned on exit.
+/// Windows a crashed run left as ghosts are made normal again first (a
+/// click-through window nobody can un-ghost would be unusable).
 pub fn adopt_pinned(frame: Option<FrameStyle>) -> usize {
-    extern "system" fn collect(h: HWND, lparam: LPARAM) -> BOOL {
-        // SAFETY: `lparam` is the `&mut Vec<isize>` passed to EnumWindows
-        // below, alive for the whole enumeration.
-        let found = unsafe { &mut *(lparam.0 as *mut Vec<isize>) };
-        // SAFETY: plain query on an enumerated window.
-        if !unsafe { GetPropW(h, PIN_PROP) }.is_invalid() {
-            found.push(key(h));
-        }
-        BOOL::from(true)
+    let ghosts = restore_orphan_ghosts();
+    if ghosts > 0 {
+        tracing::info!(ghosts, "restored windows left as ghosts");
     }
-    let mut found: Vec<isize> = Vec::new();
-    // SAFETY: the callback only touches `found`, which outlives the call.
-    let _ = unsafe {
-        EnumWindows(
-            Some(collect),
-            LPARAM(std::ptr::from_mut(&mut found) as isize),
-        )
-    };
     let mut n = 0;
-    for k in found {
+    for k in windows_with_prop(PIN_PROP) {
         let w = WindowId(k as u64);
         if !is_pinned(w) && pin(w, frame).is_ok() {
             n += 1;
@@ -1072,6 +1345,145 @@ pub fn overlay_rect(w: WindowId) -> Option<Rect> {
         })
     })
     .flatten()
+}
+
+/// Make `w` a ghost: pinned (pinned now if it was not), `opacity` percent
+/// opaque and click-through. Fails for windows that draw their own
+/// transparency, and for windows of a more privileged process.
+pub fn ghost(w: WindowId, frame: Option<FrameStyle>, opacity: u8) -> Result<()> {
+    let h = hwnd(w);
+    // SAFETY: IsWindow accepts any value.
+    if !unsafe { IsWindow(Some(h)) }.as_bool() {
+        return Err(PlatformError::Os("not a window".into()));
+    }
+    if is_ghosted(w) {
+        return set_ghost_opacity_of(h, opacity);
+    }
+    let ex = ex_style(h);
+    let layered = ex & WS_EX_LAYERED.0 != 0;
+    let attrs = if layered {
+        Some(
+            layered_attrs(h)
+                .ok_or_else(|| PlatformError::Os("the window draws its own transparency".into()))?,
+        )
+    } else {
+        None
+    };
+    let was_pinned = is_pinned(w);
+    let orig = GhostOrig {
+        layered,
+        transparent: ex & WS_EX_TRANSPARENT.0 != 0,
+        attrs,
+        pinned_by_ghost: !was_pinned,
+        topmost: topmost(h),
+    };
+    if !was_pinned {
+        pin(w, frame)?;
+    }
+    if let Err(e) = apply_ghost(h, &orig, opacity) {
+        if !was_pinned {
+            let _ = unpin_keeping(h, orig.topmost);
+        }
+        return Err(e);
+    }
+    // SAFETY: a non-null value on the window; removed on un-ghost.
+    if let Err(e) = unsafe {
+        SetPropW(
+            h,
+            GHOST_PROP,
+            Some(HANDLE(std::ptr::without_provenance_mut(
+                orig.encode() as usize
+            ))),
+        )
+    } {
+        tracing::warn!("SetPropW failed: {}", e.message());
+    }
+    with_state(|s| {
+        if let Some(p) = s.windows.get_mut(&key(h)) {
+            p.ghost = Some(orig);
+        }
+        s.set_overlay_under(h, 0);
+    })
+    .ok_or_else(|| PlatformError::Os("pin state busy".into()))
+}
+
+/// Unpin `h` but leave it topmost if it was topmost on its own.
+fn unpin_keeping(h: HWND, topmost: bool) -> Result<()> {
+    with_state(|s| s.forget(h));
+    // SAFETY: removing our marker (no-op if absent).
+    unsafe {
+        let _ = RemovePropW(h, PIN_PROP);
+    }
+    if topmost {
+        Ok(())
+    } else {
+        set_topmost(h, false)
+    }
+}
+
+fn set_ghost_opacity_of(h: HWND, opacity: u8) -> Result<()> {
+    let orig = with_state(|s| s.windows.get(&key(h)).and_then(|p| p.ghost)).flatten();
+    match orig {
+        Some(o) => apply_ghost(h, &o, opacity),
+        None => Ok(()),
+    }
+}
+
+/// Make `w` a normal window again; unpin it if the ghost pinned it.
+pub fn unghost(w: WindowId) -> Result<()> {
+    let h = hwnd(w);
+    let orig = with_state(|s| s.windows.get_mut(&key(h)).and_then(|p| p.ghost.take())).flatten();
+    let Some(orig) = orig else {
+        return Ok(());
+    };
+    restore_ghost(h, &orig);
+    if orig.pinned_by_ghost {
+        unpin_keeping(h, orig.topmost)
+    } else {
+        with_state(|s| s.set_overlay_under(h, UNDER));
+        Ok(())
+    }
+}
+
+/// Whether `w` is a ghost.
+pub fn is_ghosted(w: WindowId) -> bool {
+    with_state(|s| {
+        s.windows
+            .get(&key(hwnd(w)))
+            .is_some_and(|p| p.ghost.is_some())
+    })
+    .unwrap_or(false)
+}
+
+pub fn ghosted_windows() -> Vec<WindowId> {
+    with_state(|s| {
+        s.windows
+            .iter()
+            .filter(|(_, p)| p.ghost.is_some())
+            .map(|(&k, _)| WindowId(k as u64))
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+/// Un-ghost every ghost. Returns how many.
+pub fn unghost_all() -> usize {
+    let windows = ghosted_windows();
+    for &w in &windows {
+        if let Err(e) = unghost(w) {
+            tracing::warn!("unghost {w:?} failed: {e}");
+        }
+    }
+    windows.len()
+}
+
+/// Change the opacity of every ghost (percent).
+pub fn set_ghost_opacity(opacity: u8) {
+    for w in ghosted_windows() {
+        if let Err(e) = set_ghost_opacity_of(hwnd(w), opacity) {
+            tracing::warn!("ghost opacity of {w:?}: {e}");
+        }
+    }
 }
 
 /// A full-screen Direct3D app (game) is running: what Windows calls Game
@@ -1242,6 +1654,7 @@ mod tests {
         t: 6,
         r: 12,
         round_outside: true,
+        under: UNDER,
     };
 
     #[test]
@@ -1322,6 +1735,211 @@ mod tests {
         let half = RING.render((0, 0, RING.w, 1), 0x8A1538, 50)[150];
         assert_eq!(half >> 24, 128);
         assert_eq!((half >> 16) & 0xFF, 0x45);
+    }
+
+    #[test]
+    fn ghost_state_round_trips_through_the_property() {
+        let plain = GhostOrig {
+            layered: false,
+            transparent: false,
+            attrs: None,
+            pinned_by_ghost: true,
+            topmost: false,
+        };
+        let layered = GhostOrig {
+            layered: true,
+            transparent: true,
+            attrs: Some((0x00AB_CDEF, 200, LWA_ALPHA.0 | LWA_COLORKEY.0)),
+            pinned_by_ghost: false,
+            topmost: true,
+        };
+        for g in [plain, layered] {
+            assert_ne!(g.encode(), 0, "a property value is never 0");
+            assert_eq!(GhostOrig::decode(g.encode()), Some(g));
+        }
+        assert_eq!(GhostOrig::decode(0), None);
+        assert_eq!(GhostOrig::decode(2), None, "no marker bit");
+    }
+
+    #[test]
+    fn ghost_alpha_scales_the_window_alpha() {
+        let plain = GhostOrig {
+            layered: false,
+            transparent: false,
+            attrs: None,
+            pinned_by_ghost: true,
+            topmost: false,
+        };
+        assert_eq!(plain.alpha(50), 128);
+        assert_eq!(plain.alpha(20), 51);
+        assert_eq!(plain.alpha(90), 230);
+        assert_eq!(plain.alpha(0), 3, "never fully invisible");
+        assert_eq!(plain.alpha(200), 255);
+        let half = GhostOrig {
+            layered: true,
+            attrs: Some((0, 128, LWA_ALPHA.0)),
+            ..plain
+        };
+        assert_eq!(half.alpha(50), 64);
+        // A colour-keyed window without its own alpha counts as opaque.
+        let keyed = GhostOrig {
+            layered: true,
+            attrs: Some((0xFF00FF, 0, LWA_COLORKEY.0)),
+            ..plain
+        };
+        assert_eq!(keyed.alpha(50), 128);
+    }
+
+    #[test]
+    fn ring_under_is_configurable() {
+        let flush = Ring { under: 0, ..RING };
+        // Stops right at the window edge: nothing drawn under the window.
+        assert!(flush.coverage(150, flush.t - 1) > 0.99);
+        assert!(flush.coverage(150, flush.t + 1) < 0.01);
+        assert!(flush.band() < RING.band());
+    }
+
+    fn layered_info(h: HWND) -> (bool, bool, Option<(u32, u8, u32)>) {
+        let ex = ex_style(h);
+        (
+            ex & WS_EX_LAYERED.0 != 0,
+            ex & WS_EX_TRANSPARENT.0 != 0,
+            layered_attrs(h),
+        )
+    }
+
+    /// Ghost mode on test windows this test creates (never another app's):
+    /// see-through, click-through, pinned; restored exactly on un-ghost,
+    /// unpin, `unpin_all` (module disable / exit) and after a "crash".
+    /// `cargo test -p samtix-platform -- --ignored ghost_live --nocapture`
+    #[test]
+    #[ignore = "shows test windows on the interactive desktop"]
+    fn ghost_live() {
+        use ::windows::Win32::UI::HiDpi::{
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
+        };
+        use ::windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, WindowFromPoint};
+        // SAFETY: plain per-thread setting, before any window is created.
+        unsafe {
+            let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
+        let h = test_window();
+        let w = WindowId(key(h) as u64);
+        pump(200);
+        let ex_before = ex_style(h);
+        assert_eq!(layered_info(h), (false, false, None));
+        assert!(!topmost(h));
+
+        // 1. Ghost an unpinned window: pinned, 50 % alpha, click-through.
+        ghost(w, Some(STYLE), 50).expect("ghost");
+        pump(100);
+        assert!(is_ghosted(w) && is_pinned(w) && topmost(h));
+        assert_eq!(ghosted_windows(), vec![w]);
+        let (layered, transparent, attrs) = layered_info(h);
+        assert!(layered && transparent);
+        assert_eq!(
+            attrs.map(|a| (a.1, a.2 & LWA_ALPHA.0)),
+            Some((128, LWA_ALPHA.0))
+        );
+        // SAFETY: plain query on our own window property.
+        assert!(!unsafe { GetPropW(h, GHOST_PROP) }.is_invalid());
+        // The frame stays, flush with the window (nothing shows through it).
+        assert_eq!(frame_kind(w), Some(FrameKind::Overlay));
+        let o = overlay_rect(w).expect("overlay");
+        let b = frame_bounds(h).expect("bounds");
+        assert!(o.x < b.left && o.x + o.width > b.right);
+        // Clicks at its centre reach whatever is below, not the ghost.
+        let centre = POINT {
+            x: (b.left + b.right) / 2,
+            y: (b.top + b.bottom) / 2,
+        };
+        // SAFETY: plain hit-test queries.
+        let hit = unsafe { GetAncestor(WindowFromPoint(centre), GA_ROOT) };
+        assert_ne!(hit, h, "the ghost is click-through");
+
+        set_ghost_opacity(30);
+        assert_eq!(layered_info(h).2.map(|a| a.1), Some(77));
+        // Ghosting again only updates the opacity.
+        ghost(w, Some(STYLE), 90).expect("ghost again");
+        assert_eq!(layered_info(h).2.map(|a| a.1), Some(230));
+
+        // 2. Un-ghost: exactly as before, unpinned, no hooks left.
+        assert_eq!(unghost_all(), 1);
+        pump(50);
+        assert_eq!(ex_style(h), ex_before, "extended style restored");
+        assert!(!is_ghosted(w) && !is_pinned(w) && !topmost(h));
+        assert_eq!(active_hooks(), 0);
+        // SAFETY: plain query.
+        assert!(unsafe { GetPropW(h, GHOST_PROP) }.is_invalid());
+        // SAFETY: plain query.
+        assert!(unsafe { GetPropW(h, PIN_PROP) }.is_invalid());
+
+        // 3. A window pinned before stays pinned after un-ghosting, and the
+        //    frame reaches under it again.
+        pin(w, Some(STYLE)).expect("pin");
+        ghost(w, Some(STYLE), 50).expect("ghost pinned");
+        unghost(w).expect("unghost");
+        assert!(is_pinned(w) && topmost(h) && !is_ghosted(w));
+        assert_eq!(ex_style(h), ex_before | WS_EX_TOPMOST.0);
+        // Unpinning a ghost restores it too.
+        ghost(w, Some(STYLE), 50).expect("ghost");
+        unpin(w).expect("unpin");
+        assert_eq!(ex_style(h), ex_before);
+        // So does `unpin_all` (module disable, runner exit).
+        ghost(w, Some(STYLE), 50).expect("ghost");
+        assert_eq!(unpin_all(), 1);
+        assert_eq!(ex_style(h), ex_before);
+        assert_eq!(active_hooks(), 0);
+
+        // 4. An already layered window keeps its own alpha.
+        set_ex_style(h, ex_before | WS_EX_LAYERED.0).expect("layered");
+        set_layered_attrs(h, 0, 200, LWA_ALPHA.0).expect("alpha");
+        ghost(w, Some(STYLE), 50).expect("ghost layered");
+        assert_eq!(layered_info(h).2.map(|a| a.1), Some(100));
+        unghost(w).expect("unghost layered");
+        assert_eq!(layered_info(h), (true, false, Some((0, 200, LWA_ALPHA.0))));
+        set_ex_style(h, ex_before).expect("plain again");
+
+        // 5. A window left as a ghost by a crash is restored on the next
+        //    start (`adopt_pinned`), and not pinned again.
+        ghost(w, Some(STYLE), 50).expect("ghost");
+        with_state(|s| {
+            // Forget everything without restoring, as a crash would.
+            for (_, p) in s.windows.drain() {
+                if let Frame::Overlay(o) = p.frame {
+                    for strip in o.strips {
+                        // SAFETY: our own frame windows.
+                        unsafe {
+                            let _ = DestroyWindow(strip);
+                        }
+                    }
+                }
+            }
+            s.sync_hooks();
+        });
+        assert_eq!(ex_style(h) & WS_EX_TRANSPARENT.0, WS_EX_TRANSPARENT.0);
+        assert_eq!(adopt_pinned(Some(STYLE)), 0, "not pinned again");
+        assert_eq!(ex_style(h), ex_before, "restored after the crash");
+        assert!(!topmost(h));
+
+        // 6. A window that draws its own transparency (UpdateLayeredWindow)
+        //    is refused and left untouched.
+        let u = test_window();
+        let uw = WindowId(key(u) as u64);
+        let ex_u = ex_style(u) | WS_EX_LAYERED.0;
+        set_ex_style(u, ex_u).expect("layered");
+        update_strip(u, 600, 300, 64, 48, &[0x8000_0000; 64 * 48]).expect("ULW");
+        assert_eq!(layered_attrs(u), None, "per-pixel layered window");
+        assert!(ghost(uw, Some(STYLE), 50).is_err());
+        assert!(!is_pinned(uw) && !topmost(u));
+        assert_eq!(ex_style(u), ex_u);
+        assert_eq!(active_hooks(), 0);
+
+        // SAFETY: destroying our own test windows.
+        unsafe {
+            let _ = DestroyWindow(u);
+            let _ = DestroyWindow(h);
+        }
     }
 
     #[test]
