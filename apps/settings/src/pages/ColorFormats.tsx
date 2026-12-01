@@ -65,7 +65,7 @@ export function effectiveFormats(settings: Settings): FormatEntry[] {
   return out;
 }
 
-function ArrowIcon(props: { up: boolean }) {
+export function ArrowIcon(props: { up: boolean }) {
   return (
     <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden focusable={false}>
       <path d={props.up ? "M12 19V5M6 11l6-6 6 6" : "M12 5v14M6 13l6 6 6-6"} />

@@ -166,6 +166,83 @@ function RenameArt() {
   );
 }
 
+const mono = "ui-monospace, Consolas, monospace";
+
+/** Wrong-layout text becomes Arabic; a small actions menu beside it. */
+function TextToolsArt() {
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="10" y="10" width="200" height="110" rx="10" {...frame} />
+      <rect x="10" y="10" width="200" height="16" rx="10" {...bar} />
+      <circle cx="22" cy="18" r="2.5" fill="var(--surface-2)" />
+      <circle cx="30" cy="18" r="2.5" fill="var(--surface-2)" />
+
+      {/* Before: typed with the wrong layout (struck through) */}
+      <rect x="20" y="36" width="70" height="20" rx="4" fill="var(--surface)" stroke="var(--border)" />
+      <text x="55" y="50" direction="ltr" textAnchor="middle" fontFamily={mono} fontSize="11" fill="var(--text-muted)">
+        dukd hgpdk
+      </text>
+      <path d="M26 46h58" stroke="var(--error)" strokeWidth="1.2" opacity="0.7" />
+
+      {/* Arrow */}
+      <path d="M55 60v10m-4-4 4 4 4-4" stroke="var(--primary)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* After: fixed text, selected */}
+      <rect x="20" y="74" width="70" height="22" rx="4" fill="var(--primary)" opacity="0.15" />
+      <rect x="20" y="74" width="70" height="22" rx="4" fill="none" stroke="var(--primary)" strokeWidth="1.4" />
+      <text x="55" y="89" direction="rtl" textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--text)">
+        يعني الحين
+      </text>
+
+      {/* Actions menu */}
+      <rect x="108" y="34" width="92" height="76" rx="6" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
+      <rect x="112" y="38" width="84" height="16" rx="3" fill="var(--primary-soft)" />
+      <text x="118" y="50" direction="ltr" fontFamily={mono} fontSize="9.5" fontWeight="600" fill="var(--text)">
+        Aa → AA
+      </text>
+      <rect x="118" y="62" width="58" height="5" rx="2.5" fill="var(--border)" />
+      <path d="M112 74h84" stroke="var(--border)" strokeWidth="1" />
+      <rect x="118" y="81" width="46" height="5" rx="2.5" fill="var(--border)" />
+      <text x="118" y="103" direction="ltr" fontFamily={mono} fontSize="9.5" fill="var(--accent)">
+        {"{ }"}
+      </text>
+      <rect x="136" y="97" width="40" height="5" rx="2.5" fill="var(--border)" />
+    </svg>
+  );
+}
+
+/** A picker menu of saved texts, one being inserted at the caret. */
+function SnippetsArt() {
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="10" y="10" width="200" height="110" rx="10" {...frame} />
+      <rect x="10" y="10" width="200" height="16" rx="10" {...bar} />
+      <circle cx="22" cy="18" r="2.5" fill="var(--surface-2)" />
+      <circle cx="30" cy="18" r="2.5" fill="var(--surface-2)" />
+
+      {/* Document with the inserted text */}
+      <rect x="22" y="38" width="80" height="6" rx="3" fill="var(--border)" />
+      <rect x="22" y="52" width="64" height="6" rx="3" fill="var(--border)" />
+      <rect x="22" y="66" width="52" height="6" rx="3" fill="var(--primary)" opacity="0.85" />
+      <rect x="22" y="80" width="70" height="6" rx="3" fill="var(--primary)" opacity="0.85" />
+      <path d="M95 77v12" stroke="var(--text)" strokeWidth="1.6" strokeLinecap="round" />
+
+      {/* Picker menu */}
+      <rect x="116" y="36" width="84" height="74" rx="6" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          {i === 1 && <rect x="120" y={40 + i * 22} width="76" height="20" rx="3" fill="var(--primary-soft)" />}
+          <text x="126" y={54 + i * 22} direction="ltr" fontFamily={mono} fontSize="9.5" fontWeight="600" fill="var(--accent)">
+            {i + 1}
+          </text>
+          <rect x="138" y={47 + i * 22} width={[46, 38, 52][i]} height="5" rx="2.5" fill={i === 1 ? "var(--primary)" : "var(--border)"} />
+        </g>
+      ))}
+      <path d="M116 80 L100 84" stroke="var(--border)" strokeWidth="1" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
 export function Illustration({ id }: { id: ModuleId }) {
   switch (id) {
     case "color_picker":
@@ -174,5 +251,9 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <AlwaysOnTopArt />;
     case "rename":
       return <RenameArt />;
+    case "text_tools":
+      return <TextToolsArt />;
+    case "snippets":
+      return <SnippetsArt />;
   }
 }

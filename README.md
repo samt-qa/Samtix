@@ -6,7 +6,7 @@
 
 **Lightweight, bilingual power tools for Windows, written in Rust.**
 
-Color Picker · Always on Top · Bulk Rename. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
+Color Picker · Always on Top · Bulk Rename · Text Tools · Snippets. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
 
 [![CI](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml/badge.svg)](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8A1538.svg)](LICENSE)
@@ -41,6 +41,8 @@ Measured numbers and the method are in [docs/benchmarks.md](docs/benchmarks.md).
 | **Color Picker** | Pick any pixel on screen with a zoom loupe. The badge shows the value and the nearest color name (Arabic or English). Copies HEX, RGB, HSL, HSV, CMYK, CIELAB, Oklab, Oklch and 9 more formats, plus your own templates. An editor keeps your history (pin, delete), shows every format with a copy button, lighter and darker shades, and RGB/HSL sliders. Opens in 12–26 ms. | `Win+Shift+C` |
 | **Always on Top** | Pin the active window above all others, with a colored frame that follows it (the native DWM border on Windows 11 for thin frames). Theme, Windows accent or custom color; thickness, opacity, rounded corners, sound, excluded apps, and off during Game Mode. No hook is installed until something is pinned. | `Win+Ctrl+T` |
 | **Bulk Rename** | Search & replace (text or regex with groups), counters, date variables in English or Arabic, case changes, files/folders/subfolders. Live preview with a checkbox per item, conflicts shown in red with the reason, and Undo. Arabic-aware: remove tashkeel and tatweel, normalize hamza, taa marbuta and alef maqsura, convert ٠١٢ ↔ 012. Renames 10,000 files in about 1 s on an NTFS data drive. | “Rename with Samtix” in the Explorer context menu |
+| **Text Tools** | Fix text typed with the wrong keyboard layout (`dukd` → `يعني`, works between any two installed layouts; with nothing selected it fixes the current line). A text actions menu on the selection: Arabic cleanup (tashkeel, tatweel, letter normalizing, ٠١٢ ↔ 012, Arabic to Latin letters), letter case, line tools (sort, remove duplicates, reverse, join, unwrap paragraphs, counts) and developer helpers (Base64, URL, JSON, quotes; off by default). Every action has its own switch; your clipboard is put back afterwards. | `Win+Shift+K` (fix layout), `Win+Shift+E` (menu) |
+| **Snippets** | Save texts you type often and insert them anywhere, from a small picker menu or with each snippet's own shortcut. `{date}` and `{time}` are filled in; short texts are typed, longer ones pasted with your clipboard restored. | `Win+Shift+Q` (picker) |
 
 The settings window also has: start when you sign in, run as administrator, shortcut conflict detection (against other Samtix tools and other programs), settings backup and restore, and an update check. Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -126,7 +128,7 @@ To produce the installer and the portable zip, run [`scripts/package.ps1`](scrip
 ```mermaid
 flowchart LR
     subgraph always["Always running (native Rust, ~11 MB)"]
-        R["samtix<br/>tray · hotkeys · IPC server"] --> M["Modules<br/>Color Picker · Always on Top · Rename"]
+        R["samtix<br/>tray · hotkeys · IPC server"] --> M["Modules<br/>Color Picker · Always on Top · Rename<br/>Text Tools · Snippets"]
         M --> P["samtix-platform<br/>Win32 today · Linux/macOS stubs"]
     end
     S["samtix-settings<br/>Tauri 2 + React<br/>(on demand)"] -- "named pipe IPC" --> R
@@ -140,7 +142,8 @@ crates/core          OS-independent: Module trait, settings + migrations, Fluent
 crates/platform      Platform traits + Windows implementation (Linux/macOS stubs)
 crates/color-core    Color conversions and formats (pure, unit-tested)
 crates/rename-core   Rename engine (pure, unit-tested)
-crates/modules/*     Color Picker, Always on Top, Bulk Rename
+crates/text-core     Layout fixing, text actions, snippets (pure, unit-tested)
+crates/modules/*     Color Picker, Always on Top, Bulk Rename, Text Tools, Snippets
 apps/runner          The always-running `samtix` process
 apps/settings        Settings window: Tauri 2 (src-tauri/) + React + TypeScript (src/); also hosts the rename UI (rename.html)
 apps/rename-ui       The rename window `samtix-rename` (Tauri 2, shares the settings frontend)
@@ -213,6 +216,8 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 | منتقي الألوان | التقط أي لون من الشاشة مع عدسة تكبير، واعرف اسم أقرب لون بالعربية أو الإنجليزية، وانسخه بالتنسيق الذي تريده (HEX وRGB وHSL وOklch و13 تنسيقًا آخر، أو قالبك الخاص). ومعه محرر يحفظ سجل الألوان مع التثبيت والحذف، ويعرض كل التنسيقات ودرجات أفتح وأغمق. يظهر خلال 12 إلى 26 مللي ثانية. | `Win+Shift+C` |
 | تثبيت النافذة فوق الكل | ثبّت النافذة النشطة فوق باقي النوافذ بإطار ملوّن يتبعها (حدود DWM الأصلية في ويندوز 11 للإطار الرفيع)، مع اختيار اللون والسماكة والشفافية واستثناء برامج معيّنة وإيقافها في وضع الألعاب. | `Win+Ctrl+T` |
 | إعادة التسمية بالجملة | بحث واستبدال (نص أو تعابير نمطية)، وعدّادات، وتواريخ بأسماء عربية أو إنجليزية، وتغيير حالة الأحرف، مع معاينة حيّة وتعارضات بالأحمر مع سببها، وتراجع. ومعها إزالة التشكيل والتطويل، وتوحيد الهمزات والتاء المربوطة والألف المقصورة، وتحويل الأرقام ٠١٢ ↔ 012. تعيد تسمية 10,000 ملف في نحو ثانية واحدة على قرص بيانات NTFS. | «إعادة التسمية بـ Samtix» من قائمة الزر الأيمن في المستكشف |
+| أدوات النص | صحّح النص المكتوب بلغة لوحة المفاتيح الخطأ (<bdi>`dukd`</bdi> ← يعني، بين أي لغتين مثبتتين، وإذا لم يُحدد شيء يصحح السطر الحالي). ومعها قائمة إجراءات على النص المحدد: تنظيف النص العربي (التشكيل والتطويل وتوحيد الحروف والأرقام ٠١٢ ↔ 012 والكتابة بحروف لاتينية)، وحالة الأحرف، وأدوات الأسطر (الترتيب وحذف المكرر والعكس والدمج وعرض الإحصاءات)، وأدوات للمطورين (Base64 وURL وJSON وعلامات الاقتباس، متوقفة افتراضيًا). لكل إجراء مفتاح تشغيل خاص، وتعود الحافظة كما كانت بعد التنفيذ. | `Win+Shift+K` (التصحيح)، `Win+Shift+E` (القائمة) |
+| النصوص الجاهزة | احفظ النصوص التي تكتبها كثيرًا وأدرجها في أي مكان من قائمة صغيرة أو باختصار خاص لكل نص. يُستبدل `{date}` و`{time}` بالتاريخ والوقت، والنص القصير يُكتب والطويل يُلصق ثم تعود الحافظة كما كانت. | `Win+Shift+Q` (القائمة) |
 
 وفي نافذة الإعدادات أيضًا: التشغيل عند تسجيل الدخول، والتشغيل كمسؤول، وكشف تعارض الاختصارات، والنسخ الاحتياطي والاستعادة، والبحث عن تحديثات.
 

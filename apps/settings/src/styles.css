@@ -940,3 +940,45 @@ p {
   font-size: 0.9em;
   user-select: text;
 }
+
+/* ---------- Text Tools and Snippets ---------- */
+
+.tt-sub-row {
+  min-block-size: 48px;
+  padding-inline-start: 44px;
+}
+
+.tt-sub-row[data-disabled="true"] .row-text {
+  opacity: 0.55;
+}
+
+.sn-row {
+  gap: 6px;
+}
+
+.sn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sn-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sn-text {
+  font-family: inherit;
+  font-size: 1em;
+}
+
+.sn-hotkey {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block-start: 4px;
+}

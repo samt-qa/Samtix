@@ -7,6 +7,36 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+#### Text Tools (new tool, `Win+Shift+K` and `Win+Shift+E`)
+- Keyboard layout fixer: select text typed with the wrong layout and press the shortcut
+  to retype it with your other installed layout (`dukd hgpdk` → `يعني الحين`). Works between
+  any installed layouts (built-in US and Arabic 101 tables as a fallback). With nothing
+  selected it fixes the current line; it can switch the window's layout afterwards. Each
+  option has its own switch.
+- Text actions menu on the selection, each action with its own switch: Arabic (remove
+  tashkeel, remove tatweel, normalize letters, ٠١٢ ↔ 012, Arabic to Latin letters), case
+  (UPPERCASE, lowercase, Title Case, Sentence case), lines (trim spaces, remove empty lines,
+  sort A→Z / Z→A, remove duplicates, reverse, join, unwrap paragraphs), counts (shown in a
+  small popup, text unchanged) and developer helpers, off by default (Base64, URL and quote
+  escaping both ways, JSON format / minify; invalid input shows an error and changes
+  nothing). Long menus are split into submenus.
+- Your clipboard is saved before and restored after each action (when nothing else changed
+  it meanwhile), and Samtix' temporary clipboard text is kept out of clipboard history.
+
+#### Snippets (new tool, `Win+Shift+Q`)
+- Save texts you type often; add, edit, reorder, delete and switch each one on or off in
+  settings. Each snippet can have its own shortcut.
+- Snippet picker: a small menu at the cursor with all enabled snippets.
+- `{date}` and `{time}` placeholders. Short single-line texts are typed, longer ones pasted
+  (or choose always type / always paste), with the clipboard restored.
+
+#### Under the hood
+- `samtix-text-core`: pure, unit-tested crate with the layout conversion, text actions and
+  snippet logic; Bulk Rename now shares its Arabic and case functions.
+- Hotkey actions can be created at run time (one per snippet).
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

@@ -78,6 +78,29 @@ export function RenameIcon({ size = 20 }: P) {
   );
 }
 
+/** Keyboard with a swap arrow: text tools. */
+export function TextToolsIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="2.5" y="11" width="19" height="10" rx="2" />
+      <path d="M6 14.5h.01M9.5 14.5h.01M13 14.5h.01M16.5 14.5h.01M8 18h8" />
+      <path d="M7 7.5h10M14.5 5 17 7.5 14.5 10" />
+      <path d="M10 3H7.5" />
+    </svg>
+  );
+}
+
+/** A note with text lines and a spark: saved snippets. */
+export function SnippetsIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+      <path d="M14 3v6h6" />
+      <path d="M8 13h8M8 17h5" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -86,6 +109,10 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <PinIcon size={size} />;
     case "rename":
       return <RenameIcon size={size} />;
+    case "text_tools":
+      return <TextToolsIcon size={size} />;
+    case "snippets":
+      return <SnippetsIcon size={size} />;
   }
 }
 

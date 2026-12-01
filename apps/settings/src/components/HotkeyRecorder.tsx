@@ -7,18 +7,24 @@
 import { useLocalization } from "@fluent/react";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { api, type ModuleId } from "../api";
-import { parts, recordEvent, sameHotkey, toText } from "../hotkeys";
+import { parts, recordEvent, sameHotkey, toText, usedHotkeys } from "../hotkeys";
 import { isEnabled, useStore } from "../store";
 import { Kbd } from "./Controls";
 import { ResetIcon } from "./Icons";
 
 export function HotkeyRecorder(props: {
   module: ModuleId;
+  /** Settings key the shortcut is saved under (default `hotkey`). */
+  field?: string;
   value: string;
   defaultValue: string;
   onChange: (hotkey: string) => void;
   disabled?: boolean;
   hintId: string;
+  /** Shown instead of keys while there is no shortcut (optional shortcuts). */
+  emptyLabel?: string;
+  /** Label of the reset button (default: "Reset to default"). */
+  resetLabel?: string;
 }) {
   const { l10n } = useLocalization();
   const { state } = useStore();
@@ -26,22 +32,28 @@ export function HotkeyRecorder(props: {
   const [preview, setPreview] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  const field = props.field ?? "hotkey";
 
-  // Conflicts with another Samtix tool, or reported by the runner.
-  const other = state.modules.find(
-    (m) =>
-      m.id !== props.module &&
-      isEnabled(state.general, m.id) &&
-      sameHotkey(m.settings.hotkey, props.value),
-  );
+  // Conflicts with another Samtix shortcut (another tool, or another
+  // shortcut of this one), or reported by the runner.
+  const other = props.value
+    ? state.modules
+        .filter((m) => isEnabled(state.general, m.id))
+        .flatMap((m) => usedHotkeys(m.id, m.settings))
+        .find(
+          (u) =>
+            !(u.module === props.module && u.field === field) && sameHotkey(u.hotkey, props.value),
+        )
+    : undefined;
   const runtimeConflict =
     state.runtime.runner?.hotkey_conflicts?.[props.module]?.some((h) => sameHotkey(h, props.value)) ??
     false;
   const conflict = other
-    ? l10n.getString("hotkey-used-by", { module: l10n.getString(`module-${other.id}`) })
+    ? l10n.getString("hotkey-used-by", { module: l10n.getString(`module-${other.module}`) })
     : runtimeConflict && isEnabled(state.general, props.module)
       ? l10n.getString("hotkey-runtime-conflict")
       : null;
+  const resetLabel = props.resetLabel ?? l10n.getString("hotkey-reset");
   const message = error ?? conflict;
 
   const stop = () => {
@@ -122,6 +134,8 @@ export function HotkeyRecorder(props: {
         >
           {recording && preview.length === 0 ? (
             <span className="hotkey-prompt">{l10n.getString("hotkey-recording")}</span>
+          ) : shown.length === 0 && props.emptyLabel ? (
+            <span className="hotkey-prompt">{props.emptyLabel}</span>
           ) : (
             <Kbd keys={shown} />
           )}
@@ -131,8 +145,8 @@ export function HotkeyRecorder(props: {
             type="button"
             className="icon-btn"
             disabled={props.disabled}
-            title={l10n.getString("hotkey-reset")}
-            aria-label={l10n.getString("hotkey-reset")}
+            title={resetLabel}
+            aria-label={resetLabel}
             onClick={() => {
               setError(null);
               props.onChange(props.defaultValue);
