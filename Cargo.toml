@@ -5,9 +5,12 @@ members = [
     "crates/platform",
     "crates/color-core",
     "crates/rename-core",
+    "crates/text-core",
     "crates/modules/color-picker",
     "crates/modules/always-on-top",
     "crates/modules/rename",
+    "crates/modules/text-tools",
+    "crates/modules/snippets",
     "apps/runner",
     "apps/settings/src-tauri",
     "apps/rename-ui",
@@ -26,9 +29,12 @@ samtix-core = { path = "crates/core" }
 samtix-platform = { path = "crates/platform" }
 samtix-color-core = { path = "crates/color-core" }
 samtix-rename-core = { path = "crates/rename-core" }
+samtix-text-core = { path = "crates/text-core" }
 samtix-module-color-picker = { path = "crates/modules/color-picker" }
 samtix-module-always-on-top = { path = "crates/modules/always-on-top" }
 samtix-module-rename = { path = "crates/modules/rename" }
+samtix-module-text-tools = { path = "crates/modules/text-tools" }
+samtix-module-snippets = { path = "crates/modules/snippets" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

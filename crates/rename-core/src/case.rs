@@ -1,107 +1,20 @@
 //! Case transforms, ported from PowerRename `lib/Helpers.cpp`
-//! (`GetTransformedFileName`): words are split on whitespace and punctuation,
-//! an apostrophe inside a word does not start a new one (`don't` → `Don't`),
-//! Title Case keeps short words lowercase unless first or last.
+//! (`GetTransformedFileName`). The implementation lives in
+//! `samtix_text_core::case`, shared with the Text Tools menu.
 
-use crate::arabic::is_tashkeel;
+use samtix_text_core::case;
+
 use crate::options::TextCase;
-
-const TITLE_EXCEPTIONS: &[&str] = &[
-    "a", "an", "to", "the", "at", "by", "for", "in", "of", "on", "up", "and", "as", "but", "or",
-    "nor",
-];
-
-fn is_space(c: char) -> bool {
-    c.is_whitespace()
-}
-
-/// Punctuation and symbols. Combining marks (Arabic harakat, Latin accents)
-/// belong to the word they sit on.
-fn is_punct(c: char) -> bool {
-    !c.is_alphanumeric()
-        && !c.is_whitespace()
-        && !is_tashkeel(c)
-        && !matches!(c, '\u{0300}'..='\u{036F}')
-}
-
-fn push_upper(out: &mut String, c: char) {
-    out.extend(c.to_uppercase());
-}
-
-fn push_lower(out: &mut String, c: char) {
-    out.extend(c.to_lowercase());
-}
-
-/// Transform a name *stem* (no extension) for Title / Capitalize / Sentence.
-fn words(stem: &str, title: bool) -> String {
-    let chars: Vec<char> = stem.chars().collect();
-    let mut len = chars.len();
-    while len > 0 && (is_space(chars[len - 1]) || is_punct(chars[len - 1])) {
-        len -= 1;
-    }
-    let contraction_ok = |i: usize| {
-        i == 0 || chars[i - 1] != '\'' || i == 1 || is_punct(chars[i - 2]) || is_space(chars[i - 2])
-    };
-    let mut out = String::with_capacity(stem.len());
-    let mut first_word = true;
-    for i in 0..len {
-        let c = chars[i];
-        let word_start =
-            i == 0 || is_space(chars[i - 1]) || (is_punct(chars[i - 1]) && contraction_ok(i));
-        if !word_start {
-            push_lower(&mut out, c);
-            continue;
-        }
-        if is_space(c) || is_punct(c) {
-            out.push(c);
-            continue;
-        }
-        if !title {
-            push_upper(&mut out, c);
-            continue;
-        }
-        let mut end = i;
-        while end < len && !is_space(chars[end]) && !is_punct(chars[end]) {
-            end += 1;
-        }
-        let word: String = chars[i..end]
-            .iter()
-            .flat_map(|c| c.to_lowercase())
-            .collect();
-        if first_word || end == len || !TITLE_EXCEPTIONS.contains(&word.as_str()) {
-            push_upper(&mut out, c);
-            first_word = false;
-        } else {
-            push_lower(&mut out, c);
-        }
-    }
-    out.extend(&chars[len..]);
-    out
-}
-
-fn sentence(stem: &str) -> String {
-    let mut out = String::with_capacity(stem.len());
-    let mut seen_letter = false;
-    for c in stem.chars() {
-        if !seen_letter && c.is_alphabetic() {
-            push_upper(&mut out, c);
-            seen_letter = true;
-        } else {
-            push_lower(&mut out, c);
-        }
-    }
-    out
-}
 
 /// Apply `case` to a whole string (Upper/Lower) or a stem (word-based modes).
 pub fn transform(s: &str, case: TextCase) -> String {
     match case {
         TextCase::None => s.to_owned(),
-        TextCase::Upper => s.to_uppercase(),
-        TextCase::Lower => s.to_lowercase(),
-        TextCase::Title => words(s, true),
-        TextCase::Capitalize => words(s, false),
-        TextCase::Sentence => sentence(s),
+        TextCase::Upper => case::upper(s),
+        TextCase::Lower => case::lower(s),
+        TextCase::Title => case::title(s),
+        TextCase::Capitalize => case::capitalize(s),
+        TextCase::Sentence => case::first_letter(s),
     }
 }
 
