@@ -283,7 +283,11 @@ mod tests {
         touch(&t.path().join("Here.txt"), "");
         let mut c = NameCache::default();
         assert!(c.exists(&t.path().join("Here.txt")));
-        assert_eq!(c.exists(&t.path().join("here.TXT")), cfg!(windows));
+        // Case-insensitive on Windows and macOS (APFS default), not on Linux.
+        assert_eq!(
+            c.exists(&t.path().join("here.TXT")),
+            Limits::native().case_insensitive
+        );
         assert!(!c.exists(&t.path().join("gone.txt")));
     }
 

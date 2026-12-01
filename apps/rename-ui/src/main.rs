@@ -123,10 +123,14 @@ mod tests {
     #[test]
     fn args_to_paths() {
         let a = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-        let cwd = Path::new(r"C:\work");
+        let (cwd, abs) = if cfg!(windows) {
+            (Path::new(r"C:\work"), r"C:\x\a.txt")
+        } else {
+            (Path::new("/work"), "/x/a.txt")
+        };
         assert_eq!(
-            paths_from_args(&a(&["exe", r"C:\x\a.txt", "--flag", "rel.txt"]), cwd),
-            [PathBuf::from(r"C:\x\a.txt"), cwd.join("rel.txt")]
+            paths_from_args(&a(&["exe", abs, "--flag", "rel.txt"]), cwd),
+            [PathBuf::from(abs), cwd.join("rel.txt")]
         );
         assert!(paths_from_args(&a(&["exe"]), cwd).is_empty());
     }
