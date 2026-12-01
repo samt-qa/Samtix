@@ -44,6 +44,7 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_text_tools::TextTools::new()),
         Box::new(samtix_module_snippets::Snippets::new()),
         Box::new(samtix_module_screenshot::Screenshot::new()),
+        Box::new(samtix_module_clipboard::Clipboard::new()),
     ]
 }
 

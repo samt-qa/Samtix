@@ -36,13 +36,14 @@ pub struct ModuleInfo {
 
 /// Same list and order as the runner (`apps/runner/src/app.rs`).
 pub fn builtin_modules() -> Vec<ModuleInfo> {
-    let modules: [Box<dyn Module>; 6] = [
+    let modules: [Box<dyn Module>; 7] = [
         Box::new(samtix_module_color_picker::ColorPicker::new()),
         Box::new(samtix_module_always_on_top::AlwaysOnTop::new()),
         Box::new(samtix_module_rename::Rename::new()),
         Box::new(samtix_module_text_tools::TextTools::new()),
         Box::new(samtix_module_snippets::Snippets::new()),
         Box::new(samtix_module_screenshot::Screenshot::new()),
+        Box::new(samtix_module_clipboard::Clipboard::new()),
     ];
     modules
         .iter()
@@ -347,7 +348,7 @@ mod tests {
         let b = backend(dir.path());
         let s = b.state(Some("general".into()));
         assert_eq!(s.general, GeneralSettings::default());
-        assert_eq!(s.modules.len(), 6);
+        assert_eq!(s.modules.len(), 7);
         let cp = s
             .modules
             .iter()

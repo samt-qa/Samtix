@@ -7,6 +7,7 @@
 **Lightweight, bilingual power tools for Windows, written in Rust.**
 
 Color Picker · Always on Top · Bulk Rename · Text Tools · Snippets. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
+Color Picker · Always on Top · Bulk Rename · Clipboard. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
 
 [![CI](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml/badge.svg)](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8A1538.svg)](LICENSE)
@@ -44,6 +45,7 @@ Measured numbers and the method are in [docs/benchmarks.md](docs/benchmarks.md).
 | **Text Tools** | Fix text typed with the wrong keyboard layout (`dukd` → `يعني`, works between any two installed layouts; with nothing selected it fixes the current line). A text actions menu on the selection: Arabic cleanup (tashkeel, tatweel, letter normalizing, ٠١٢ ↔ 012, Arabic to Latin letters), letter case, line tools (sort, remove duplicates, reverse, join, unwrap paragraphs, counts) and developer helpers (Base64, URL, JSON, quotes; off by default). Every action has its own switch; your clipboard is put back afterwards. | `Win+Shift+K` (fix layout), `Win+Shift+E` (menu) |
 | **Snippets** | Save texts you type often and insert them anywhere, from a small picker menu or with each snippet's own shortcut. `{date}` and `{time}` are filled in; short texts are typed, longer ones pasted with your clipboard restored. | `Win+Shift+Q` (picker) |
 | **Screenshot** | Capture a region (the screen freezes under a dimmed overlay on every monitor, with the size in pixels and an optional magnifier), the full screen (monitor under the cursor or all monitors) or the active window. Then, each step with its own switch: save to the Desktop, Pictures\Screenshots or any folder as PNG or JPEG with a date-and-time name, copy to the clipboard, a shutter sound and a notification with “Open folder”. Paste the capture in any app, or in a File Explorer folder or on the desktop to get a real image file (PNG or JPEG, asked or fixed). Optional Print Screen key. Nothing runs between captures. | `Win+Ctrl+Shift+S` region · `Win+Ctrl+Shift+F` full screen · `Win+Ctrl+Shift+W` window |
+| **Clipboard** | Searchable history of text, formatted text, images and copied files, in a native popup near the caret that opens in under 20 ms; type to filter (Arabic-aware), Enter pastes into the app you were in, Shift+Enter pastes plain text, pin or remove items. Skips anything an app marks private (password managers) and apps you exclude; history stays in memory unless you turn on encrypted saving. Paste stack: copy several things, then paste them one by one with Ctrl+V. Optional sync between your own PCs on the local network, paired with a 6-digit code and encrypted end to end (off by default, see [clipboard-sync.md](docs/clipboard-sync.md)). | `Win+Alt+V` (history) · `Win+Alt+C` (paste stack) |
 
 The settings window also has: start when you sign in, run as administrator, shortcut conflict detection (against other Samtix tools and other programs), settings backup and restore, and an update check. Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -145,6 +147,7 @@ crates/color-core    Color conversions and formats (pure, unit-tested)
 crates/rename-core   Rename engine (pure, unit-tested)
 crates/text-core     Layout fixing, text actions, snippets (pure, unit-tested)
 crates/modules/*     Color Picker, Always on Top, Bulk Rename, Text Tools, Snippets
+crates/modules/*     Color Picker, Always on Top, Bulk Rename, Clipboard
 apps/runner          The always-running `samtix` process
 apps/settings        Settings window: Tauri 2 (src-tauri/) + React + TypeScript (src/); also hosts the rename UI (rename.html)
 apps/rename-ui       The rename window `samtix-rename` (Tauri 2, shares the settings frontend)
@@ -220,6 +223,7 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 | أدوات النص | صحّح النص المكتوب بلغة لوحة المفاتيح الخطأ (<bdi>`dukd`</bdi> ← يعني، بين أي لغتين مثبتتين، وإذا لم يُحدد شيء يصحح السطر الحالي). ومعها قائمة إجراءات على النص المحدد: تنظيف النص العربي (التشكيل والتطويل وتوحيد الحروف والأرقام ٠١٢ ↔ 012 والكتابة بحروف لاتينية)، وحالة الأحرف، وأدوات الأسطر (الترتيب وحذف المكرر والعكس والدمج وعرض الإحصاءات)، وأدوات للمطورين (Base64 وURL وJSON وعلامات الاقتباس، متوقفة افتراضيًا). لكل إجراء مفتاح تشغيل خاص، وتعود الحافظة كما كانت بعد التنفيذ. | `Win+Shift+K` (التصحيح)، `Win+Shift+E` (القائمة) |
 | النصوص الجاهزة | احفظ النصوص التي تكتبها كثيرًا وأدرجها في أي مكان من قائمة صغيرة أو باختصار خاص لكل نص. يُستبدل `{date}` و`{time}` بالتاريخ والوقت، والنص القصير يُكتب والطويل يُلصق ثم تعود الحافظة كما كانت. | `Win+Shift+Q` (القائمة) |
 | لقطة الشاشة | التقط منطقة (تتجمّد الشاشة تحت طبقة معتمة على كل الشاشات، مع المقاس بالبكسل وعدسة مكبّرة اختيارية)، أو الشاشة كاملة (التي عليها المؤشر أو كل الشاشات)، أو النافذة النشطة. وبعدها، ولكل خطوة مفتاح تشغيل خاص: الحفظ على سطح المكتب أو في الصور › لقطات الشاشة أو أي مجلد بصيغة PNG أو JPEG وباسم فيه التاريخ والوقت، والنسخ إلى الحافظة، وصوت الغالق، وإشعار فيه «فتح المجلد». الصق اللقطة في أي تطبيق، أو في مجلد بمستكشف الملفات أو على سطح المكتب لتحصل على ملف صورة حقيقي (PNG أو JPEG، بسؤال أو باختيار ثابت). ومفتاح Print Screen اختياري. لا يعمل شيء بين لقطة وأخرى. | <span dir="ltr">`Win+Ctrl+Shift+S`</span> منطقة · <span dir="ltr">`Win+Ctrl+Shift+F`</span> الشاشة كاملة · <span dir="ltr">`Win+Ctrl+Shift+W`</span> النافذة |
+| الحافظة | سجل قابل للبحث للنصوص والنصوص المنسّقة والصور والملفات المنسوخة، في نافذة صغيرة قرب المؤشر تظهر في أقل من 20 مللي ثانية؛ اكتب للتصفية (مع مراعاة العربية)، وEnter يلصق في البرنامج الذي كنت فيه، وShift+Enter يلصق نصًا عاديًا، مع التثبيت والحذف. يتجاهل ما يَسِمه البرنامج بأنه خاص (مديرو كلمات المرور) والبرامج التي تستثنيها، ويبقى السجل في الذاكرة ما لم تفعّل حفظه مشفّرًا. وحزمة اللصق: انسخ عدة أشياء ثم الصقها واحدًا تلو الآخر بـ Ctrl+V. ومزامنة اختيارية بين أجهزتك على الشبكة المحلية، تقترن برمز من 6 أرقام ومشفّرة من طرف إلى طرف (متوقفة افتراضيًا). | `Win+Alt+V` (السجل) · `Win+Alt+C` (حزمة اللصق) |
 
 وفي نافذة الإعدادات أيضًا: التشغيل عند تسجيل الدخول، والتشغيل كمسؤول، وكشف تعارض الاختصارات، والنسخ الاحتياطي والاستعادة، والبحث عن تحديثات.
 

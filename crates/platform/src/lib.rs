@@ -7,6 +7,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod clipboard;
+pub mod clipboard_tool;
 pub mod fsops;
 pub mod ipc;
 pub mod menu;

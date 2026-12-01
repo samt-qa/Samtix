@@ -44,3 +44,56 @@ ss-toast-failed = لم تُحفظ لقطة الشاشة
 ss-toast-failed-body = تحقّق من المجلد في إعدادات Samtix.
 ss-toast-saved-not-copied = حُفظت لقطة الشاشة ولم تُنسخ
 ss-toast-copied-not-saved = نُسخت لقطة الشاشة ولم تُحفظ
+
+
+## الحافظة: نافذة السجل وحزمة اللصق
+
+cb-popup-placeholder = ابحث في سجل الحافظة
+cb-popup-empty = لم تنسخ شيئًا بعد
+cb-popup-no-match = لا نتائج
+cb-popup-hint = Enter للصق · Shift+Enter نصًا عاديًا · Ctrl+P للتثبيت · Shift+Del للحذف
+cb-menu-paste = لصق
+cb-menu-paste-plain = لصق كنص عادي
+cb-menu-pin = تثبيت
+cb-menu-unpin = إلغاء التثبيت
+cb-menu-delete = حذف
+cb-menu-clear = مسح العناصر غير المثبّتة
+cb-kind-text = نص
+cb-kind-rich = نص منسّق
+cb-kind-image = صورة
+cb-kind-files = { $n ->
+    [zero] لا ملفات
+    [one] ملف واحد
+    [two] ملفان
+    [few] { $n } ملفات
+   *[other] { $n } ملف
+}
+cb-image-title = صورة { $width } × { $height }
+cb-age-now = الآن
+cb-age-minutes = { $n ->
+    [one] منذ دقيقة
+    [two] منذ دقيقتين
+    [few] منذ { $n } دقائق
+   *[other] منذ { $n } دقيقة
+}
+cb-age-hours = { $n ->
+    [one] منذ ساعة
+    [two] منذ ساعتين
+    [few] منذ { $n } ساعات
+   *[other] منذ { $n } ساعة
+}
+cb-age-days = { $n ->
+    [one] منذ يوم
+    [two] منذ يومين
+    [few] منذ { $n } أيام
+   *[other] منذ { $n } يومًا
+}
+cb-from-device = من { $name }
+cb-stack-collecting = حزمة اللصق: انسخ العناصر ثم الصقها واحدًا تلو الآخر بـ Ctrl+V · Esc للإنهاء
+cb-stack-count = { $n ->
+    [zero] حزمة اللصق: لا عناصر متبقية · Esc للإنهاء
+    [one] حزمة اللصق: بقي عنصر واحد · Esc للإنهاء
+    [two] حزمة اللصق: بقي عنصران · Esc للإنهاء
+    [few] حزمة اللصق: بقيت { $n } عناصر · Esc للإنهاء
+   *[other] حزمة اللصق: بقي { $n } عنصرًا · Esc للإنهاء
+}

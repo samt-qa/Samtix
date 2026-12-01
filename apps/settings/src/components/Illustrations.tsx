@@ -320,6 +320,43 @@ function ScreenshotArt() {
   );
 }
 
+function ClipboardArt() {
+  // A clipboard on the start side, the searchable history list beside it.
+  const item = (y: number, w: number, on: boolean, pin = false) => (
+    <g key={y}>
+      <rect
+        x="92"
+        y={y}
+        width="108"
+        height="20"
+        rx="5"
+        fill={on ? "var(--primary)" : "var(--surface-2)"}
+        opacity={on ? 0.14 : 1}
+        stroke={on ? "none" : "var(--border)"}
+      />
+      {on && <rect x="92" y={y + 5} width="3" height="10" rx="1.5" fill="var(--primary)" />}
+      <rect x="101" y={y + 7} width={w} height="6" rx="3" fill={on ? "var(--primary)" : "var(--text-muted)"} opacity={on ? 0.9 : 0.55} />
+      {pin && <circle cx="190" cy={y + 10} r="3.5" fill="var(--accent)" />}
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="20" y="22" width="56" height="88" rx="8" {...frame} />
+      <rect x="36" y="16" width="24" height="12" rx="4" fill="var(--accent)" />
+      <rect x="30" y="42" width="36" height="5" rx="2.5" {...bar} />
+      <rect x="30" y="54" width="28" height="5" rx="2.5" {...bar} />
+      <rect x="30" y="66" width="32" height="5" rx="2.5" {...bar} />
+      <rect x="30" y="86" width="22" height="14" rx="3" fill="var(--primary)" opacity="0.85" />
+      <rect x="88" y="14" width="116" height="104" rx="9" {...frame} />
+      <rect x="96" y="22" width="100" height="14" rx="4" fill="var(--surface-2)" stroke="var(--primary)" strokeWidth="1.5" />
+      <circle cx="104" cy="29" r="3" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" />
+      {item(42, 62, true)}
+      {item(66, 48, false, true)}
+      {item(90, 70, false)}
+    </svg>
+  );
+}
+
 export function Illustration({ id }: { id: ModuleId }) {
   switch (id) {
     case "color_picker":
@@ -334,5 +371,7 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <SnippetsArt />;
     case "screenshot":
       return <ScreenshotArt />;
+    case "clipboard":
+      return <ClipboardArt />;
   }
 }

@@ -9,8 +9,14 @@
 
 pub(crate) mod always_on_top;
 mod autostart;
+pub(crate) mod clip_formats;
+pub(crate) mod clip_indicator;
+pub(crate) mod clip_paste;
+pub(crate) mod clip_popup;
+pub(crate) mod clip_window;
 pub(crate) mod clipboard;
 pub(crate) mod color_picker;
+pub(crate) mod dpapi;
 mod event_loop;
 pub(crate) mod fsops;
 mod icon;

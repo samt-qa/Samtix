@@ -10,6 +10,7 @@ import { Button, Switch } from "./components/Controls";
 import { BrandMark, GearIcon, InfoIcon, ModuleIcon, WarningIcon } from "./components/Icons";
 import { direction, localization, normalizeLang } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
+import { ClipboardPage } from "./pages/ClipboardPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { ScreenshotPage } from "./pages/ScreenshotPage";
@@ -26,6 +27,7 @@ const PAGES = [
   "text_tools",
   "snippets",
   "screenshot",
+  "clipboard",
   "about",
 ] as const;
 type Page = (typeof PAGES)[number];
@@ -118,6 +120,7 @@ function Shell() {
         {page === "text_tools" && <TextToolsPage />}
         {page === "snippets" && <SnippetsPage />}
         {page === "screenshot" && <ScreenshotPage />}
+        {page === "clipboard" && <ClipboardPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

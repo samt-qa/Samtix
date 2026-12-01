@@ -14,6 +14,9 @@ module-snippets-desc = احفظ النصوص التي تكتبها كثيرًا 
 module-screenshot = لقطة الشاشة
 module-screenshot-desc = التقط منطقة أو الشاشة كاملة أو النافذة النشطة، ثم احفظها أو انسخها أو الصقها في أي مكان، حتى كملف داخل مجلد.
 
+module-clipboard = الحافظة
+module-clipboard-desc = سجل حافظة قابل للبحث، وحزمة لصق، ومزامنة مشفّرة اختيارية بين أجهزتك.
+
 unsupported-os = غير مدعوم على هذا النظام بعد
 
 language-ar = العربية

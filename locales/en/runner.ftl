@@ -44,3 +44,35 @@ ss-toast-failed = Screenshot not saved
 ss-toast-failed-body = Check the folder in Samtix settings.
 ss-toast-saved-not-copied = Screenshot saved, not copied
 ss-toast-copied-not-saved = Screenshot copied, not saved
+
+
+## Clipboard: history popup and paste stack
+
+cb-popup-placeholder = Search clipboard history
+cb-popup-empty = Nothing copied yet
+cb-popup-no-match = No matches
+cb-popup-hint = Enter paste · Shift+Enter plain text · Ctrl+P pin · Shift+Del remove
+cb-menu-paste = Paste
+cb-menu-paste-plain = Paste as plain text
+cb-menu-pin = Pin
+cb-menu-unpin = Unpin
+cb-menu-delete = Remove
+cb-menu-clear = Clear unpinned items
+cb-kind-text = Text
+cb-kind-rich = Formatted text
+cb-kind-image = Image
+cb-kind-files = { $n ->
+    [one] 1 file
+   *[other] { $n } files
+}
+cb-image-title = Image { $width } × { $height }
+cb-age-now = now
+cb-age-minutes = { $n } min ago
+cb-age-hours = { $n } h ago
+cb-age-days = { $n } d ago
+cb-from-device = from { $name }
+cb-stack-collecting = Paste stack: copy items, then paste them one by one with Ctrl+V · Esc ends
+cb-stack-count = { $n ->
+    [one] Paste stack: 1 item left · Esc ends
+   *[other] Paste stack: { $n } items left · Esc ends
+}

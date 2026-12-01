@@ -113,6 +113,17 @@ export function CameraCropIcon({ size = 20 }: P) {
   );
 }
 
+
+export function ClipboardIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="6" y="4" width="12" height="17" rx="2" />
+      <path d="M9 4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.5H9z" />
+      <path d="M9 11h6M9 15h4" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -127,6 +138,8 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <SnippetsIcon size={size} />;
     case "screenshot":
       return <CameraCropIcon size={size} />;
+    case "clipboard":
+      return <ClipboardIcon size={size} />;
   }
 }
 

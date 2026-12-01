@@ -109,6 +109,31 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Nothing runs between captures: no hook, window, timer or thread. +187 KB to `samtix.exe`
   (see docs/benchmarks.md).
 
+#### Clipboard
+- Clipboard history: text, formatted text (HTML/RTF with a plain-text fallback), images
+  and copied files. `Win+Alt+V` opens a small searchable list near the text cursor (or
+  the mouse) in under 20 ms; typing filters (Arabic letters are matched loosely: hamza
+  forms, taa marbuta, alef maqsura, tashkeel), Enter pastes into the app you were in,
+  Shift+Enter pastes plain text, Ctrl+P pins, Shift+Del removes, and the menu clears
+  everything not pinned. Right-to-left layout in Arabic, and each row reads in its own
+  direction.
+- Privacy: copies that an app marks as private (`ExcludeClipboardContentFromMonitorProcessing`,
+  `CanIncludeInClipboardHistory = 0`, `CanUploadToCloudClipboard = 0`, as password
+  managers do) are skipped without being read, and so are copies from excluded apps
+  (popular password managers are excluded by default). The history stays in memory
+  unless "Keep history after restart" is on; then it is saved encrypted with Windows
+  DPAPI for your account, and deleted when you turn the option off. Pinned items never
+  expire.
+- Paste stack (`Win+Alt+C`): copy several items, then each Ctrl+V pastes the next one,
+  first-copied-first or last-copied-first. A small indicator shows how many are left;
+  Esc or the shortcut ends it. Uses a temporary Ctrl+V/Esc shortcut, no keyboard hook.
+- Sync between your own PCs (off by default): pair two PCs with a 6-digit code, then
+  copies (text by default, images and files optional) travel over the local network
+  only, encrypted with the Noise protocol. See [docs/clipboard-sync.md](docs/clipboard-sync.md),
+  including the Windows Firewall prompt.
+- Each part has its own switch; with everything off the tool watches nothing and holds
+  no shortcut.
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

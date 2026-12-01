@@ -14,6 +14,9 @@ module-snippets-desc = Save texts you type often and insert them anywhere with a
 module-screenshot = Screenshot
 module-screenshot-desc = Capture a region, the whole screen or the active window, then save it, copy it, or paste it anywhere, even as a file into a folder.
 
+module-clipboard = Clipboard
+module-clipboard-desc = Searchable clipboard history, a paste stack, and optional encrypted sync between your own PCs.
+
 unsupported-os = Not supported on this system yet
 
 language-ar = العربية

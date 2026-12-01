@@ -6,12 +6,14 @@ members = [
     "crates/color-core",
     "crates/rename-core",
     "crates/text-core",
+    "crates/clipboard-core",
     "crates/modules/color-picker",
     "crates/modules/always-on-top",
     "crates/modules/rename",
     "crates/modules/text-tools",
     "crates/modules/snippets",
     "crates/modules/screenshot",
+    "crates/modules/clipboard",
     "apps/runner",
     "apps/settings/src-tauri",
     "apps/rename-ui",
@@ -37,6 +39,8 @@ samtix-module-rename = { path = "crates/modules/rename" }
 samtix-module-text-tools = { path = "crates/modules/text-tools" }
 samtix-module-snippets = { path = "crates/modules/snippets" }
 samtix-module-screenshot = { path = "crates/modules/screenshot" }
+samtix-clipboard-core = { path = "crates/clipboard-core" }
+samtix-module-clipboard = { path = "crates/modules/clipboard" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

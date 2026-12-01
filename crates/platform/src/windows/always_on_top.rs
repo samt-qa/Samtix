@@ -1172,7 +1172,7 @@ pub fn window_info(w: WindowId) -> Result<WindowInfo> {
     })
 }
 
-fn process_path(h: HWND) -> Option<String> {
+pub(crate) fn process_path(h: HWND) -> Option<String> {
     let mut pid = 0u32;
     // SAFETY: plain query into a local.
     unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };

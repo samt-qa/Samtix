@@ -105,6 +105,10 @@ export function usedHotkeys(module: string, s: Record<string, unknown>): UsedHot
         add(`snippet:${String(sn.id)}`, sn.hotkey, sn.enabled !== false);
       }
     }
+  } else if (module === "clipboard") {
+    add("hotkey", s.hotkey, s.history_enabled !== false);
+    add("stack_hotkey", s.stack_hotkey, s.stack_enabled !== false);
+
   } else if (module === "always_on_top") {
     add("hotkey", s.hotkey);
     add("ghost_hotkey", s.ghost_hotkey, s.ghost_enabled === true);

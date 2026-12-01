@@ -122,6 +122,14 @@ impl Localizer {
         self.format(id, Some(&fa))
     }
 
+    /// Translate `id` with one numeric argument, so the message can select
+    /// a plural form (`{ $n -> [one] … *[other] … }`).
+    pub fn t_count(&self, id: &str, name: &str, n: i64) -> String {
+        let mut fa = FluentArgs::new();
+        fa.set(name.to_owned(), FluentValue::from(n));
+        self.format(id, Some(&fa))
+    }
+
     fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> String {
         for bundle in std::iter::once(&self.bundle).chain(self.fallback.as_ref()) {
             if let Some(pattern) = bundle.get_message(id).and_then(|m| m.value()) {
