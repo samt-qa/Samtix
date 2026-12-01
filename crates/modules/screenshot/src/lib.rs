@@ -493,6 +493,24 @@ mod tests {
         );
     }
 
+    /// Idle cost, sampled from outside (see `docs/benchmarks.md`): 20 s
+    /// disabled, then 20 s enabled with nothing captured.
+    #[test]
+    #[ignore = "benchmark; sampled from outside with Get-Process"]
+    fn idle_footprint() {
+        println!("pid {}", std::process::id());
+        std::thread::sleep(Duration::from_secs(20));
+        let mut m = Screenshot::new();
+        let ctx = ModuleContext {
+            config_dir: std::env::temp_dir(),
+            language: "ar".into(),
+        };
+        m.enable(&ctx, &m.default_settings()).expect("enable");
+        println!("enabled");
+        std::thread::sleep(Duration::from_secs(20));
+        m.disable().expect("disable");
+    }
+
     #[test]
     fn disabled_module_cannot_capture() {
         let mut m = Screenshot::new();
