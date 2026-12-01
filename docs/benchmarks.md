@@ -143,3 +143,34 @@ chunk). Like the settings window it runs only while open. Five launches in a row
 per selected file, as Explorer may do) ended with **one** process and one window
 (debug build: 42 MB working set for the exe, plus WebView2 children).
 
+## Screenshot (2026-12-01)
+
+| Metric | Result | Notes |
+|---|---|---|
+| Runner binary (`samtix.exe`, release) | 1,046 KB (was 859 KB without the module: **+187 KB**) | measured by building the runner with and without the module |
+| … of which PNG + JPEG encoders | ≈ 108 KB | `png` 0.18 (with its deflate backend) and `jpeg-encoder` 0.7, pure Rust; measured by stubbing out `encode()` |
+| Working set, idle, module disabled → enabled | 7.55 MB → 7.67 MB (+0.1 MB, noise) | see method below |
+| Private bytes, idle, disabled → enabled | 1.46 MB → 1.43 MB (no change) | |
+| CPU time over 10 s idle, enabled | **0 ms** | |
+| Threads / handles added when enabled | **0 / 0** | |
+| Windows, hooks, timers while idle | **none** | the overlay, the toast, the format dialog and the clipboard owner window are created on demand and destroyed afterwards |
+
+Method: the runner could not be started for this measurement (another Samtix instance was
+running in the session, and Samtix is single-instance), so the module was measured on its
+own in a release test process: `idle_footprint` in `crates/modules/screenshot/src/lib.rs`
+waits 20 s disabled, enables the module with the default settings and waits 20 s more.
+`Get-Process` sampled it for 10 s in each phase, after 3 s of settling (same tooling as
+Phase 0). The hotkeys themselves are kernel-side `RegisterHotKey` entries and cost no
+process memory.
+
+```powershell
+cargo test --release -p samtix-module-screenshot -- --ignored --exact tests::idle_footprint --nocapture
+```
+
+While capturing, memory follows the screen size: the region overlay keeps the frozen
+screen plus a dimmed copy (2 × 4 bytes per physical pixel: 2 × 14.7 MB for one 2560×1440
+monitor), freed as soon as the selection ends. A capture stays in memory only while
+Samtix owns the clipboard (one 4-byte-per-pixel copy); pasted files are encoded on
+request. Overlay latency is logged on every activation ("screenshot overlay visible");
+it was not measured here because the workstation was locked during this session.
+
