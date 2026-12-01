@@ -153,6 +153,17 @@ mod tests {
             "settings.ftl",
             include_str!("../../../locales/en/settings.ftl"),
         ),
+        // Bulk Rename window (apps/rename-ui).
+        (
+            "ar",
+            "rename.ftl",
+            include_str!("../../../locales/ar/rename.ftl"),
+        ),
+        (
+            "en",
+            "rename.ftl",
+            include_str!("../../../locales/en/rename.ftl"),
+        ),
     ];
 
     fn ids(lang: &str) -> BTreeSet<String> {

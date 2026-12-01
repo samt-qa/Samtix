@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Samtix Rename",
+  "mainBinaryName": "samtix-rename",
+  "version": "0.1.0",
+  "identifier": "qa.samt.samtix.rename",
+  "build": {
+    "frontendDist": "../settings/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm --prefix ../settings run dev",
+    "beforeBuildCommand": "npm --prefix ../settings run build"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "url": "rename.html",
+        "title": "Samtix",
+        "width": 1180,
+        "height": 740,
+        "minWidth": 860,
+        "minHeight": 560,
+        "center": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../settings/src-tauri/icons/32x32.png",
+      "../settings/src-tauri/icons/128x128.png",
+      "../settings/src-tauri/icons/128x128@2x.png",
+      "../settings/src-tauri/icons/icon.icns",
+      "../settings/src-tauri/icons/icon.ico"
+    ]
+  }
+}

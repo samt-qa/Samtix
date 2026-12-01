@@ -1,0 +1,363 @@
+/* Bulk Rename window. Builds on the settings stylesheet (brand tokens,
+   controls) with `rn-` classes. Logical properties only, so RTL needs no
+   special cases. */
+
+.rn-app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  block-size: 100%;
+}
+
+.rn-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-block-end: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.rn-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rn-title h1 {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+
+.rn-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rn-body {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) 1fr;
+  min-block-size: 0;
+}
+
+/* ---------- Options ---------- */
+
+.rn-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--border);
+}
+
+.rn-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.rn-panel h2 {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rn-panel .segmented {
+  align-self: flex-start;
+}
+
+.rn-panel .select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.rn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rn-field > label,
+.rn-field-label {
+  font-size: 0.9em;
+}
+
+.rn-input {
+  inline-size: 100%;
+  min-block-size: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  user-select: text;
+  font-family: "Cascadia Mono", Consolas, ui-monospace, "IBM Plex Sans Arabic", monospace;
+  font-size: 0.92em;
+}
+
+.rn-input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.rn-input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.rn-error {
+  color: var(--error);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.rn-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 30px;
+}
+
+.rn-toggle label {
+  cursor: pointer;
+}
+
+.rn-help summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 0.9em;
+}
+
+.rn-help ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  margin-block-start: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.rn-help li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.rn-token {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--primary-soft);
+  color: var(--text);
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 0.95em;
+  cursor: pointer;
+}
+
+.rn-token:hover {
+  border-color: var(--primary);
+}
+
+/* ---------- Preview ---------- */
+
+.rn-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 16px 20px;
+}
+
+.rn-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.rn-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--text-muted);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rn-count-rename {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.rn-count-conflicts {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.rn-add {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--primary);
+}
+
+.btn-ghost:hover {
+  border-color: transparent;
+  background: var(--primary-soft);
+}
+
+.rn-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.rn-row,
+.rn-line {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding-inline-end: 14px;
+}
+
+.rn-head {
+  min-block-size: 36px;
+  border-block-end: 1px solid var(--border);
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rn-scroll {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.rn-spacer {
+  position: relative;
+}
+
+.rn-line {
+  position: absolute;
+  inset-inline: 0;
+  block-size: 34px;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.rn-line:hover {
+  background: var(--primary-soft);
+}
+
+.rn-check {
+  display: flex;
+  justify-content: center;
+}
+
+.rn-check input {
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.rn-name,
+.rn-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.rn-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rn-glyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.rn-name[data-excluded="true"] {
+  opacity: 0.5;
+}
+
+.rn-new[data-status="rename"] {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.rn-new[data-status="unchecked"] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.rn-new[data-status="conflict"] {
+  color: var(--error);
+}
+
+.rn-dash {
+  color: var(--text-muted);
+}
+
+.rn-reason {
+  flex: none;
+  max-inline-size: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--error-soft);
+  font-size: 0.78em;
+  font-weight: 500;
+}
+
+.rn-empty {
+  padding: 32px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.rn-message {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  overflow-wrap: anywhere;
+}
+
+.rn-message[data-kind="error"] {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+@media (max-width: 960px) {
+  .rn-body {
+    grid-template-columns: 300px 1fr;
+  }
+}

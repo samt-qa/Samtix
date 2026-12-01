@@ -18,7 +18,7 @@ source files it was derived from in its header comment. In particular:
                                        crates/platform/src/windows/color_picker.rs,
                                        apps/settings (Color Picker editor page)
   - src/modules/alwaysontop/        -> crates/modules/always-on-top
-  - src/modules/powerrename/        -> crates/modules/rename, crates/rename-core
+  - src/modules/powerrename/        -> crates/modules/rename, crates/rename-core, apps/rename-ui
 
 Samtix is not affiliated with or endorsed by Microsoft.
 

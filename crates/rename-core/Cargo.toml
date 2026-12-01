@@ -9,6 +9,12 @@ license.workspace = true
 # IMPORTANT: this crate must never depend on an OS-specific crate.
 
 [dependencies]
+serde.workspace = true
+thiserror.workspace = true
+regex = { version = "1.13.2", default-features = false, features = ["std", "perf", "unicode"] }
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

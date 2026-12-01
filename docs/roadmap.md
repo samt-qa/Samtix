@@ -8,7 +8,7 @@ Phase status and acceptance results for Samtix. Each phase starts only after the
 | 1 | Settings app (Tauri 2 + React + TS), themes, ar/en | ✅ Done (see acceptance below) |
 | 2 | Always on Top | ✅ Done (see acceptance below; the elevated-app case is still to verify) |
 | 3 | Color Picker | ✅ Done (see acceptance below) |
-| 4 | Bulk Rename | — |
+| 4 | Bulk Rename | ✅ Done (see acceptance below) |
 | 5 | Installer, portable zip, winget, docs | — |
 
 ## Phase 0 acceptance
@@ -72,6 +72,21 @@ Also in place:
 - Light/dark overlay follows the Windows app theme, with the Samtix brand colors.
 - Not verified: the full hotkey → pick → clipboard path in the running runner (the overlay was tested through `picker_live`, and the module through unit tests), and the native editor window visually (the same UI builds and type-checks).
 
+## Phase 4 acceptance
+
+| Criterion | Result |
+|---|---|
+| Comprehensive engine unit tests: regex, counter, dates, Arabic, conflicts, order | 50 tests in `samtix-rename-core` (`cargo test -p samtix-rename-core`), plus file-system tests in `samtix-module-rename` and `apps/rename-ui` (scan, apply, undo, swaps, history). |
+| Rename 10,000 files in under 2 s | 0.98–1.01 s on a data drive (D:). 1.75–2.54 s in `%TEMP%` on C: while other builds ran; one of three C: runs was over budget. See [benchmarks](benchmarks.md#phase-4--bulk-rename-2026-12-01). |
+| Undo restores exactly | Verified on 10,000 files (names and contents) and on a tree with renamed folders, files inside them and a name swap. |
+
+Also in place:
+- Engine (`crates/rename-core`, pure): literal or regex search (`$1`, `${name}`, `$0`), case sensitivity, first or all matches, name/extension/both, files/folders/subfolder items, case transforms (UPPER, lower, Title, Capitalize Each Word, Sentence), counters `${start=,increment=,padding=}`, date variables (`$YYYY $YY $MMMM $MMM $MM $DDDD $DD $hh $HH $mm $ss $fff $TT`…, English or Arabic names), Arabic options (tashkeel, tatweel, hamza, taa marbuta, alef maqsura, ٠١٢ ↔ 012), conflict detection (duplicates, existing names, forbidden characters, reserved names, path length), deepest-first execution with swap/chain handling, JSON undo journal.
+- Rename window (`apps/rename-ui`, `samtix-rename.exe`): live preview with a checkbox per item, conflicts in red with the reason, All / Renamed only filter, remembered options and search/replace history (`rename-ui.json`), Undo, Arabic/English and RTL. The list is virtualized.
+- Explorer: "Rename with Samtix" in the classic context menu for files and folders (`HKCU`, no admin), added and removed from the settings window or the runner. Several selected items open one window.
+- Not verified by hand: right-clicking in Explorer and the native window itself (checked through the browser build and by launching the exe). The registry entry was written and removed only by the unit test; nothing was left installed.
+- Not done: the Windows 11 modern menu, see [explorer-integration.md](explorer-integration.md). Image metadata variables (`$DATE_TAKEN`…) and the random-string generator of PowerRename are not ported. The regex engine is Rust's `regex` (no look-around or back-references).
+
 ## Known follow-ups inside later phases
 
 - **Start elevated at logon** (Task Scheduler variant): Phase 5, together with the installer.
@@ -81,4 +96,4 @@ Also in place:
   has one (`apps/settings/src-tauri/icons/`, generated from `icon.svg`, the same mark
   as `samtix_core::brand::render_icon_rgba`).
 - **Windows 11 modern context menu** (`IExplorerCommand` + sparse package): after Phase 4,
-  see `docs/`.
+  see [explorer-integration.md](explorer-integration.md).

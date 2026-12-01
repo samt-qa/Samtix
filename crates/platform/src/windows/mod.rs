@@ -12,9 +12,11 @@ mod autostart;
 mod clipboard;
 pub(crate) mod color_picker;
 mod event_loop;
+pub(crate) mod fsops;
 mod icon;
 mod instance;
 mod keys;
+pub(crate) mod shell_menu;
 
 use std::path::{Path, PathBuf};
 
