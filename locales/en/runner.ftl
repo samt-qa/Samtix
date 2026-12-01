@@ -14,3 +14,4 @@ notify-settings-invalid-body = { $file } could not be read; defaults are being u
 ## Bulk Rename (Phase 4): Explorer context-menu entry
 
 rename-shell-verb = Rename with Samtix
+folders-shell-verb = Create folders here…

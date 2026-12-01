@@ -6,6 +6,10 @@
 //! `Document` model so the verb stays visible for large selections. Explorer
 //! may still start one process per selected item; the rename window merges
 //! those launches into one window (single-instance forwarding).
+//!
+//! Folder verbs ([`VerbTarget::Folders`]) are added to `Directory` and to
+//! `Directory\Background` (right-click on the empty area of an open folder),
+//! where Explorer passes the folder as `%V`.
 
 use ::windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
 use ::windows::Win32::System::Registry::{
@@ -13,11 +17,22 @@ use ::windows::Win32::System::Registry::{
 };
 use ::windows::core::{HSTRING, PCWSTR};
 
-use crate::shell_menu::ShellVerb;
+use crate::shell_menu::{ShellVerb, VerbTarget};
 use crate::{PlatformError, Result};
 
-/// Classes the verb is added to: every file type, and folders.
-const CLASSES: &[&str] = &["*", "Directory"];
+const BACKGROUND: &str = "Directory\\Background";
+
+/// Classes a verb is added to.
+fn classes(target: VerbTarget) -> &'static [&'static str] {
+    match target {
+        // Every file type, and folders.
+        VerbTarget::FilesAndFolders => &["*", "Directory"],
+        VerbTarget::Folders => &["Directory", BACKGROUND],
+    }
+}
+
+/// Every class any verb may use, for removal.
+const ALL_CLASSES: &[&str] = &["*", "Directory", BACKGROUND];
 
 fn check(e: WIN32_ERROR) -> Result<()> {
     if e.is_ok() {
@@ -47,11 +62,19 @@ fn quote(arg: &str) -> String {
     format!("\"{}\"", arg.replace('"', "\\\""))
 }
 
-/// The `command` default value: `"exe" args "%1"`.
-pub(crate) fn command_line(verb: &ShellVerb) -> String {
+/// The `command` default value: `"exe" args "%1"` (`%V` for the folder
+/// background, which has no selected item).
+pub(crate) fn command_line(verb: &ShellVerb, class: &str) -> String {
     let mut parts = vec![format!("\"{}\"", verb.exe.display())];
     parts.extend(verb.args.iter().map(|a| quote(a)));
-    parts.push("\"%1\"".to_owned());
+    parts.push(
+        if class == BACKGROUND {
+            "\"%V\""
+        } else {
+            "\"%1\""
+        }
+        .to_owned(),
+    );
     parts.join(" ")
 }
 
@@ -80,22 +103,29 @@ fn set_string(subkey: &str, name: Option<&str>, value: &str) -> Result<()> {
 
 pub fn register(verb: &ShellVerb) -> Result<()> {
     valid_key(&verb.key)?;
-    let command = command_line(verb);
     let icon = format!("\"{}\",0", verb.exe.display());
-    for class in CLASSES {
+    let multi = match verb.target {
+        VerbTarget::FilesAndFolders => "Player",
+        VerbTarget::Folders => "Single",
+    };
+    for class in classes(verb.target) {
         let base = verb_path(class, &verb.key);
         set_string(&base, None, &verb.label)?;
         set_string(&base, Some("MUIVerb"), &verb.label)?;
         set_string(&base, Some("Icon"), &icon)?;
-        set_string(&base, Some("MultiSelectModel"), "Player")?;
-        set_string(&format!("{base}\\command"), None, &command)?;
+        set_string(&base, Some("MultiSelectModel"), multi)?;
+        set_string(
+            &format!("{base}\\command"),
+            None,
+            &command_line(verb, class),
+        )?;
     }
     Ok(())
 }
 
 pub fn unregister(key: &str) -> Result<()> {
     valid_key(key)?;
-    for class in CLASSES {
+    for class in ALL_CLASSES {
         let path = HSTRING::from(verb_path(class, key));
         // SAFETY: valid root key and NUL-terminated subkey path. Deletes only
         // the verb's own subtree.
@@ -107,31 +137,28 @@ pub fn unregister(key: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether the verb is registered on folders (where both kinds appear).
 pub fn is_registered(key: &str) -> Result<bool> {
     valid_key(key)?;
-    let mut all = true;
-    for class in CLASSES {
-        let path = HSTRING::from(format!("{}\\command", verb_path(class, key)));
-        // SAFETY: size-only query of the default value (no data buffer);
-        // strings are valid for the call.
-        let e = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                &path,
-                PCWSTR::null(),
-                RRF_RT_REG_SZ,
-                None,
-                None,
-                None,
-            )
-        };
-        if e == ERROR_FILE_NOT_FOUND {
-            all = false;
-        } else {
-            check(e)?;
-        }
+    let path = HSTRING::from(format!("{}\\command", verb_path("Directory", key)));
+    // SAFETY: size-only query of the default value (no data buffer);
+    // strings are valid for the call.
+    let e = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &path,
+            PCWSTR::null(),
+            RRF_RT_REG_SZ,
+            None,
+            None,
+            None,
+        )
+    };
+    if e == ERROR_FILE_NOT_FOUND {
+        return Ok(false);
     }
-    Ok(all)
+    check(e)?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -142,15 +169,17 @@ mod tests {
     #[test]
     fn command_line_quotes() {
         let v = ShellVerb {
+            target: VerbTarget::FilesAndFolders,
             key: "K".into(),
             label: "L".into(),
             exe: PathBuf::from(r"C:\Program Files\Samtix\samtix-rename.exe"),
             args: vec!["--from-shell".into(), "a b".into()],
         };
         assert_eq!(
-            command_line(&v),
+            command_line(&v, "*"),
             r#""C:\Program Files\Samtix\samtix-rename.exe" --from-shell "a b" "%1""#
         );
+        assert!(command_line(&v, BACKGROUND).ends_with(r#""a b" "%V""#));
     }
 
     #[test]
@@ -166,6 +195,7 @@ mod tests {
     fn register_and_unregister_roundtrip() {
         let key = format!("SamtixTest{}", std::process::id());
         let v = ShellVerb {
+            target: VerbTarget::Folders,
             key: key.clone(),
             label: "Samtix test".into(),
             exe: PathBuf::from(r"C:\nowhere\samtix-test.exe"),

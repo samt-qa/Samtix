@@ -96,7 +96,9 @@ fn uninstall() -> anyhow::Result<()> {
         tracing::error!("uninstall: cannot remove autostart: {e}");
         result = Err(e.into());
     }
-    if let Err(e) = samtix_module_rename::context_menu::apply(false, "en") {
+    // Both entries: "Rename with Samtix" and "Create folders here…".
+    let none = samtix_module_rename::context_menu::Wanted::NONE;
+    if let Err(e) = samtix_module_rename::context_menu::apply(none, "en") {
         tracing::error!("uninstall: cannot remove the Explorer menu: {e}");
         result = Err(e.into());
     }

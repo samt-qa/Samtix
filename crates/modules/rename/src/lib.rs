@@ -28,6 +28,16 @@ pub const UI_STATE_FILE: &str = "rename-ui.json";
 ///   Explorer (or paths copied as text);
 /// - `subfolder_levels`: the "Subfolder levels" a new rename starts with
 ///   (0 = all levels, see `samtix_rename_core::Options::subfolder_levels`).
+///
+/// Quick Folders (the "Create folders" window, same exe):
+/// - `quick_folders`: the feature as a whole (window, button, menu entry);
+/// - `folders_context_menu`: "Create folders here…" in File Explorer;
+/// - `folders_series`: `{1..10}`-style series in the text;
+/// - `folders_templates`: built-in and saved templates;
+/// - `folder_templates`: the saved templates, `[{ "name", "text" }]`;
+/// - `folders_paste`: the "Paste list" button;
+/// - `folders_copy_structure`: copying the folders of an existing folder;
+/// - `folders_open_after`: "Open the folder after creating" starts on.
 pub fn default_settings() -> Value {
     json!({
         "context_menu": true,
@@ -35,7 +45,15 @@ pub fn default_settings() -> Value {
         "max_history": 20,
         "drag_drop": true,
         "paste": true,
-        "subfolder_levels": 0
+        "subfolder_levels": 0,
+        "quick_folders": true,
+        "folders_context_menu": true,
+        "folders_series": true,
+        "folders_templates": true,
+        "folder_templates": [],
+        "folders_paste": true,
+        "folders_copy_structure": true,
+        "folders_open_after": true
     })
 }
 

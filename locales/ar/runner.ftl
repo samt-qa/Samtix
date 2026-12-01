@@ -14,3 +14,4 @@ notify-settings-invalid-body = تعذّرت قراءة { $file }، وتُستخ�
 ## إعادة التسمية بالجملة (المرحلة 4): عنصر قائمة الزر الأيمن في المستكشف
 
 rename-shell-verb = إعادة التسمية بـ Samtix
+folders-shell-verb = إنشاء مجلدات هنا…
