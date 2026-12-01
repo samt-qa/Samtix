@@ -17,6 +17,7 @@ mod icon;
 mod instance;
 mod keys;
 pub(crate) mod shell_menu;
+pub(crate) mod test_edit;
 pub(crate) mod text_io;
 
 use std::path::{Path, PathBuf};
@@ -56,6 +57,10 @@ pub fn config_dir() -> Result<PathBuf> {
     Ok(PathBuf::from(base)
         .join(samtix_core::brand::VENDOR_DIR)
         .join(samtix_core::brand::PRODUCT_DIR))
+}
+
+pub fn clipboard_text() -> Result<Option<String>> {
+    clipboard::get_text()
 }
 
 pub fn remove_autostart() -> Result<()> {

@@ -61,6 +61,24 @@ pub use crate::windows::text_io::{
     type_text, wait_for_modifiers_released,
 };
 
+/// A window of our own with an edit box, for the `#[ignore]` live tests of
+/// the text modules (they must never type into the user's own apps).
+#[cfg(windows)]
+#[doc(hidden)]
+pub use crate::windows::test_edit::TestEditWindow;
+
+/// The text on the clipboard now, if any.
+pub fn clipboard_text() -> crate::Result<Option<String>> {
+    #[cfg(windows)]
+    {
+        crate::windows::clipboard_text()
+    }
+    #[cfg(not(windows))]
+    {
+        Err(crate::PlatformError::Unsupported)
+    }
+}
+
 #[cfg(not(windows))]
 pub use self::unsupported::*;
 

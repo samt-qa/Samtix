@@ -39,6 +39,7 @@ use serde_json::Value;
 pub const ID: &str = "text_tools";
 pub const ACTION_FIX_LAYOUT: &str = "fix_layout";
 pub const ACTION_MENU: &str = "menu";
+const LINE_SELECT_SETTLE: std::time::Duration = std::time::Duration::from_millis(60);
 
 fn parse_hotkey(text: &str, default: &str) -> Option<Hotkey> {
     text.parse().ok().or_else(|| default.parse().ok())
@@ -234,6 +235,8 @@ fn fix_layout(config: &TextToolsConfig) {
         if let Err(e) = text_io::select_to_line_start() {
             tracing::warn!(module = ID, "cannot select the line: {e}");
         }
+        // Let the app apply the new selection before copying.
+        std::thread::sleep(LINE_SELECT_SETTLE);
         text = copy();
     }
     let Some(text) = text else {
@@ -551,5 +554,60 @@ mod tests {
         let mut m = TextTools::new();
         assert!(m.on_hotkey(ACTION_MENU).is_ok());
         assert!(!m.busy.load(Ordering::Acquire));
+    }
+
+    /// End to end on a window of our own (never the user's apps): fixes the
+    /// layout of a selection and of the current line, runs a menu action
+    /// (the menu item is chosen by a synthesized `1` key), and checks that
+    /// the user's clipboard text is the same afterwards. Needs US English
+    /// and Arabic (101) installed.
+    /// `cargo test -p samtix-module-text-tools -- --ignored --nocapture live`
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "types into a test window on the interactive desktop"]
+    fn live_text_tools() {
+        use samtix_platform::text_io::{TestEditWindow, clipboard_text};
+        use std::time::Duration;
+
+        let clipboard_before = clipboard_text().ok().flatten();
+        let win = TestEditWindow::open("dukd hgpdk hkh [hgs h;jf fhguvfd").expect("window");
+        let config = TextToolsConfig {
+            // Switching would change the input language of the whole session.
+            switch_layout: false,
+            actions: vec![Transform::Upper],
+            ..TextToolsConfig::default()
+        };
+
+        // 1. The selection, typed with the wrong layout.
+        win.select(0, None);
+        assert!(win.activate(), "test window must be in front");
+        fix_layout(&config);
+        assert_eq!(win.text(), "يعني الحين انا جالس اكتب بالعربي");
+
+        // 2. Nothing selected: the line up to the caret.
+        win.set_text("hello sghl");
+        win.select(10, Some(10));
+        assert!(win.activate());
+        fix_layout(&config);
+        assert_eq!(win.text(), "اثممخ سلام");
+
+        // 3. The actions menu: press `1` (UPPERCASE) once the menu is open.
+        win.set_text("hello world");
+        win.select(0, None);
+        assert!(win.activate());
+        let chooser = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(900));
+            TestEditWindow::press_key(0x31)
+        });
+        actions_menu_flow(&config, &Localizer::new("en"));
+        let _ = chooser.join();
+        assert_eq!(win.text(), "HELLO WORLD");
+
+        assert_eq!(
+            clipboard_text().ok().flatten(),
+            clipboard_before,
+            "the user's clipboard is given back"
+        );
+        println!("LIVE text_tools: layout fix, line fix and menu action OK");
     }
 }

@@ -296,4 +296,46 @@ mod tests {
         assert!(m.on_hotkey("bogus").is_err());
         assert!(!m.busy.load(Ordering::Acquire));
     }
+
+    /// End to end on a window of our own (never the user's apps): types a
+    /// short snippet with `{date}`, pastes a multi-line one, and checks that
+    /// the user's clipboard text is the same afterwards.
+    /// `cargo test -p samtix-module-snippets -- --ignored --nocapture live`
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "types into a test window on the interactive desktop"]
+    fn live_snippets() {
+        use samtix_platform::text_io::{TestEditWindow, clipboard_text};
+
+        let clipboard_before = clipboard_text().ok().flatten();
+        let win = TestEditWindow::open("").expect("window");
+        let snippet = |text: &str| Snippet {
+            id: "t".into(),
+            name: "Test".into(),
+            text: text.into(),
+            hotkey: None,
+            enabled: true,
+        };
+
+        // 1. Typed key by key, with the date filled in.
+        assert!(win.activate(), "test window must be in front");
+        insert(&snippet("Today is {date}."), InsertMethod::Auto);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let t = text_io::local_time();
+        let date = format!("{:04}-{:02}-{:02}", t.year, t.month, t.day);
+        assert_eq!(win.text(), format!("Today is {date}."));
+
+        // 2. Several lines: pasted through the clipboard.
+        win.set_text("");
+        assert!(win.activate());
+        insert(&snippet("Kind regards,\r\nSamtix"), InsertMethod::Auto);
+        assert_eq!(win.text(), "Kind regards,\r\nSamtix");
+
+        assert_eq!(
+            clipboard_text().ok().flatten(),
+            clipboard_before,
+            "the user's clipboard is given back"
+        );
+        println!("LIVE snippets: typed and pasted OK");
+    }
 }

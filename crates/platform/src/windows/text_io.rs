@@ -42,6 +42,10 @@ const INPUT_TAG: usize = 0x5341_4D54;
 const TYPE_CHUNK: usize = 64;
 const TYPE_PAUSE: Duration = Duration::from_millis(4);
 const POLL: Duration = Duration::from_millis(10);
+/// How long to keep trying to give the foreground back after a popup menu.
+const FOCUS_TIMEOUT: Duration = Duration::from_millis(500);
+/// Time an app gets to handle its re-activation before keys are sent.
+const FOCUS_SETTLE: Duration = Duration::from_millis(50);
 const POPUP_CLASS: PCWSTR = w!("SamtixPopupMenuHost");
 
 fn hwnd(w: WindowId) -> HWND {
@@ -55,7 +59,7 @@ fn window_id(h: HWND) -> WindowId {
 // ---------------------------------------------------------------------------
 // Keystrokes
 
-fn key_input(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+pub(crate) fn key_input(vk: VIRTUAL_KEY, up: bool) -> INPUT {
     // SAFETY: MapVirtualKeyW is a pure table lookup.
     let scan = unsafe { MapVirtualKeyW(u32::from(vk.0), MAPVK_VK_TO_VSC) } as u16;
     let mut flags = KEYBD_EVENT_FLAGS(0);
@@ -99,7 +103,7 @@ fn unicode_input(unit: u16, up: bool) -> INPUT {
     }
 }
 
-fn send(inputs: &[INPUT]) -> Result<()> {
+pub(crate) fn send(inputs: &[INPUT]) -> Result<()> {
     if inputs.is_empty() {
         return Ok(());
     }
@@ -184,7 +188,7 @@ pub fn focus_window(w: WindowId) -> bool {
 
 /// Make `h` the foreground window even though another process owns the
 /// foreground, by briefly attaching to the foreground thread's input queue.
-fn force_foreground(h: HWND) -> bool {
+pub(crate) fn force_foreground(h: HWND) -> bool {
     // SAFETY: attaching and detaching input queues of two live threads is
     // allowed; we always detach again. `h` is our own window.
     unsafe {
@@ -198,7 +202,16 @@ fn force_foreground(h: HWND) -> bool {
             return false;
         }
         let attached = AttachThreadInput(me, fg_thread, true).as_bool();
-        let ok = SetForegroundWindow(h).as_bool();
+        let mut ok = SetForegroundWindow(h).as_bool();
+        if !ok {
+            // The foreground lock lets the process that sent the last input
+            // take the foreground: tap a key that has no meaning (VK 0xE8 is
+            // unassigned) and try once more.
+            let dummy = VIRTUAL_KEY(0xE8);
+            if send(&[key_input(dummy, false), key_input(dummy, true)]).is_ok() {
+                ok = SetForegroundWindow(h).as_bool();
+            }
+        }
         if attached {
             let _ = AttachThreadInput(me, fg_thread, false);
         }
@@ -360,6 +373,31 @@ impl Drop for OwnerWindow {
     }
 }
 
+/// Make `h` the foreground window again and wait until it is, so keys sent
+/// next (a paste) reach it. The app restores its own focused control when it
+/// is activated.
+fn give_back_focus(h: HWND) {
+    let start = Instant::now();
+    loop {
+        // SAFETY: plain queries.
+        let (alive, fg) = unsafe { (IsWindow(Some(h)).as_bool(), GetForegroundWindow()) };
+        if !alive {
+            return;
+        }
+        if fg == h {
+            // Let the app process WM_ACTIVATE / WM_SETFOCUS first.
+            std::thread::sleep(FOCUS_SETTLE);
+            return;
+        }
+        if start.elapsed() >= FOCUS_TIMEOUT {
+            tracing::debug!("could not give the focus back");
+            return;
+        }
+        force_foreground(h);
+        std::thread::sleep(POLL);
+    }
+}
+
 /// Show `menu` at the mouse cursor and return the chosen item (`None` when
 /// dismissed). The window that had the focus gets it back before this
 /// returns, so a paste goes to the right place.
@@ -422,10 +460,8 @@ pub fn popup_menu(menu: &Menu, rtl: bool) -> Option<MenuId> {
         let _ = DestroyMenu(hmenu);
         cmd.0
     };
-    if let Some(w) = previous
-        && !focus_window(w)
-    {
-        tracing::debug!("could not give the focus back");
+    if let Some(w) = previous {
+        give_back_focus(hwnd(w));
     }
     (cmd > 0).then_some(MenuId(cmd as u32))
 }
