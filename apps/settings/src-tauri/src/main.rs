@@ -8,6 +8,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod backend;
+mod clipboard;
 mod color;
 mod commands;
 
@@ -68,6 +69,12 @@ fn main() -> anyhow::Result<()> {
             color::color_from_hsl,
             color::color_preview,
             color::copy_text,
+            clipboard::clipboard_devices,
+            clipboard::clipboard_unpair,
+            clipboard::clipboard_pair_host,
+            clipboard::clipboard_pair_status,
+            clipboard::clipboard_pair_cancel,
+            clipboard::clipboard_pair_join,
         ])
         .setup(|app| {
             // The window starts hidden and the UI shows it after the first

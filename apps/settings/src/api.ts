@@ -10,7 +10,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 
 export type Theme = "system" | "light" | "dark";
 export type Lang = "ar" | "en";
-export type ModuleId = "color_picker" | "always_on_top" | "rename";
+export type ModuleId = "color_picker" | "always_on_top" | "rename" | "clipboard";
 export type Settings = Record<string, unknown>;
 
 export interface GeneralSettings {
@@ -74,6 +74,26 @@ export interface ColorInfo {
   dark_text: boolean;
 }
 
+/** `samtix_module_clipboard::sync::pair::PairState`. */
+export type PairState =
+  | { state: "waiting"; code: string; attempts_left: number }
+  | { state: "paired"; name: string }
+  | { state: "failed"; reason: string }
+  | { state: "expired" }
+  | { state: "cancelled" };
+
+/** A PC paired for clipboard sync. */
+export interface SyncDevice {
+  id: string;
+  name: string;
+  paired_at: number;
+}
+
+export interface SyncDevices {
+  this_device: string;
+  devices: SyncDevice[];
+}
+
 export type HotkeyCheck =
   | { status: "invalid" }
   | { status: "free" | "taken" | "unknown"; hotkey: string };
@@ -103,6 +123,12 @@ interface Bridge {
   colorFromHsl(h: number, s: number, l: number): Promise<string>;
   colorPreview(template: string, color: string): Promise<string>;
   copyText(text: string): Promise<void>;
+  clipboardDevices(): Promise<SyncDevices>;
+  clipboardUnpair(id: string): Promise<boolean>;
+  clipboardPairHost(): Promise<PairState>;
+  clipboardPairStatus(): Promise<PairState>;
+  clipboardPairCancel(): Promise<void>;
+  clipboardPairJoin(code: string): Promise<string>;
 }
 
 const jsonFilter = (name: string) => [{ name, extensions: ["json"] }];
@@ -138,6 +164,12 @@ const tauriBridge: Bridge = {
   colorFromHsl: (h, s, l) => invoke("color_from_hsl", { h, s, l }),
   colorPreview: (template, color) => invoke("color_preview", { template, color }),
   copyText: (text) => invoke("copy_text", { text }),
+  clipboardDevices: () => invoke("clipboard_devices"),
+  clipboardUnpair: (id) => invoke("clipboard_unpair", { id }),
+  clipboardPairHost: () => invoke("clipboard_pair_host"),
+  clipboardPairStatus: () => invoke("clipboard_pair_status"),
+  clipboardPairCancel: () => invoke("clipboard_pair_cancel"),
+  clipboardPairJoin: (code) => invoke("clipboard_pair_join", { code }),
 };
 
 // ---------------------------------------------------------------------------
@@ -169,6 +201,26 @@ function mockBridge(): Bridge {
       disable_in_game_mode: true,
     },
     rename: { context_menu: true, remember_last: true, max_history: 20 },
+    // Mirrors `samtix_clipboard_core::config::default_settings()`.
+    clipboard: {
+      hotkey: "Win+Alt+V",
+      history_enabled: true,
+      max_items: 50,
+      keep_days: 30,
+      persist: false,
+      store_rich_text: true,
+      store_images: true,
+      store_files: true,
+      max_image_mb: 8,
+      excluded_apps: ["KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe", "Dashlane.exe", "NordPass.exe", "LastPass.exe", "Enpass.exe"],
+      stack_enabled: true,
+      stack_hotkey: "Win+Alt+C",
+      stack_order: "fifo",
+      sync_enabled: false,
+      sync_images: false,
+      sync_files: false,
+      device_name: "",
+    },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);
@@ -273,8 +325,27 @@ function mockBridge(): Bridge {
       return template.replace("%Re", String(r)).replace("%Gr", String(g)).replace("%Bl", String(b));
     },
     copyText: async (text) => navigator.clipboard?.writeText(text),
+    clipboardDevices: async () => ({ this_device: "DESKTOP-SAMT", devices: mockDevices }),
+    clipboardUnpair: async (id) => {
+      const before = mockDevices.length;
+      mockDevices = mockDevices.filter((d) => d.id !== id);
+      return mockDevices.length !== before;
+    },
+    clipboardPairHost: async () => (mockPair = { state: "waiting", code: "482913", attempts_left: 3 }),
+    clipboardPairStatus: async () => mockPair,
+    clipboardPairCancel: async () => {
+      mockPair = { state: "cancelled" };
+    },
+    clipboardPairJoin: async (code) => {
+      if (code.replace(/\D/g, "").length !== 6) throw "wrong pairing code";
+      mockDevices = [...mockDevices, { id: "a1b2c3d4e5f60718", name: "LAPTOP", paired_at: Date.now() }];
+      return "LAPTOP";
+    },
   };
 }
+
+let mockDevices: SyncDevice[] = [{ id: "0f1e2d3c4b5a6978", name: "Office PC", paired_at: Date.now() - 86_400_000 }];
+let mockPair: PairState = { state: "cancelled" };
 
 let history: HistoryEntry[] = [
   { color: "#8A1538", pinned: true },

@@ -32,7 +32,7 @@ export function HotkeyRecorder(props: {
     (m) =>
       m.id !== props.module &&
       isEnabled(state.general, m.id) &&
-      sameHotkey(m.settings.hotkey, props.value),
+      (sameHotkey(m.settings.hotkey, props.value) || sameHotkey(m.settings.stack_hotkey, props.value)),
   );
   const runtimeConflict =
     state.runtime.runner?.hotkey_conflicts?.[props.module]?.some((h) => sameHotkey(h, props.value)) ??
