@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Samt.Samtix
+PackageVersion: {{VERSION}}
+InstallerType: inno
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ProductCode: '{C56017EB-8403-4BC0-A76B-2CA01B4A5464}_is1'
+ReleaseDate: {{RELEASE_DATE}}
+MinimumOSVersion: 10.0.17763.0
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/samt-qa/Samtix/releases/download/v{{VERSION}}/Samtix-{{VERSION}}-x64-setup.exe
+    InstallerSha256: {{SHA256}}
+ManifestType: installer
+ManifestVersion: 1.10.0

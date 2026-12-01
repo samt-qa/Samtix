@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: Samt.Samtix
+PackageVersion: {{VERSION}}
+PackageLocale: en-US
+Publisher: Samt Software Solutions
+PublisherUrl: https://github.com/samt-qa
+PublisherSupportUrl: https://github.com/samt-qa/Samtix/issues
+PackageName: Samtix
+PackageUrl: https://github.com/samt-qa/Samtix
+License: MIT
+LicenseUrl: https://github.com/samt-qa/Samtix/blob/main/LICENSE
+Copyright: Copyright (c) Samt Software Solutions and Samtix contributors
+ShortDescription: Lightweight, Arabic-first Windows toolkit inspired by PowerToys.
+Description: |-
+  Samtix is a lightweight, open-source toolkit for Windows written in Rust, inspired by Microsoft PowerToys,
+  with full Arabic and right-to-left support. It includes Always on Top, a Color Picker and Bulk Rename,
+  all running from one small background process.
+Moniker: samtix
+Tags:
+  - always-on-top
+  - arabic
+  - bulk-rename
+  - color-picker
+  - powertoys
+  - productivity
+  - rtl
+  - utilities
+ReleaseNotesUrl: https://github.com/samt-qa/Samtix/releases/tag/v{{VERSION}}
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

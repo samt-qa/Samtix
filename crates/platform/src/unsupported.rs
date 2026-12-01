@@ -24,6 +24,10 @@ pub fn config_dir() -> Result<PathBuf> {
     .ok_or_else(|| PlatformError::Os("no home directory".into()))
 }
 
+pub fn remove_autostart() -> Result<()> {
+    Ok(())
+}
+
 /// Holds an exclusive lock on `runner.lock` for the life of the process.
 #[derive(Debug)]
 pub struct InstanceGuard {

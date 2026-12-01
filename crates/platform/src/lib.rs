@@ -57,9 +57,35 @@ pub enum PlatformError {
 
 pub type Result<T> = std::result::Result<T, PlatformError>;
 
-/// Per-user settings directory (`%APPDATA%\Samt\Samtix` on Windows).
+/// Name of the marker file that turns on portable mode. The portable zip
+/// ships it next to the executables.
+pub const PORTABLE_MARKER: &str = "portable.txt";
+
+/// Settings directory.
+///
+/// In portable mode (a [`PORTABLE_MARKER`] file next to the executable) this
+/// is the `data` folder beside it, so the whole app lives in one folder.
+/// Otherwise it is the per-user folder (`%APPDATA%\Samt\Samtix` on Windows).
 pub fn config_dir() -> Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    if let Some(dir) = exe.parent().and_then(portable_data_dir) {
+        return Ok(dir);
+    }
     imp::config_dir()
+}
+
+/// The portable data folder for executables in `exe_dir`, if portable mode is on.
+pub fn portable_data_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
+    exe_dir
+        .join(PORTABLE_MARKER)
+        .is_file()
+        .then(|| exe_dir.join("data"))
+}
+
+/// Remove the "start with Windows" entry, whoever created it. Used by the
+/// uninstaller (`samtix --uninstall`).
+pub fn remove_autostart() -> Result<()> {
+    imp::remove_autostart()
 }
 
 /// Log directory (inside the config directory).

@@ -6,6 +6,9 @@
 //! samtix --reload           tell the running instance general.json changed
 //! samtix --reload <module>  tell it <module>.json changed
 //! samtix --quit             ask the running instance to exit
+//! samtix --uninstall        stop the running instance and remove what Samtix
+//!                           registered (autostart, Explorer menu); used by
+//!                           the uninstaller
 //! ```
 
 use samtix_core::ipc::IpcMessage;
@@ -16,6 +19,7 @@ pub struct Cli {
     pub no_elevate: bool,
     pub reload: Option<Option<String>>,
     pub quit: bool,
+    pub uninstall: bool,
     pub open_page: Option<String>,
 }
 
@@ -28,6 +32,7 @@ impl Cli {
                 "--autostart" => cli.autostart = true,
                 "--no-elevate" => cli.no_elevate = true,
                 "--quit" => cli.quit = true,
+                "--uninstall" => cli.uninstall = true,
                 "--reload" => {
                     let module = it.next_if(|n| !n.starts_with("--")).cloned();
                     cli.reload = Some(module);
@@ -99,5 +104,6 @@ mod tests {
         assert_eq!(p(&["--autostart"]).forward_message(), IpcMessage::Ping);
         assert!(p(&["--reload", "--no-elevate"]).no_elevate);
         assert!(!p(&["--autostart"]).forward_only());
+        assert!(p(&["--uninstall"]).uninstall);
     }
 }

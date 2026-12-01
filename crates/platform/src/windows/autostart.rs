@@ -26,6 +26,18 @@ fn check(e: WIN32_ERROR) -> Result<()> {
     }
 }
 
+/// Delete the `Run` value (a missing value is not an error).
+pub(crate) fn remove() -> Result<()> {
+    let name = value_name();
+    // SAFETY: valid key and value names.
+    let e = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &name) };
+    if e == ERROR_FILE_NOT_FOUND {
+        Ok(())
+    } else {
+        check(e)
+    }
+}
+
 impl Autostart for NativePlatform {
     fn autostart_enabled(&self) -> Result<bool> {
         let name = value_name();
@@ -48,16 +60,10 @@ impl Autostart for NativePlatform {
     }
 
     fn set_autostart(&mut self, enabled: bool) -> Result<()> {
-        let name = value_name();
         if !enabled {
-            // SAFETY: valid key and value names.
-            let e = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &name) };
-            return if e == ERROR_FILE_NOT_FOUND {
-                Ok(())
-            } else {
-                check(e)
-            };
+            return remove();
         }
+        let name = value_name();
         let exe = std::env::current_exe()?;
         let cmd = format!("\"{}\" --autostart", exe.display());
         let data = super::wide(&cmd);

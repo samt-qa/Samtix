@@ -19,7 +19,7 @@ edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/samt-qa/Samtix"
-authors = ["Samtix Software Solutions"]
+authors = ["Samt Software Solutions"]
 
 [workspace.dependencies]
 samtix-core = { path = "crates/core" }

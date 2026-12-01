@@ -57,6 +57,10 @@ pub fn config_dir() -> Result<PathBuf> {
         .join(samtix_core::brand::PRODUCT_DIR))
 }
 
+pub fn remove_autostart() -> Result<()> {
+    autostart::remove()
+}
+
 pub fn is_elevated() -> bool {
     let mut token = HANDLE::default();
     // SAFETY: pseudo-handle from GetCurrentProcess needs no closing; `token`

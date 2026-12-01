@@ -32,6 +32,10 @@ fn run() -> anyhow::Result<()> {
     let _log_guard = logging::init(&config_dir.join("logs"));
     tracing::info!(version = env!("CARGO_PKG_VERSION"), args = ?raw_args, "starting");
 
+    if cli.uninstall {
+        return uninstall();
+    }
+
     let Some(instance) = samtix_platform::acquire_single_instance()? else {
         // Another runner owns this session: hand it our request and leave.
         let msg = cli.forward_message();
@@ -69,6 +73,35 @@ fn run() -> anyhow::Result<()> {
         }
     }
     run_with_instance(store, general, load_error, Some(instance))
+}
+
+/// Undo what Samtix registered for this user, for the uninstaller: stop the
+/// running instance, then remove the autostart entry and the Explorer menu.
+/// Settings files are left alone (the uninstaller asks about those).
+fn uninstall() -> anyhow::Result<()> {
+    use std::time::{Duration, Instant};
+
+    if ipc::send(&samtix_core::ipc::IpcMessage::Quit).is_ok() {
+        // Wait until the running instance has released the single-instance lock.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if samtix_platform::acquire_single_instance()?.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    let mut result = Ok(());
+    if let Err(e) = samtix_platform::remove_autostart() {
+        tracing::error!("uninstall: cannot remove autostart: {e}");
+        result = Err(e.into());
+    }
+    if let Err(e) = samtix_module_rename::context_menu::apply(false, "en") {
+        tracing::error!("uninstall: cannot remove the Explorer menu: {e}");
+        result = Err(e.into());
+    }
+    tracing::info!("uninstall cleanup done");
+    result
 }
 
 fn run_with_instance(

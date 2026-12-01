@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+PackageIdentifier: Samt.Samtix
+PackageVersion: {{VERSION}}
+PackageLocale: ar-SA
+Publisher: Samt Software Solutions
+PackageName: Samtix
+ShortDescription: مجموعة أدوات خفيفة لويندوز تدعم العربية بالكامل، مستوحاة من PowerToys.
+Description: |-
+  Samtix مجموعة أدوات خفيفة ومفتوحة المصدر لويندوز، مكتوبة بلغة Rust ومستوحاة من Microsoft PowerToys،
+  مع دعم كامل للعربية والكتابة من اليمين لليسار. تضم تثبيت النافذة فوق الكل ومنتقي الألوان وإعادة التسمية بالجملة،
+  وكلها تعمل من عملية خلفية واحدة صغيرة.
+ManifestType: locale
+ManifestVersion: 1.10.0
