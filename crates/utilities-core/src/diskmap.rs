@@ -534,11 +534,35 @@ impl Tree {
     pub fn node_count(&self) -> usize {
         self.nodes.len()
     }
+
+    /// The node of file `name` in folder `dir` (as listed by
+    /// [`Self::largest_files`]). `None` when the file was folded into the
+    /// folder's "others" node.
+    pub fn find_file(&self, dir: NodeId, name: &str) -> Option<NodeId> {
+        self.get(dir)?.children.iter().copied().find(|&c| {
+            self.get(c)
+                .is_some_and(|n| n.kind == NodeKind::File && n.name == name)
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn find_file_locates_listed_files() {
+        let (mut t, a, _, _) = sample();
+        let biggest = t.largest_files(10);
+        let x = biggest.iter().find(|f| f.name == "x.MP4").expect("listed");
+        let id = t.find_file(x.dir, &x.name).expect("node");
+        assert_eq!(t.node(id).map(|n| n.size), Some(700));
+        assert_eq!(t.find_file(a, "nope"), None);
+        assert_eq!(t.find_file(a, "deep"), None, "folders are not files");
+        assert!(t.remove(id));
+        assert_eq!(t.find_file(a, "x.MP4"), None);
+        assert!(t.largest_files(10).iter().all(|f| f.name != "x.MP4"));
+    }
 
     fn f(name: &str, size: u64) -> (String, u64) {
         (name.to_owned(), size)

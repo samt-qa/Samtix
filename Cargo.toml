@@ -14,6 +14,7 @@ members = [
     "apps/runner",
     "apps/settings/src-tauri",
     "apps/rename-ui",
+    "apps/utilities-ui",
 ]
 
 [workspace.package]

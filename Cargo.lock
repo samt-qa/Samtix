@@ -3088,6 +3088,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "samtix-utilities-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "samtix-core",
+ "samtix-module-utilities",
+ "samtix-platform",
+ "samtix-utilities-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "schemars"
 version = "0.8.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"

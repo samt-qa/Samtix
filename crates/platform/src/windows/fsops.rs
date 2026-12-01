@@ -9,7 +9,14 @@
 use std::io;
 use std::path::Path;
 
-use ::windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
+use ::windows::Win32::Storage::FileSystem::{
+    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW, MOVE_FILE_FLAGS,
+    MoveFileExW,
+};
+// `GetDriveTypeW` results (WinBase.h).
+const DRIVE_REMOVABLE: u32 = 2;
+const DRIVE_FIXED: u32 = 3;
+const DRIVE_REMOTE: u32 = 4;
 use ::windows::Win32::UI::Shell::{
     FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR, FOF_WANTNUKEWARNING,
     SHFILEOPSTRUCTW, SHFileOperationW,
@@ -69,9 +76,66 @@ pub fn reveal(path: &Path) -> io::Result<()> {
         .map_err(|e| io::Error::other(e.to_string()))
 }
 
+pub fn drives() -> Vec<crate::fsops::Drive> {
+    // SAFETY: no arguments; returns a bitmask of drive letters.
+    let mask = unsafe { GetLogicalDrives() };
+    let mut out = Vec::new();
+    for i in 0..26u32 {
+        if mask & (1 << i) == 0 {
+            continue;
+        }
+        let letter = char::from(b'A' + i as u8);
+        let root = format!("{letter}:\\");
+        let h = HSTRING::from(root.as_str());
+        // SAFETY: NUL-terminated root path, alive for the call.
+        let kind = unsafe { GetDriveTypeW(&h) };
+        let removable = match kind {
+            DRIVE_FIXED => false,
+            DRIVE_REMOVABLE | DRIVE_REMOTE => true,
+            _ => continue, // CD/DVD, RAM disks, unknown
+        };
+        let (mut free, mut total) = (0u64, 0u64);
+        // SAFETY: valid path; the out pointers are locals alive for the call.
+        // Fails for drives without media, which are skipped.
+        if unsafe { GetDiskFreeSpaceExW(&h, Some(&mut free), Some(&mut total), None) }.is_err() {
+            continue;
+        }
+        let mut name = [0u16; 261];
+        // SAFETY: `name` is a writable buffer whose length is passed through
+        // the slice; the other outputs are not requested.
+        let label = if unsafe { GetVolumeInformationW(&h, Some(&mut name), None, None, None, None) }
+            .is_ok()
+        {
+            let len = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+            String::from_utf16_lossy(&name[..len])
+        } else {
+            String::new()
+        };
+        out.push(crate::fsops::Drive {
+            path: root,
+            label,
+            total,
+            free,
+            removable,
+        });
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_the_system_drive() {
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        let d = drives();
+        let sys = d
+            .iter()
+            .find(|d| d.path.eq_ignore_ascii_case(&format!("{system}\\")))
+            .expect("system drive listed");
+        assert!(sys.total > 0 && sys.free <= sys.total, "{sys:?}");
+    }
 
     /// Moves a temporary file of its own to the Recycle Bin.
     /// `cargo test -p samtix-platform -- --ignored recycle_temp_file`

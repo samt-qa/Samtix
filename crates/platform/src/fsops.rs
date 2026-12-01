@@ -26,6 +26,24 @@ pub fn reveal(path: &Path) -> io::Result<()> {
     imp::reveal(path)
 }
 
+/// A drive the user can scan (Disk space map).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Drive {
+    /// Root path, e.g. `C:\`.
+    pub path: String,
+    /// Volume label; may be empty.
+    pub label: String,
+    pub total: u64,
+    pub free: u64,
+    /// Removable or network drive.
+    pub removable: bool,
+}
+
+/// Fixed, removable and network drives that are ready (have media).
+pub fn drives() -> Vec<Drive> {
+    imp::drives()
+}
+
 #[cfg(windows)]
 use crate::windows::fsops as imp;
 
@@ -71,6 +89,10 @@ mod imp {
             io::ErrorKind::Unsupported,
             "not supported on this system yet",
         ))
+    }
+
+    pub fn drives() -> Vec<super::Drive> {
+        Vec::new()
     }
 }
 
