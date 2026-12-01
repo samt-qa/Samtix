@@ -177,12 +177,13 @@ impl Renamer {
         &self.opts
     }
 
-    /// Whether the item takes part at all (files/folders/subfolders filters).
+    /// Whether the item takes part at all (files/folders/subfolders and
+    /// subfolder-levels filters).
     pub fn includes(&self, item: &Item) -> bool {
         let o = &self.opts;
         !((item.is_dir && !o.include_folders)
             || (!item.is_dir && !o.include_files)
-            || (item.depth > 0 && !o.include_subfolders)
+            || !o.includes_depth(item.depth)
             || (item.is_dir && o.apply_to == ApplyTo::ExtensionOnly))
     }
 

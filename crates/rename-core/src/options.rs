@@ -106,10 +106,25 @@ pub struct Options {
     pub include_folders: bool,
     /// Include items found inside selected folders (recursively).
     pub include_subfolders: bool,
+    /// How many folder levels below a selected folder take part when
+    /// `include_subfolders` is on: `0` = all levels, `1` = only the direct
+    /// content of a selected folder, `2` = also the content of its
+    /// subfolders, and so on (compared with [`crate::Item::depth`]).
+    pub subfolder_levels: u32,
     pub text_case: TextCase,
     pub time_source: TimeSource,
     pub date_names: DateNames,
     pub arabic: ArabicOptions,
+}
+
+impl Options {
+    /// Whether an item `depth` levels below a selected folder takes part
+    /// (selected items themselves, depth 0, always do).
+    pub fn includes_depth(&self, depth: u32) -> bool {
+        depth == 0
+            || (self.include_subfolders
+                && (self.subfolder_levels == 0 || depth <= self.subfolder_levels))
+    }
 }
 
 impl Default for Options {
@@ -124,6 +139,7 @@ impl Default for Options {
             include_files: true,
             include_folders: true,
             include_subfolders: true,
+            subfolder_levels: 0,
             text_case: TextCase::None,
             time_source: TimeSource::Modified,
             date_names: DateNames::En,
