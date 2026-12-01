@@ -6,6 +6,7 @@
 //! `windows/`, and every block carries a `// SAFETY:` comment.
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod clipboard;
 pub mod fsops;
 pub mod ipc;
 pub mod menu;
