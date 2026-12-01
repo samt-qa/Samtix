@@ -12,6 +12,8 @@
 //! hook sees the user's other keys, and nothing runs between key presses.
 
 use std::cell::{Cell, RefCell};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicIsize, Ordering};
 
 use ::windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use ::windows::Win32::System::DataExchange::{
@@ -28,7 +30,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
 use ::windows::core::{PCWSTR, w};
 
 use super::os_err;
-use crate::clipboard_tool::{StackKey, StackKeyFn};
+use crate::clipboard_tool::{ClipData, StackKey, StackKeyFn};
 use crate::{PlatformError, Result};
 
 const CLASS_NAME: PCWSTR = w!("SamtixClipboardListener");
@@ -39,6 +41,13 @@ const TIMER_REARM: usize = 1;
 /// registered again.
 const REARM_MS: u32 = 120;
 const VK_V: u32 = 0x56;
+/// Posted by other threads: write the queued clipboard data.
+const WM_WRITE_QUEUED: u32 = ::windows::Win32::UI::WindowsAndMessaging::WM_APP + 41;
+
+/// The listener window, readable from other threads (for posting).
+static SHARED_HWND: AtomicIsize = AtomicIsize::new(0);
+/// Data other threads want on the clipboard (the newest wins).
+static QUEUED: Mutex<Option<ClipData>> = Mutex::new(None);
 
 thread_local! {
     static HWND_: Cell<isize> = const { Cell::new(0) };
@@ -87,6 +96,7 @@ fn ensure_window() -> Result<HWND> {
         .map_err(os_err)?
     };
     HWND_.with(|c| c.set(hwnd.0 as isize));
+    SHARED_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
     Ok(hwnd)
 }
 
@@ -96,6 +106,7 @@ fn drop_window_if_unused() {
     }
     if let Some(h) = window() {
         HWND_.with(|c| c.set(0));
+        SHARED_HWND.store(0, Ordering::SeqCst);
         // SAFETY: our own window, created on this thread.
         let _ = unsafe { DestroyWindow(h) };
     }
@@ -132,6 +143,26 @@ pub fn stop_watching() {
         let _ = unsafe { RemoveClipboardFormatListener(h) };
     }
     drop_window_if_unused();
+}
+
+/// Run this thread's messages for `d` (tests and tools that have no event
+/// loop of their own).
+pub fn pump_messages(d: std::time::Duration) {
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
+    };
+    let end = std::time::Instant::now() + d;
+    while std::time::Instant::now() < end {
+        let mut msg = MSG::default();
+        // SAFETY: standard non-blocking message loop on this thread.
+        unsafe {
+            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }
 
 pub fn is_watching() -> bool {
@@ -229,6 +260,31 @@ fn on_stack_hotkey(hwnd: HWND, id: i32) {
     }
 }
 
+/// Put `data` on the clipboard from any thread: it is handed to the UI
+/// thread, which owns the listener window (the clipboard needs an owner
+/// window for `SetClipboardData`). Fails when nothing is being watched.
+pub fn write_clipboard_later(data: ClipData) -> Result<()> {
+    let h = SHARED_HWND.load(Ordering::SeqCst);
+    if h == 0 {
+        return Err(PlatformError::Os(
+            "clipboard listener is not running".into(),
+        ));
+    }
+    if let Ok(mut q) = QUEUED.lock() {
+        *q = Some(data);
+    }
+    // SAFETY: posting to a window of this process; a stale handle fails.
+    unsafe {
+        ::windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+            Some(HWND(h as *mut _)),
+            WM_WRITE_QUEUED,
+            WPARAM(0),
+            LPARAM(0),
+        )
+    }
+    .map_err(os_err)
+}
+
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
         WM_CLIPBOARDUPDATE => {
@@ -248,6 +304,15 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             let id = wparam.0 as i32;
             if (id == HK_PASTE || id == HK_ESCAPE) && GRABBED.with(Cell::get) {
                 on_stack_hotkey(hwnd, id);
+            }
+            LRESULT(0)
+        }
+        WM_WRITE_QUEUED => {
+            let data = QUEUED.lock().ok().and_then(|mut q| q.take());
+            if let Some(d) = data
+                && let Err(e) = super::clip_formats::write_clipboard(&d)
+            {
+                tracing::warn!("clipboard: queued write failed: {e}");
             }
             LRESULT(0)
         }

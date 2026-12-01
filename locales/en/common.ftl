@@ -6,6 +6,8 @@ module-always_on_top = Always on Top
 module-always_on_top-desc = Pin any window above all others with a shortcut.
 module-rename = Bulk Rename
 module-rename-desc = Rename many files at once with search & replace, regex, counters and dates.
+module-clipboard = Clipboard
+module-clipboard-desc = Searchable clipboard history, a paste stack, and optional encrypted sync between your own PCs.
 
 unsupported-os = Not supported on this system yet
 

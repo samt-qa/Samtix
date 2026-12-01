@@ -239,6 +239,16 @@ pub fn write_clipboard(data: &ClipData) -> Result<()> {
     if let Some(f) = &data.hdrop {
         set_block(CF_HDROP, f, 0)?;
     }
+    if data.private {
+        set_block(
+            format(w!("ExcludeClipboardContentFromMonitorProcessing")),
+            &[0],
+            0,
+        )?;
+    }
+    if data.unmarked {
+        return Ok(());
+    }
     set_block(format(MARKER), &[1], 0)
 }
 

@@ -74,6 +74,12 @@ pub struct ClipData {
     pub dib: Option<Vec<u8>>,
     /// `CF_HDROP` block.
     pub hdrop: Option<Vec<u8>>,
+    /// Write without Samtix's marker format, as another app would (so the
+    /// listener records it). Used by tests.
+    pub unmarked: bool,
+    /// Also add `ExcludeClipboardContentFromMonitorProcessing`, as password
+    /// managers do. Used by tests.
+    pub private: bool,
 }
 
 impl ClipData {
@@ -220,13 +226,15 @@ pub use crate::windows::clip_formats::{clipboard_meta, read_clipboard, write_cli
 #[cfg(windows)]
 pub use crate::windows::clip_indicator::{hide_indicator, show_indicator};
 #[cfg(windows)]
-pub use crate::windows::clip_paste::{anchor_point, inject_ctrl_v, paste_into, system_dark};
+pub use crate::windows::clip_paste::{
+    anchor_point, inject_ctrl_v, inject_key, paste_into, system_dark,
+};
 #[cfg(windows)]
 pub use crate::windows::clip_popup::{close_popup, popup_is_open, show_popup};
 #[cfg(windows)]
 pub use crate::windows::clip_window::{
-    grab_stack_keys, is_watching, release_stack_keys, stack_keys_grabbed, start_watching,
-    stop_watching,
+    grab_stack_keys, is_watching, pump_messages, release_stack_keys, stack_keys_grabbed,
+    start_watching, stop_watching, write_clipboard_later,
 };
 
 #[cfg(not(windows))]
@@ -247,10 +255,14 @@ mod unsupported {
     pub fn write_clipboard(_data: &ClipData) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
+    pub fn write_clipboard_later(_data: ClipData) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
     pub fn start_watching(_on_change: Box<dyn FnMut()>) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
     pub fn stop_watching() {}
+    pub fn pump_messages(_for: std::time::Duration) {}
     pub fn is_watching() -> bool {
         false
     }
@@ -276,6 +288,7 @@ mod unsupported {
         Err(PlatformError::Unsupported)
     }
     pub fn inject_ctrl_v() {}
+    pub fn inject_key(_vk: u32) {}
     pub fn anchor_point() -> Point {
         Point::default()
     }
