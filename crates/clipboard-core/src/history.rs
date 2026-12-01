@@ -74,9 +74,7 @@ impl Content {
                     + t.html.as_ref().map_or(0, Vec::len)
                     + t.rtf.as_ref().map_or(0, Vec::len)
             }
-            Content::Image(i) => {
-                i.png.len() + i.thumb.as_ref().map_or(0, |t| t.pixels.len())
-            }
+            Content::Image(i) => i.png.len() + i.thumb.as_ref().map_or(0, |t| t.pixels.len()),
             Content::Files(f) => f.iter().map(String::len).sum(),
         }
     }
@@ -372,7 +370,10 @@ mod tests {
             h.add(Content::text(*t), Origin::Local, 2 + i as u64, L);
         }
         let r = h.add(Content::text("5"), Origin::Local, 10, L);
-        assert_eq!(texts(&r.evicted.iter().cloned().collect::<HistoryVec>().0), ["2"]);
+        assert_eq!(
+            texts(&r.evicted.iter().cloned().collect::<HistoryVec>().0),
+            ["2"]
+        );
         assert_eq!(texts(&h), ["5", "4", "3", "1"], "pinned does not count");
     }
 
@@ -439,10 +440,7 @@ mod tests {
     #[test]
     fn search_is_arabic_aware_and_covers_files_and_images() {
         let mut h = History::new();
-        let lim = Limits {
-            max_items: 10,
-            ..L
-        };
+        let lim = Limits { max_items: 10, ..L };
         h.add(Content::text("فاتورة الشركة"), Origin::Local, 1, lim);
         h.add(Content::text("Meeting notes"), Origin::Local, 2, lim);
         h.add(
@@ -462,10 +460,12 @@ mod tests {
             4,
             lim,
         );
-        let found = |q: &str| texts(&History {
-            entries: h.search(q).into_iter().cloned().collect(),
-            next_id: 0,
-        });
+        let found = |q: &str| {
+            texts(&History {
+                entries: h.search(q).into_iter().cloned().collect(),
+                next_id: 0,
+            })
+        };
         assert_eq!(found("فاتوره"), ["فاتورة الشركة"]);
         assert_eq!(found("NOTES meeting"), ["Meeting notes"]);
         assert_eq!(found("report"), [r"C:\Docs\Report.pdf"]);

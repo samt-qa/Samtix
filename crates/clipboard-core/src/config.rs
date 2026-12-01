@@ -242,7 +242,10 @@ mod tests {
         assert_eq!(c.excluded_apps, ["x.exe", "y"]);
         assert_eq!(c.max_items, 7);
         let c = Config::from_settings(&json!({"excluded_apps": 5}));
-        assert!(c.excluded_apps.is_empty(), "an explicit bad value clears the list");
+        assert!(
+            c.excluded_apps.is_empty(),
+            "an explicit bad value clears the list"
+        );
         let c = Config::from_settings(&json!({"history_enabled": false, "sync_enabled": false}));
         assert!(!c.needs_listener());
     }

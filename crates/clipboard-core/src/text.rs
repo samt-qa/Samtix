@@ -49,7 +49,11 @@ pub fn matches(haystack_norm: &str, query: &str) -> bool {
 /// The first non-empty line of `s`, inner whitespace collapsed, cut to
 /// `max_chars` characters with an ellipsis.
 pub fn preview_line(s: &str, max_chars: usize) -> String {
-    let line = s.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    let line = s
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
     let mut out = String::new();
     let mut count = 0;
     let mut space = false;
@@ -171,7 +175,10 @@ mod tests {
 
     #[test]
     fn previews() {
-        assert_eq!(preview_line("\n\n  first   line  \nsecond", 100), "first line");
+        assert_eq!(
+            preview_line("\n\n  first   line  \nsecond", 100),
+            "first line"
+        );
         assert_eq!(preview_line("abcdef", 3), "abc…");
         assert_eq!(preview_line("a\tb", 10), "a b");
         assert_eq!(preview_line("", 10), "");

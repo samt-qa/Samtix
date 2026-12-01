@@ -19,7 +19,9 @@ pub enum ImageError {
 pub fn encode_png(img: &Bgra) -> Result<Vec<u8>, ImageError> {
     let expected = img.width as usize * img.height as usize * 4;
     if img.pixels.len() != expected || img.width == 0 || img.height == 0 {
-        return Err(ImageError::Encode("pixel buffer does not match size".into()));
+        return Err(ImageError::Encode(
+            "pixel buffer does not match size".into(),
+        ));
     }
     let mut rgba = img.pixels.clone();
     for px in rgba.as_chunks_mut::<4>().0 {

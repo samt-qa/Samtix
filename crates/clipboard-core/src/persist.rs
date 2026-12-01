@@ -101,8 +101,14 @@ pub fn encode_index(entries: &[Entry]) -> Vec<u8> {
             body: match &e.content {
                 Content::Text(t) => Body::Text {
                     text: t.text.clone(),
-                    html: t.html.as_ref().and_then(|h| String::from_utf8(h.clone()).ok()),
-                    rtf: t.rtf.as_ref().and_then(|r| String::from_utf8(r.clone()).ok()),
+                    html: t
+                        .html
+                        .as_ref()
+                        .and_then(|h| String::from_utf8(h.clone()).ok()),
+                    rtf: t
+                        .rtf
+                        .as_ref()
+                        .and_then(|r| String::from_utf8(r.clone()).ok()),
                 },
                 Content::Image(i) => Body::Image {
                     width: i.width,

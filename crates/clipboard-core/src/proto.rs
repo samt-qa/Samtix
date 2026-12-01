@@ -245,7 +245,10 @@ impl<'a> Cursor<'a> {
         Ok(v)
     }
     fn u32(&mut self) -> Result<usize, ProtoError> {
-        let s = self.b.get(self.at..self.at + 4).ok_or(ProtoError::Malformed)?;
+        let s = self
+            .b
+            .get(self.at..self.at + 4)
+            .ok_or(ProtoError::Malformed)?;
         self.at += 4;
         Ok(u32::from_be_bytes([s[0], s[1], s[2], s[3]]) as usize)
     }
@@ -254,7 +257,10 @@ impl<'a> Cursor<'a> {
         if n > max {
             return Err(ProtoError::TooLarge);
         }
-        let s = self.b.get(self.at..self.at + n).ok_or(ProtoError::Malformed)?;
+        let s = self
+            .b
+            .get(self.at..self.at + n)
+            .ok_or(ProtoError::Malformed)?;
         self.at += n;
         Ok(s)
     }
@@ -369,11 +375,7 @@ pub fn safe_file_name(name: &str) -> Option<String> {
     if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
         return None;
     }
-    let stem = cleaned
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .to_ascii_uppercase();
+    let stem = cleaned.split('.').next().unwrap_or("").to_ascii_uppercase();
     const RESERVED: &[&str] = &["CON", "PRN", "AUX", "NUL"];
     let reserved = RESERVED.contains(&stem.as_str())
         || ((stem.starts_with("COM") || stem.starts_with("LPT"))
@@ -613,13 +615,19 @@ mod tests {
     fn payload_limits_are_enforced() {
         let text_only = PayloadLimits::default();
         let img = Payload::Image { png: vec![0; 10] }.encode();
-        assert_eq!(Payload::decode(&img, &text_only), Err(ProtoError::NotAllowed));
+        assert_eq!(
+            Payload::decode(&img, &text_only),
+            Err(ProtoError::NotAllowed)
+        );
         let files = Payload::Files(vec![FileBlob {
             name: "a".into(),
             data: vec![1],
         }])
         .encode();
-        assert_eq!(Payload::decode(&files, &text_only), Err(ProtoError::NotAllowed));
+        assert_eq!(
+            Payload::decode(&files, &text_only),
+            Err(ProtoError::NotAllowed)
+        );
 
         let small = PayloadLimits {
             max_text: 4,
@@ -643,7 +651,10 @@ mod tests {
             Payload::decode(&[PROTOCOL_VERSION, 9], &all_allowed()),
             Err(ProtoError::Malformed)
         );
-        assert_eq!(Payload::decode(&[], &all_allowed()), Err(ProtoError::Malformed));
+        assert_eq!(
+            Payload::decode(&[], &all_allowed()),
+            Err(ProtoError::Malformed)
+        );
         // A length field pointing past the end.
         assert_eq!(
             Payload::decode(&[PROTOCOL_VERSION, 2, 0, 0, 0, 9, 1], &all_allowed()),
@@ -654,7 +665,10 @@ mod tests {
 
     #[test]
     fn received_file_names_are_made_safe() {
-        assert_eq!(safe_file_name("..\\..\\evil.exe").as_deref(), Some("evil.exe"));
+        assert_eq!(
+            safe_file_name("..\\..\\evil.exe").as_deref(),
+            Some("evil.exe")
+        );
         assert_eq!(safe_file_name("/etc/passwd").as_deref(), Some("passwd"));
         assert_eq!(safe_file_name("a:b?.txt").as_deref(), Some("a_b_.txt"));
         assert_eq!(safe_file_name("CON.txt").as_deref(), Some("_CON.txt"));
@@ -681,7 +695,10 @@ mod tests {
         assert_eq!(done, Some(payload));
 
         let mut r = Reassembler::new(10);
-        assert_eq!(r.push(&split_message(&[0; 11])[0]), Err(ProtoError::TooLarge));
+        assert_eq!(
+            r.push(&split_message(&[0; 11])[0]),
+            Err(ProtoError::TooLarge)
+        );
         let mut r = Reassembler::new(10);
         assert_eq!(r.push(b"junk"), Err(ProtoError::Malformed));
         let mut r = Reassembler::new(10);
@@ -707,7 +724,16 @@ mod tests {
 
     #[test]
     fn only_local_addresses() {
-        let ok = ["192.168.1.5", "10.0.0.1", "172.16.4.4", "169.254.1.1", "127.0.0.1", "fe80::1", "fd00::5", "::1"];
+        let ok = [
+            "192.168.1.5",
+            "10.0.0.1",
+            "172.16.4.4",
+            "169.254.1.1",
+            "127.0.0.1",
+            "fe80::1",
+            "fd00::5",
+            "::1",
+        ];
         for a in ok {
             assert!(is_lan(a.parse().expect("ip")), "{a}");
         }
