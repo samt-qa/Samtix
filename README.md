@@ -119,7 +119,7 @@ cargo build --release
 .\target\release\samtix.exe
 ```
 
-To produce the installer and the portable zip, run [`scripts/package.ps1`](scripts/package.ps1). It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer. Releases are built the same way by [`.github/workflows/release.yml`](.github/workflows/release.yml).
+To produce the installer and the portable zip, run [`scripts/package.ps1`](scripts/package.ps1). It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer. Releases are built the same way by [`.github/workflows/release.yml`](.github/workflows/release.yml); see [docs/releasing.md](docs/releasing.md).
 
 ## Architecture
 
@@ -163,7 +163,7 @@ Want to add a tool? [docs/adding-a-module.md](docs/adding-a-module.md) walks thr
 | 2 | Always on Top | ✅ |
 | 3 | Color Picker | ✅ |
 | 4 | Bulk Rename | ✅ |
-| 5 | Installer, portable zip, winget, docs | 🚧 in progress |
+| 5 | Installer, portable zip, winget, docs | ✅ done |
 
 **Next.** Samtix keeps growing. These are ideas, not promises, and the order is open for discussion in [issues](https://github.com/samt-qa/Samtix/issues):
 
@@ -238,7 +238,7 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 | 2 | تثبيت النافذة فوق الكل | ✅ |
 | 3 | منتقي الألوان | ✅ |
 | 4 | إعادة التسمية بالجملة | ✅ |
-| 5 | المثبّت والنسخة المحمولة وwinget والتوثيق | 🚧 قيد العمل |
+| 5 | المثبّت والنسخة المحمولة وwinget والتوثيق | ✅ اكتملت |
 
 **ما بعد ذلك:** Samtix مشروع مستمر. هذه أفكار وليست وعودًا: أدوات أخرى على نمط PowerToys (مثل مشغّل سريع، واستخراج النص من الصور مع دعم العربية، وتغيير حجم الصور، ودليل الاختصارات، وأدوات الفأرة)، وقائمة ويندوز 11 الحديثة لإعادة التسمية، ثم لينكس وmacOS. سجل التغييرات في [CHANGELOG.md](CHANGELOG.md).
 

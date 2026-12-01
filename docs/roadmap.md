@@ -9,7 +9,7 @@ Phase status and acceptance results for Samtix. Each phase starts only after the
 | 2 | Always on Top | ✅ Done (see acceptance below; the elevated-app case is still to verify) |
 | 3 | Color Picker | ✅ Done (see acceptance below) |
 | 4 | Bulk Rename | ✅ Done (see acceptance below) |
-| 5 | Installer, portable zip, winget, docs | 🚧 In progress |
+| 5 | Installer, portable zip, winget, docs | ✅ Done (see acceptance below) |
 
 ## Phase 0 acceptance
 
@@ -87,13 +87,21 @@ Also in place:
 - Not verified by hand: right-clicking in Explorer and the native window itself (checked through the browser build and by launching the exe). The registry entry was written and removed only by the unit test; nothing was left installed.
 - Not done: the Windows 11 modern menu, see [explorer-integration.md](explorer-integration.md). Image metadata variables (`$DATE_TAKEN`…) and the random-string generator of PowerRename are not ported. The regex engine is Rust's `regex` (no look-around or back-references).
 
+## Phase 5 acceptance
+
+| Criterion | Result |
+|---|---|
+| Installer | `Samtix-<v>-x64-setup.exe` (Inno Setup 6, 4.1 MB), English and Arabic, per user without admin (all users optional). Tested on this machine: silent install, Start menu entry, launch from the installed folder, Explorer menu pointing to the installed exe; silent uninstall removed the files, the Start menu entry, the uninstall entry, the autostart value and both Explorer menu keys, and kept the settings folder (the interactive uninstall asks). |
+| Portable zip | `Samtix-<v>-x64-portable.zip` (4.4 MB). Tested: unzipped to a temp folder, `samtix.exe` wrote its logs and state to `data\` beside it, `--quit` stopped it. |
+| winget manifest | `Samt.Samtix` manifests (version, installer, en-US and ar-SA locales, schema 1.10) generated with the installer's SHA-256 by `scripts/package.ps1`. Not yet submitted to `microsoft/winget-pkgs`; that needs the published release URL. |
+| README ar/en with screenshots, CONTRIBUTING, NOTICE | Done; screenshots retaken with the new icon, plus `CHANGELOG.md`, [adding-a-module.md](adding-a-module.md) and [releasing.md](releasing.md). |
+
+Also in place: icon and version info in all three executables (version from `Cargo.toml`), `samtix --uninstall`, and a tag-driven release workflow that creates a draft release. Not done: code signing (SmartScreen will warn on the first downloads), automatic updates, ARM64. See [releasing.md](releasing.md).
+
 ## Known follow-ups inside later phases
 
-- **Start elevated at logon** (Task Scheduler variant): Phase 5, together with the installer.
+- **Start elevated at logon** (Task Scheduler variant): still open after Phase 5.
   Today, "start with Windows" uses the per-user `Run` key and "run as administrator"
   restarts through UAC.
-- **Executable icon for the runner** (`.ico` resource): Phase 5. The settings exe already
-  has one (`apps/settings/src-tauri/icons/`, generated from `icon.svg`, the same mark
-  as `samtix_core::brand::render_icon_rgba`).
 - **Windows 11 modern context menu** (`IExplorerCommand` + sparse package): after Phase 4,
   see [explorer-integration.md](explorer-integration.md).
