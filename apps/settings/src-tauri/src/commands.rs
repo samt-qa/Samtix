@@ -39,12 +39,26 @@ pub fn load_runtime(s: State<'_, Shared>) -> RuntimeState {
 
 #[tauri::command(async)]
 pub fn save_general(s: State<'_, Shared>, general: GeneralSettings) -> CmdResult<()> {
-    s.backend.save_general(&general).map_err(err_chain)
+    s.backend.save_general(&general).map_err(err_chain)?;
+    sync_rename_menu(&s);
+    Ok(())
 }
 
 #[tauri::command(async)]
 pub fn save_module(s: State<'_, Shared>, id: String, settings: Value) -> CmdResult<()> {
-    s.backend.save_module(&id, &settings).map_err(err_chain)
+    s.backend.save_module(&id, &settings).map_err(err_chain)?;
+    if id == samtix_module_rename::ID {
+        sync_rename_menu(&s);
+    }
+    Ok(())
+}
+
+/// Keep the Explorer "Rename with Samtix" entry in line with the settings,
+/// also when the runner is not running (Bulk Rename, Phase 4).
+fn sync_rename_menu(s: &Shared) {
+    if let Err(e) = samtix_module_rename::context_menu::sync(s.backend.config_dir()) {
+        tracing::warn!("rename context menu: {e}");
+    }
 }
 
 #[tauri::command(async)]

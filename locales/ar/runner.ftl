@@ -10,3 +10,7 @@ notify-settings-missing-title = لم يُعثر على تطبيق الإعداد
 notify-settings-missing-body = أعد تثبيت سَمْتِكس لاستعادة نافذة الإعدادات.
 notify-settings-invalid-title = ملف الإعدادات غير صالح
 notify-settings-invalid-body = تعذّرت قراءة { $file }، وتُستخدم القيم الافتراضية.
+
+## إعادة التسمية بالجملة (المرحلة 4): عنصر قائمة الزر الأيمن في المستكشف
+
+rename-shell-verb = إعادة التسمية بسَمْتِكس

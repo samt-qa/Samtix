@@ -2970,8 +2970,14 @@ dependencies = [
 name = "samtix-module-rename"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "samtix-core",
+ "samtix-platform",
+ "samtix-rename-core",
+ "serde",
  "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -2990,6 +2996,31 @@ dependencies = [
 [[package]]
 name = "samtix-rename-core"
 version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "samtix-rename-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "samtix-core",
+ "samtix-module-rename",
+ "samtix-platform",
+ "samtix-rename-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tracing",
+]
 
 [[package]]
 name = "samtix-settings"

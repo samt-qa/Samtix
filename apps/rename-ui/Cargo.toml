@@ -1,0 +1,35 @@
+[package]
+name = "samtix-rename-ui"
+description = "Samtix Bulk Rename window (Tauri 2 + React), started from the Explorer context menu."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "samtix-rename"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+samtix-core.workspace = true
+samtix-platform.workspace = true
+samtix-rename-core.workspace = true
+samtix-module-rename.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+# The UI is the settings app's Vite project (second entry, `rename.html`),
+# embedded from `apps/settings/dist`. See `tauri.conf.json`.
+tauri = { version = "2.13.0", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-single-instance = "2.5.5"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -10,3 +10,7 @@ notify-settings-missing-title = Settings app not found
 notify-settings-missing-body = Reinstall Samtix to restore the settings window.
 notify-settings-invalid-title = Settings file is invalid
 notify-settings-invalid-body = { $file } could not be read; defaults are being used.
+
+## Bulk Rename (Phase 4): Explorer context-menu entry
+
+rename-shell-verb = Rename with Samtix

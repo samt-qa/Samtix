@@ -16,5 +16,11 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     chunkSizeWarningLimit: 600,
+    // Two windows share this project: settings (index.html) and the Bulk
+    // Rename window (rename.html, embedded by apps/rename-ui). Paths are
+    // relative to this folder, where npm runs the build.
+    rolldownOptions: {
+      input: { main: "index.html", rename: "rename.html" },
+    },
   },
 });
