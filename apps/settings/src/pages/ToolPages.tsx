@@ -220,9 +220,16 @@ function clean(text: string): string[] {
     .filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
 }
 
+/** Subfolder levels offered (0 = all), plus a deeper stored value. */
+function levelOptions(current: number): number[] {
+  const base = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  return base.includes(current) ? base : [...base, current];
+}
+
 export function RenamePage() {
   const { l10n } = useLocalization();
   const historyId = useId();
+  const levelsId = useId();
   return (
     <ModulePage id="rename">
       {(ctx) => (
@@ -234,6 +241,38 @@ export function RenamePage() {
               checked={bool(ctx.settings.context_menu)}
               onChange={(v) => ctx.update({ context_menu: v })}
             />
+          </Group>
+          <Group title={l10n.getString("rn-group-adding")}>
+            <SwitchRow
+              label={l10n.getString("rn-drag-drop")}
+              hint={l10n.getString("rn-drag-drop-hint")}
+              checked={ctx.settings.drag_drop !== false}
+              onChange={(v) => ctx.update({ drag_drop: v })}
+            />
+            <SwitchRow
+              label={l10n.getString("rn-paste")}
+              hint={l10n.getString("rn-paste-hint")}
+              checked={ctx.settings.paste !== false}
+              onChange={(v) => ctx.update({ paste: v })}
+            />
+            <Row
+              label={l10n.getString("rn-subfolder-levels")}
+              hint={l10n.getString("rn-subfolder-levels-hint")}
+              htmlFor={levelsId}
+            >
+              <Select
+                id={levelsId}
+                value={String(num(ctx.settings.subfolder_levels, 0))}
+                options={levelOptions(num(ctx.settings.subfolder_levels, 0)).map((n) => ({
+                  value: String(n),
+                  label:
+                    n === 0
+                      ? l10n.getString("rn-levels-all")
+                      : l10n.getString("rn-levels-count", { count: n }),
+                }))}
+                onChange={(v) => ctx.update({ subfolder_levels: Number(v) })}
+              />
+            </Row>
           </Group>
           <Group title={l10n.getString("rn-group-history")}>
             <SwitchRow

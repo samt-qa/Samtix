@@ -168,7 +168,14 @@ function mockBridge(): Bridge {
       excluded_apps: [],
       disable_in_game_mode: true,
     },
-    rename: { context_menu: true, remember_last: true, max_history: 20 },
+    rename: {
+      context_menu: true,
+      remember_last: true,
+      max_history: 20,
+      drag_drop: true,
+      paste: true,
+      subfolder_levels: 0,
+    },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);

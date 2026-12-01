@@ -23,6 +23,17 @@ ru-group-include = تضمين
 ru-include-files = الملفات
 ru-include-folders = المجلدات
 ru-include-subfolders = محتوى المجلدات الفرعية
+ru-subfolder-levels = مستويات المجلدات الفرعية
+ru-subfolder-levels-hint = 1 = ما بداخل المجلدات المضافة مباشرةً فقط.
+ru-levels-all = كل المستويات
+ru-levels-count =
+    { $count ->
+        [zero] بلا مستويات
+        [one] مستوى واحد
+        [two] مستويان
+        [few] { $count } مستويات
+       *[other] { $count } مستوى
+    }
 
 ## حالة الأحرف
 
@@ -79,6 +90,28 @@ ru-count-rename = ستتغيّر: { $count }
 ru-count-conflicts = تعارضات: { $count }
 ru-add-files = إضافة ملفات
 ru-add-folder = إضافة مجلد
+ru-paste = لصق
+ru-paste-hint = إضافة الملفات والمجلدات المنسوخة في مستكشف الملفات (Ctrl+V)
+ru-paste-empty = لا توجد في الحافظة ملفات أو مجلدات أو مسارات لإضافتها.
+ru-scanning = جارٍ قراءة المجلدات…
+ru-limit-hit = تتسع القائمة لـ { $limit } عنصر على الأكثر، لذلك لم تُضَف بعض العناصر.
+ru-drop-title = أفلِت للإضافة
+ru-drop-hint = ملفات ومجلدات بكل ما بداخلها
+ru-empty-drop = يمكنك أيضًا سحب الملفات والمجلدات وإفلاتها هنا.
+ru-empty-paste = أو انسخها في مستكشف الملفات ثم اضغط Ctrl+V هنا.
+ru-expand = توسيع
+ru-collapse = طيّ
+ru-expand-all = توسيع الكل
+ru-collapse-all = طيّ الكل
+ru-folder-items =
+    { $count ->
+        [zero] لا عناصر بداخله
+        [one] عنصر واحد بداخله
+        [two] عنصران بداخله
+        [few] { $count } عناصر بداخله
+        [many] { $count } عنصرًا بداخله
+       *[other] { $count } عنصر بداخله
+    }
 ru-folder = مجلد
 ru-file = ملف
 ru-empty = انقر بالزر الأيمن على ملفات أو مجلدات في مستكشف الملفات واختر «إعادة التسمية بـ Samtix»، أو أضفها من هنا.

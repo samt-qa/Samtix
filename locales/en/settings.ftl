@@ -116,6 +116,19 @@ rn-context-menu-hint = Right-click files or folders and choose “Rename with Sa
 rn-group-history = History
 rn-remember-last = Remember the last options
 rn-max-history = Search and replace entries to keep
+rn-group-adding = Adding items
+rn-drag-drop = Add by drag and drop
+rn-drag-drop-hint = Drop files and folders anywhere on the Bulk Rename window. Folders bring everything inside them.
+rn-paste = Add by pasting (Ctrl+V)
+rn-paste-hint = Ctrl+V and the Paste button add files and folders copied in File Explorer, or paths copied as text.
+rn-subfolder-levels = Subfolder levels for a new rename
+rn-subfolder-levels-hint = How deep inside added folders items take part. You can change it in the window; with “Remember the last options” on, your last choice is kept.
+rn-levels-all = All levels
+rn-levels-count =
+    { $count ->
+        [one] { $count } level
+       *[other] { $count } levels
+    }
 
 ## About page
 
