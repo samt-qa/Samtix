@@ -20,6 +20,10 @@ cargo test --workspace
 
 To work on the settings UI without building the app, run `npm --prefix apps/settings run dev` and open <http://localhost:5173>. In a normal browser the UI talks to an in-memory mock (`apps/settings/src/api.ts`). Add `?lang=en&theme=dark&page=color_picker` to preset the view.
 
+## Adding a new tool
+
+A new tool is a module crate plus a settings page, strings in both languages and a few registrations. [docs/adding-a-module.md](docs/adding-a-module.md) has the step-by-step checklist with file paths.
+
 ## Checks your PR must pass
 
 CI runs these on Windows, Linux and macOS:

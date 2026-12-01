@@ -9,7 +9,7 @@ Phase status and acceptance results for Samtix. Each phase starts only after the
 | 2 | Always on Top | ✅ Done (see acceptance below; the elevated-app case is still to verify) |
 | 3 | Color Picker | ✅ Done (see acceptance below) |
 | 4 | Bulk Rename | ✅ Done (see acceptance below) |
-| 5 | Installer, portable zip, winget, docs | — |
+| 5 | Installer, portable zip, winget, docs | 🚧 In progress |
 
 ## Phase 0 acceptance
 

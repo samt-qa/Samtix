@@ -26,7 +26,7 @@ Color Picker · Always on Top · Bulk Rename. Arabic and English, right-to-left 
 [Microsoft PowerToys](https://github.com/microsoft/PowerToys) is great, but it is big. It keeps several .NET processes in memory, and Arabic support stops at translation. Samtix takes the tools people use most and rebuilds them small and fast, with Arabic treated as a first-class language:
 
 - **Tiny when idle.** The background process is native Rust with no WebView and no .NET: **11 MB** working set and **0% CPU** at idle. On the same machine the PowerToys runner uses 54 MB.
-- **Zero cost when closed.** The settings window and the rename window start only when you open them and exit completely when you close them.
+- **Zero cost when closed.** The settings window and the rename window start only when you open them and exit completely when you close them. The color picker overlay exists only while it is on screen.
 - **Disabled means gone.** A tool you turn off loads nothing and holds no shortcut.
 - **Bilingual by design.** Arabic and English, with a mirrored RTL layout. Every visible string comes from [Fluent](https://projectfluent.org) files that the Rust code and the UI share.
 - **Private.** No telemetry. Nothing leaves your computer unless you click “Check for updates”.
@@ -36,50 +36,50 @@ Measured numbers and the method are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Tools
 
-| Tool | What it does | Default shortcut | Status |
-|---|---|---|---|
-| **Color Picker** | Pick any pixel on screen, with a zoom loupe and multi-monitor/DPI support. Copies HEX, RGB, HSL, Oklch and more, plus your own templates. | `Win+Shift+C` | Phase 3 |
-| **Always on Top** | Pin the active window above all others, with a colored frame (native DWM border on Windows 11). | `Win+Ctrl+T` | Phase 2 |
-| **Bulk Rename** | Search & replace, regex, counters, dates, live preview and undo. Arabic-aware: remove diacritics, normalize hamza, convert ٠١٢ ↔ 012. | Explorer context menu | Phase 4 |
+| Tool | What it does | Default shortcut |
+|---|---|---|
+| **Color Picker** | Pick any pixel on screen with a zoom loupe. The badge shows the value and the nearest color name (Arabic or English). Copies HEX, RGB, HSL, HSV, CMYK, CIELAB, Oklab, Oklch and 9 more formats, plus your own templates. An editor keeps your history (pin, delete), shows every format with a copy button, lighter and darker shades, and RGB/HSL sliders. Opens in 12–26 ms. | `Win+Shift+C` |
+| **Always on Top** | Pin the active window above all others, with a colored frame that follows it (the native DWM border on Windows 11 for thin frames). Theme, Windows accent or custom color; thickness, opacity, rounded corners, sound, excluded apps, and off during Game Mode. No hook is installed until something is pinned. | `Win+Ctrl+T` |
+| **Bulk Rename** | Search & replace (text or regex with groups), counters, date variables in English or Arabic, case changes, files/folders/subfolders. Live preview with a checkbox per item, conflicts shown in red with the reason, and Undo. Arabic-aware: remove tashkeel and tatweel, normalize hamza, taa marbuta and alef maqsura, convert ٠١٢ ↔ 012. Renames 10,000 files in about 1 s on an NTFS data drive. | “Rename with Samtix” in the Explorer context menu |
 
-The foundation (runner, tray, hotkeys, settings, IPC, i18n) and the settings window are done. Progress is tracked in the [roadmap](docs/roadmap.md).
+The settings window also has: start when you sign in, run as administrator, shortcut conflict detection (against other Samtix tools and other programs), settings backup and restore, and an update check. Progress is tracked in the [roadmap](docs/roadmap.md).
 
 ## Screenshots
 
 <table>
   <tr>
     <td><img src="docs/images/settings-general-ar-light.png" alt="General page in Arabic, light theme"></td>
-    <td><img src="docs/images/settings-color-picker-ar-dark.png" alt="Color Picker page in Arabic, dark theme, with a shortcut conflict shown in red"></td>
+    <td><img src="docs/images/color-editor-ar-dark.png" alt="Color editor in Arabic, dark theme, with color history, nearest color name and shades"></td>
   </tr>
   <tr>
     <td align="center">General · Arabic · Light</td>
-    <td align="center">Color Picker · Arabic · Dark (shortcut conflict in red)</td>
+    <td align="center">Color editor · Arabic · Dark</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/settings-color-picker-en-light.png" alt="Color Picker settings in English, light theme, with a shortcut conflict shown in red"></td>
+    <td><img src="docs/images/rename-en-light.png" alt="Bulk Rename window in English, light theme, previewing Arabic file names with one conflict"></td>
+  </tr>
+  <tr>
+    <td align="center">Color Picker · English · Light (shortcut conflict in red)</td>
+    <td align="center">Bulk Rename · Arabic file names, one conflict</td>
   </tr>
 </table>
 
 ## Getting started
 
-> Samtix is in active development and there is no installer yet (planned for Phase 5). For now, build it from source.
+### Install
 
-### Requirements
+Samtix runs on Windows 10 and 11 (x64). Pick one of these:
 
-- Windows 10 or 11
-- [Rust](https://rustup.rs) 1.89 or newer (stable, MSVC toolchain)
-- [Node.js](https://nodejs.org) 22 or newer, for the settings UI
-- Microsoft Edge WebView2 Runtime (built into Windows 11)
+| Method | How |
+|---|---|
+| **winget** | `winget install Samt.Samtix` (available once the package is accepted into [winget-pkgs](https://github.com/microsoft/winget-pkgs)) |
+| **Installer** | Download `Samtix-<version>-x64-setup.exe` from [GitHub Releases](https://github.com/samt-qa/Samtix/releases) and run it. It installs for your user only, so no administrator rights are needed. |
+| **Portable** | Download `Samtix-<version>-x64-portable.zip` from [GitHub Releases](https://github.com/samt-qa/Samtix/releases), extract it anywhere (a USB stick works) and run `samtix.exe`. Settings are stored in a `data` folder next to the exe, and nothing is written to `%APPDATA%`. |
 
-### Build and run
+The settings and rename windows use the Microsoft Edge WebView2 Runtime, which is built into Windows 11.
 
-```powershell
-git clone https://github.com/samt-qa/Samtix.git
-cd Samtix
-npm --prefix apps/settings ci
-npm --prefix apps/settings run build   # the settings exe embeds this UI
-cargo build --release
-.\target\release\samtix.exe
-```
-
-A Samtix icon appears in the notification area. Right-click it for settings, quick on/off for each tool, the language and Exit.
+After starting, a Samtix icon appears in the notification area. Right-click it for settings, quick on/off for each tool, the language and Exit.
 
 ### Command line
 
@@ -95,11 +95,31 @@ samtix --quit               stop the running instance
 
 | What | Where |
 |---|---|
-| Settings (one JSON file per tool) | `%APPDATA%\Samt\Samtix\` |
-| Logs (daily, last 7 kept) | `%APPDATA%\Samt\Samtix\logs\` |
+| Settings (one JSON file per tool) | `%APPDATA%\Samt\Samtix\` (portable: `data\` next to `samtix.exe`) |
+| Logs (daily, last 7 kept) | `logs\` inside the settings folder |
 | Log level | `SAMTIX_LOG=debug` |
 
 Editing a JSON file by hand works too. Run `samtix --reload` and the change applies immediately.
+
+### Building from source
+
+Requirements:
+
+- Windows 10 or 11
+- [Rust](https://rustup.rs) 1.89 or newer (stable, MSVC toolchain)
+- [Node.js](https://nodejs.org) 22 or newer, for the settings and rename UI
+- Microsoft Edge WebView2 Runtime (built into Windows 11)
+
+```powershell
+git clone https://github.com/samt-qa/Samtix.git
+cd Samtix
+npm --prefix apps/settings ci
+npm --prefix apps/settings run build   # the settings and rename exes embed this UI
+cargo build --release
+.\target\release\samtix.exe
+```
+
+To produce the installer and the portable zip, run [`scripts/package.ps1`](scripts/package.ps1). It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer. Releases are built the same way by [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ## Architecture
 
@@ -110,6 +130,7 @@ flowchart LR
         M --> P["samtix-platform<br/>Win32 today · Linux/macOS stubs"]
     end
     S["samtix-settings<br/>Tauri 2 + React<br/>(on demand)"] -- "named pipe IPC" --> R
+    N["samtix-rename<br/>Tauri 2 + React<br/>(from Explorer, on demand)"] -- "renames files" --> D[("Your files")]
     S -- "writes JSON" --> F[("%APPDATA%\Samt\Samtix")]
     R -- "reads JSON" --> F
 ```
@@ -121,7 +142,8 @@ crates/color-core    Color conversions and formats (pure, unit-tested)
 crates/rename-core   Rename engine (pure, unit-tested)
 crates/modules/*     Color Picker, Always on Top, Bulk Rename
 apps/runner          The always-running `samtix` process
-apps/settings        Settings window: Tauri 2 (src-tauri/) + React + TypeScript (src/)
+apps/settings        Settings window: Tauri 2 (src-tauri/) + React + TypeScript (src/); also hosts the rename UI (rename.html)
+apps/rename-ui       The rename window `samtix-rename` (Tauri 2, shares the settings frontend)
 locales/{ar,en}      Fluent translations shared by Rust and the UI
 ```
 
@@ -130,24 +152,33 @@ Some rules the code follows:
 - The core crates never depend on an OS crate. CI checks this.
 - Production code never calls `unwrap()`.
 
+Want to add a tool? [docs/adding-a-module.md](docs/adding-a-module.md) walks through it step by step.
+
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Workspace, core, platform layer, runner, settings + IPC + i18n, CI | ✅ |
 | 1 | Settings window: themes, Arabic/English, General page | ✅ |
-| 2 | Always on Top | ⏳ next |
-| 3 | Color Picker | — |
-| 4 | Bulk Rename | — |
-| 5 | Installer, portable zip, winget | — |
+| 2 | Always on Top | ✅ |
+| 3 | Color Picker | ✅ |
+| 4 | Bulk Rename | ✅ |
+| 5 | Installer, portable zip, winget, docs | 🚧 in progress |
 
-Linux (X11 first) and macOS come after the Windows release. The platform layer and the CI matrix already target both.
+**Next.** Samtix keeps growing. These are ideas, not promises, and the order is open for discussion in [issues](https://github.com/samt-qa/Samtix/issues):
+
+- More PowerToys-style tools, for example a quick launcher, text extractor (OCR, with Arabic), image resizer, keyboard shortcut guide, file locksmith and mouse utilities (find my mouse, highlighter).
+- The Windows 11 modern context menu for Bulk Rename ([explorer-integration.md](docs/explorer-integration.md)).
+- Linux (X11 first) and macOS. The platform layer and the CI matrix already target both.
+
+Changes in each release are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
 Contributions are welcome, from bug reports and translations to code. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Good places to begin:
 
 - **Translations.** Strings live in [`locales/`](locales). Arabic and English must define the same keys, and a test checks it.
+- **New tools.** Follow [docs/adding-a-module.md](docs/adding-a-module.md).
 - **Ports.** Implement a trait from [`crates/platform`](crates/platform/src/lib.rs) for Linux or macOS.
 - **Issues** labeled `good first issue`.
 
@@ -169,25 +200,51 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 
 ### لماذا Samtix؟
 - **خفيفة جدًا:** العملية الدائمة تستهلك نحو **11 ميجابايت** وهي خاملة، و**0%** من المعالج. للمقارنة، يستهلك PowerToys نحو 54 ميجابايت على نفس الجهاز.
-- **لا تكلفة وهي مغلقة:** نافذة الإعدادات ونافذة إعادة التسمية تعملان عند فتحهما فقط، وتُغلقان نهائيًا عند إغلاقهما.
-- **عربية أصيلة:** الواجهة كاملة بالعربية والإنجليزية، باتجاه صحيح من اليمين لليسار، وكل النصوص من ملفات ترجمة واحدة.
+- **لا تكلفة وهي مغلقة:** نافذة الإعدادات ونافذة إعادة التسمية تعملان عند فتحهما فقط، وتُغلقان نهائيًا عند إغلاقهما. ومنتقي الألوان لا يوجد إلا وهو ظاهر على الشاشة.
+- **الأداة المعطّلة لا تستهلك شيئًا:** لا تُحمَّل ولا تحجز أي اختصار.
+- **عربية أصيلة:** الواجهة كاملة بالعربية والإنجليزية، باتجاه صحيح من اليمين لليسار، وكل النصوص من ملفات ترجمة واحدة يشترك فيها Rust والواجهة.
 - **خصوصية:** لا تتبّع إطلاقًا. لا يخرج شيء من جهازك إلا عند البحث عن تحديثات بضغطة منك.
+
+الأرقام وطريقة القياس في [docs/benchmarks.md](docs/benchmarks.md).
 
 ### الأدوات
 | الأداة | الوصف | الاختصار |
 |---|---|---|
-| منتقي الألوان | التقط أي لون من الشاشة، مع عدسة تكبير ودعم لأكثر من شاشة، وانسخه بالتنسيق الذي تريده | `Win+Shift+C` |
-| تثبيت النافذة فوق الكل | ثبّت النافذة النشطة فوق باقي النوافذ بإطار ملوّن | `Win+Ctrl+T` |
-| إعادة التسمية بالجملة | بحث واستبدال وتعابير نمطية وعدّادات وتواريخ، مع إزالة التشكيل وتوحيد الهمزات وتحويل الأرقام | من قائمة الزر الأيمن |
+| منتقي الألوان | التقط أي لون من الشاشة مع عدسة تكبير، واعرف اسم أقرب لون بالعربية أو الإنجليزية، وانسخه بالتنسيق الذي تريده (HEX وRGB وHSL وOklch و13 تنسيقًا آخر، أو قالبك الخاص). ومعه محرر يحفظ سجل الألوان مع التثبيت والحذف، ويعرض كل التنسيقات ودرجات أفتح وأغمق. يظهر خلال 12 إلى 26 مللي ثانية. | `Win+Shift+C` |
+| تثبيت النافذة فوق الكل | ثبّت النافذة النشطة فوق باقي النوافذ بإطار ملوّن يتبعها (حدود DWM الأصلية في ويندوز 11 للإطار الرفيع)، مع اختيار اللون والسماكة والشفافية واستثناء برامج معيّنة وإيقافها في وضع الألعاب. | `Win+Ctrl+T` |
+| إعادة التسمية بالجملة | بحث واستبدال (نص أو تعابير نمطية)، وعدّادات، وتواريخ بأسماء عربية أو إنجليزية، وتغيير حالة الأحرف، مع معاينة حيّة وتعارضات بالأحمر مع سببها، وتراجع. ومعها إزالة التشكيل والتطويل، وتوحيد الهمزات والتاء المربوطة والألف المقصورة، وتحويل الأرقام ٠١٢ ↔ 012. تعيد تسمية 10,000 ملف في نحو ثانية واحدة على قرص بيانات NTFS. | «إعادة التسمية بـ Samtix» من قائمة الزر الأيمن في المستكشف |
+
+وفي نافذة الإعدادات أيضًا: التشغيل عند تسجيل الدخول، والتشغيل كمسؤول، وكشف تعارض الاختصارات، والنسخ الاحتياطي والاستعادة، والبحث عن تحديثات.
+
+### التثبيت
+يعمل Samtix على ويندوز 10 و11 (x64). اختر طريقة من هذه:
+
+- **winget:** نفّذ `winget install Samt.Samtix` (متاح بعد قبول الحزمة في winget-pkgs).
+- **المثبّت:** نزّل `Samtix-<version>-x64-setup.exe` من [صفحة الإصدارات](https://github.com/samt-qa/Samtix/releases) وشغّله. يثبَّت لحسابك فقط، فلا يحتاج صلاحيات المسؤول.
+- **النسخة المحمولة:** نزّل `Samtix-<version>-x64-portable.zip` من [صفحة الإصدارات](https://github.com/samt-qa/Samtix/releases)، وفك ضغطه في أي مكان، وشغّل `samtix.exe`. تُحفظ الإعدادات في مجلد `data` بجوار الملف التنفيذي، ولا يُكتب شيء في `%APPDATA%`.
+
+بعد التشغيل تظهر أيقونة Samtix في منطقة الإشعارات. انقر عليها بالزر الأيمن لفتح الإعدادات، وتشغيل كل أداة أو إيقافها، وتغيير اللغة، والخروج.
+
+الإعدادات محفوظة في `%APPDATA%\Samt\Samtix\` (أو في مجلد `data` في النسخة المحمولة)، والسجلات في المجلد الفرعي `logs`.
 
 ### البناء من المصدر
-تحتاج Rust بإصدار 1.89 أو أحدث، وNode.js بإصدار 22 أو أحدث، ثم نفّذ الأوامر المذكورة في قسم «Build and run» أعلاه.
+تحتاج Rust بإصدار 1.89 أو أحدث، وNode.js بإصدار 22 أو أحدث، ثم نفّذ الأوامر المذكورة في قسم «Building from source» أعلاه. ولإنتاج المثبّت والنسخة المحمولة شغّل `scripts/package.ps1` (يحتاج Inno Setup 6).
 
-الإعدادات محفوظة في `%APPDATA%\Samt\Samtix\`.
+### خارطة الطريق
+| المرحلة | النطاق | الحالة |
+|---|---|---|
+| 0 | الأساس: النواة وطبقة النظام والعملية الدائمة والإعدادات والترجمة وCI | ✅ |
+| 1 | نافذة الإعدادات: السمات والعربية والإنجليزية | ✅ |
+| 2 | تثبيت النافذة فوق الكل | ✅ |
+| 3 | منتقي الألوان | ✅ |
+| 4 | إعادة التسمية بالجملة | ✅ |
+| 5 | المثبّت والنسخة المحمولة وwinget والتوثيق | 🚧 قيد العمل |
+
+**ما بعد ذلك:** Samtix مشروع مستمر. هذه أفكار وليست وعودًا: أدوات أخرى على نمط PowerToys (مثل مشغّل سريع، واستخراج النص من الصور مع دعم العربية، وتغيير حجم الصور، ودليل الاختصارات، وأدوات الفأرة)، وقائمة ويندوز 11 الحديثة لإعادة التسمية، ثم لينكس وmacOS. سجل التغييرات في [CHANGELOG.md](CHANGELOG.md).
 
 ### المساهمة
-نرحّب بكل مساهمة: بلاغات الأخطاء، وتحسين الترجمة، والشيفرة. ابدأ من [CONTRIBUTING.md](CONTRIBUTING.md).
+نرحّب بكل مساهمة: بلاغات الأخطاء، وتحسين الترجمة، والشيفرة. ابدأ من [CONTRIBUTING.md](CONTRIBUTING.md)، ولإضافة أداة جديدة راجع [docs/adding-a-module.md](docs/adding-a-module.md).
 
-**الرخصة:** MIT. © 2026 Samt Software Solutions.
+**الرخصة:** MIT. © 2026 Samt Software Solutions. أجزاء من السلوك منقولة من Microsoft PowerToys (رخصة MIT أيضًا)، والتفاصيل في [NOTICE](NOTICE). Samtix مشروع مستقل لا يتبع Microsoft.
 
 </div>
