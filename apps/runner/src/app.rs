@@ -1,0 +1,707 @@
+//! Runner state: module lifecycle, hotkeys, tray menu, live settings reload.
+//!
+//! Behaviour derived from PowerToys `src/runner/powertoy_module.cpp`,
+//! `src/runner/general_settings.cpp` (`apply_general_settings`: diff enabled
+//! states, enable/disable modules, update autostart) and
+//! `src/runner/hotkey_conflict_detector.cpp` (record conflicts for the UI).
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use samtix_core::hotkey::Hotkey;
+use samtix_core::i18n::{Direction, Localizer};
+use samtix_core::ipc::IpcMessage;
+use samtix_core::module::{Module, ModuleContext};
+use samtix_core::settings::{GeneralSettings, SettingsError, SettingsStore, write_json_atomic};
+use samtix_platform::{
+    Autostart, Event, Flow, HotkeyId, Hotkeys, Menu, MenuId, Notifier, NotifyKind, PlatformError,
+    Tray,
+};
+use serde_json::{Value, json};
+
+/// Everything the runner needs from the OS.
+pub trait RunnerPlatform: Hotkeys + Tray + Notifier + Autostart {}
+impl<T: Hotkeys + Tray + Notifier + Autostart> RunnerPlatform for T {}
+
+const MENU_OPEN_SETTINGS: MenuId = MenuId(1);
+const MENU_EXIT: MenuId = MenuId(2);
+const MENU_LANG_AR: MenuId = MenuId(10);
+const MENU_LANG_EN: MenuId = MenuId(11);
+const MENU_MODULE_BASE: u32 = 100;
+
+const SETTINGS_EXE: &str = if cfg!(windows) {
+    "samtix-settings.exe"
+} else {
+    "samtix-settings"
+};
+
+pub fn builtin_modules() -> Vec<Box<dyn Module>> {
+    vec![
+        Box::new(samtix_module_color_picker::ColorPicker::new()),
+        Box::new(samtix_module_always_on_top::AlwaysOnTop::new()),
+        Box::new(samtix_module_rename::Rename::new()),
+    ]
+}
+
+struct Slot {
+    module: Box<dyn Module>,
+    settings: Value,
+    active: bool,
+    /// Registered hotkeys: id → action.
+    hotkeys: Vec<(HotkeyId, &'static str)>,
+    conflicts: Vec<Hotkey>,
+}
+
+pub struct App {
+    store: SettingsStore,
+    general: GeneralSettings,
+    loc: Localizer,
+    slots: Vec<Slot>,
+    next_hotkey: u32,
+}
+
+impl App {
+    pub fn new(
+        store: SettingsStore,
+        general: GeneralSettings,
+        modules: Vec<Box<dyn Module>>,
+    ) -> Self {
+        let slots = modules
+            .into_iter()
+            .map(|module| {
+                let defaults = module.default_settings();
+                let settings = store
+                    .load_module(module.id(), &defaults, &[])
+                    .unwrap_or_else(|e| {
+                        tracing::error!(
+                            "{}: settings unreadable, using defaults: {e}",
+                            module.id()
+                        );
+                        defaults
+                    });
+                Slot {
+                    module,
+                    settings,
+                    active: false,
+                    hotkeys: Vec::new(),
+                    conflicts: Vec::new(),
+                }
+            })
+            .collect();
+        Self {
+            loc: Localizer::new(&general.language),
+            store,
+            general,
+            slots,
+            next_hotkey: 1,
+        }
+    }
+
+    fn ctx(&self) -> ModuleContext {
+        ModuleContext {
+            config_dir: self.store.dir().to_owned(),
+            language: self.loc.language().to_owned(),
+        }
+    }
+
+    pub fn start<P: RunnerPlatform>(&mut self, p: &mut P) {
+        for i in 0..self.slots.len() {
+            if self.should_run(i) {
+                self.activate(p, i);
+            }
+        }
+        self.sync_autostart(p);
+        self.refresh_tray(p);
+        self.write_state();
+    }
+
+    pub fn shutdown<P: RunnerPlatform>(&mut self, p: &mut P) {
+        for i in 0..self.slots.len() {
+            self.deactivate(p, i);
+        }
+    }
+
+    fn should_run(&self, i: usize) -> bool {
+        let m = &self.slots[i].module;
+        m.is_supported() && self.general.is_enabled(m.id())
+    }
+
+    // ----- module lifecycle -------------------------------------------------
+
+    fn activate<P: RunnerPlatform>(&mut self, p: &mut P, i: usize) {
+        if self.slots[i].active {
+            return;
+        }
+        let ctx = self.ctx();
+        let slot = &mut self.slots[i];
+        let id = slot.module.id();
+        if let Err(e) = slot.module.enable(&ctx, &slot.settings) {
+            tracing::error!("{id}: enable failed: {e}");
+            return;
+        }
+        slot.active = true;
+        tracing::info!("{id}: enabled");
+        self.register_hotkeys(p, i);
+    }
+
+    fn deactivate<P: RunnerPlatform>(&mut self, p: &mut P, i: usize) {
+        if !self.slots[i].active {
+            return;
+        }
+        self.unregister_hotkeys(p, i);
+        let slot = &mut self.slots[i];
+        if let Err(e) = slot.module.disable() {
+            tracing::error!("{}: disable failed: {e}", slot.module.id());
+        }
+        slot.active = false;
+        tracing::info!("{}: disabled", slot.module.id());
+    }
+
+    fn register_hotkeys<P: RunnerPlatform>(&mut self, p: &mut P, i: usize) {
+        let bindings = self.slots[i].module.hotkeys(&self.slots[i].settings);
+        let mut newly_conflicting = Vec::new();
+        for b in bindings {
+            let hid = HotkeyId(self.next_hotkey);
+            self.next_hotkey += 1;
+            let slot = &mut self.slots[i];
+            match p.register_hotkey(hid, &b.hotkey) {
+                Ok(()) => {
+                    tracing::info!("{}: hotkey {} -> {}", slot.module.id(), b.hotkey, b.action);
+                    slot.hotkeys.push((hid, b.action));
+                }
+                Err(PlatformError::HotkeyInUse(hk)) => {
+                    tracing::warn!(
+                        "{}: hotkey {hk} is taken by another program",
+                        slot.module.id()
+                    );
+                    slot.conflicts.push(hk);
+                    newly_conflicting.push(hk);
+                }
+                Err(PlatformError::Unsupported) => {
+                    tracing::debug!("global hotkeys unsupported on this OS");
+                }
+                Err(e) => {
+                    tracing::error!("{}: cannot register {}: {e}", slot.module.id(), b.hotkey)
+                }
+            }
+        }
+        for hk in newly_conflicting {
+            let body = self.loc.t_args(
+                "notify-hotkey-conflict-body",
+                &[("hotkey", &hk.to_string())],
+            );
+            notify(
+                p,
+                NotifyKind::Warning,
+                &self.loc.t("notify-hotkey-conflict-title"),
+                &body,
+            );
+        }
+    }
+
+    fn unregister_hotkeys<P: RunnerPlatform>(&mut self, p: &mut P, i: usize) {
+        let slot = &mut self.slots[i];
+        for (hid, _) in slot.hotkeys.drain(..) {
+            if let Err(e) = p.unregister_hotkey(hid) {
+                tracing::warn!("{}: unregister failed: {e}", slot.module.id());
+            }
+        }
+        slot.conflicts.clear();
+    }
+
+    // ----- events -----------------------------------------------------------
+
+    pub fn handle<P: RunnerPlatform>(&mut self, p: &mut P, event: Event) -> Flow {
+        match event {
+            Event::Hotkey(hid) => self.on_hotkey(hid),
+            Event::TrayActivated => self.open_settings(p, None),
+            Event::Menu(id) => return self.on_menu(p, id),
+            Event::Ipc(msg) => return self.on_ipc(p, msg),
+        }
+        Flow::Continue
+    }
+
+    fn on_hotkey(&mut self, hid: HotkeyId) {
+        for slot in &mut self.slots {
+            if let Some((_, action)) = slot.hotkeys.iter().find(|(h, _)| *h == hid) {
+                if let Err(e) = slot.module.on_hotkey(action) {
+                    tracing::error!("{}: hotkey action failed: {e}", slot.module.id());
+                }
+                return;
+            }
+        }
+    }
+
+    fn on_menu<P: RunnerPlatform>(&mut self, p: &mut P, id: MenuId) -> Flow {
+        match id {
+            MENU_EXIT => return Flow::Exit,
+            MENU_OPEN_SETTINGS => self.open_settings(p, None),
+            MENU_LANG_AR | MENU_LANG_EN => {
+                self.general.language = if id == MENU_LANG_AR { "ar" } else { "en" }.into();
+                self.save_general();
+                self.loc = Localizer::new(&self.general.language);
+                self.refresh_tray(p);
+            }
+            MenuId(n) if n >= MENU_MODULE_BASE => {
+                let i = (n - MENU_MODULE_BASE) as usize;
+                if let Some(slot) = self.slots.get(i) {
+                    let id = slot.module.id().to_owned();
+                    let enabled = !self.general.is_enabled(&id);
+                    self.set_module_enabled(p, &id, enabled);
+                }
+            }
+            _ => {}
+        }
+        Flow::Continue
+    }
+
+    fn on_ipc<P: RunnerPlatform>(&mut self, p: &mut P, msg: IpcMessage) -> Flow {
+        tracing::info!(?msg, "ipc");
+        match msg {
+            IpcMessage::GeneralSettingsChanged => self.reload_general(p),
+            IpcMessage::ModuleSettingsChanged { module } => self.reload_module(p, &module),
+            IpcMessage::SetModuleEnabled { module, enabled } => {
+                self.set_module_enabled(p, &module, enabled);
+            }
+            IpcMessage::OpenSettings { page } => self.open_settings(p, page.as_deref()),
+            IpcMessage::Quit => return Flow::Exit,
+            IpcMessage::Ping => {}
+        }
+        Flow::Continue
+    }
+
+    fn set_module_enabled<P: RunnerPlatform>(&mut self, p: &mut P, id: &str, enabled: bool) {
+        if !self.slots.iter().any(|s| s.module.id() == id) {
+            tracing::warn!("unknown module {id}");
+            return;
+        }
+        self.general.modules.insert(id.to_owned(), enabled);
+        self.save_general();
+        self.apply_enabled_states(p);
+        self.refresh_tray(p);
+        self.write_state();
+    }
+
+    fn apply_enabled_states<P: RunnerPlatform>(&mut self, p: &mut P) {
+        for i in 0..self.slots.len() {
+            match (self.slots[i].active, self.should_run(i)) {
+                (false, true) => self.activate(p, i),
+                (true, false) => self.deactivate(p, i),
+                _ => {}
+            }
+        }
+    }
+
+    /// `general.json` changed on disk: apply the difference live.
+    fn reload_general<P: RunnerPlatform>(&mut self, p: &mut P) {
+        let new = match self.store.load_general() {
+            Ok(g) => g,
+            Err(e) => {
+                self.report_invalid_settings(p, &e);
+                return;
+            }
+        };
+        let old = std::mem::replace(&mut self.general, new);
+        if old.language != self.general.language {
+            self.loc = Localizer::new(&self.general.language);
+            tracing::info!("language -> {}", self.loc.language());
+        }
+        if old.run_at_startup != self.general.run_at_startup {
+            self.sync_autostart(p);
+        }
+        if old.run_elevated != self.general.run_elevated {
+            tracing::info!(
+                "run_elevated -> {} (applies on next start)",
+                self.general.run_elevated
+            );
+        }
+        self.apply_enabled_states(p);
+        self.refresh_tray(p);
+        self.write_state();
+    }
+
+    /// `<module>.json` changed on disk: re-read, notify the module, rebind keys.
+    fn reload_module<P: RunnerPlatform>(&mut self, p: &mut P, id: &str) {
+        let Some(i) = self.slots.iter().position(|s| s.module.id() == id) else {
+            tracing::warn!("settings changed for unknown module {id}");
+            return;
+        };
+        let defaults = self.slots[i].module.default_settings();
+        let settings = match self.store.load_module(id, &defaults, &[]) {
+            Ok(s) => s,
+            Err(e) => {
+                self.report_invalid_settings(p, &e);
+                return;
+            }
+        };
+        if settings == self.slots[i].settings {
+            tracing::debug!("{id}: settings unchanged");
+            return;
+        }
+        self.slots[i].settings = settings;
+        if self.slots[i].active {
+            let slot = &mut self.slots[i];
+            if let Err(e) = slot.module.on_settings_changed(&slot.settings) {
+                tracing::error!("{id}: rejected new settings: {e}");
+            }
+            self.unregister_hotkeys(p, i);
+            self.register_hotkeys(p, i);
+        }
+        tracing::info!("{id}: settings applied live");
+        self.write_state();
+    }
+
+    pub fn report_invalid_settings<P: RunnerPlatform>(&mut self, p: &mut P, e: &SettingsError) {
+        tracing::error!("{e}");
+        let file = match e {
+            SettingsError::Io { path, .. } | SettingsError::Json { path, .. } => path
+                .file_name()
+                .map(|f| f.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        let body = self
+            .loc
+            .t_args("notify-settings-invalid-body", &[("file", &file)]);
+        notify(
+            p,
+            NotifyKind::Error,
+            &self.loc.t("notify-settings-invalid-title"),
+            &body,
+        );
+    }
+
+    // ----- helpers ----------------------------------------------------------
+
+    fn save_general(&self) {
+        if let Err(e) = self.store.save_general(&self.general) {
+            tracing::error!("cannot save general settings: {e}");
+        }
+    }
+
+    fn sync_autostart<P: RunnerPlatform>(&mut self, p: &mut P) {
+        let want = self.general.run_at_startup;
+        match p.autostart_enabled() {
+            Ok(have) if have == want => {}
+            Ok(_) => {
+                if let Err(e) = p.set_autostart(want) {
+                    tracing::error!("cannot update autostart: {e}");
+                }
+            }
+            Err(PlatformError::Unsupported) => {}
+            Err(e) => tracing::error!("cannot read autostart state: {e}"),
+        }
+    }
+
+    fn refresh_tray<P: RunnerPlatform>(&mut self, p: &mut P) {
+        let l = &self.loc;
+        let mut modules = Menu::new();
+        for (i, slot) in self.slots.iter().enumerate() {
+            let id = slot.module.id();
+            let mut label = l.t(&format!("module-{id}"));
+            if !slot.module.is_supported() {
+                label = format!("{label} — {}", l.t("unsupported-os"));
+            }
+            modules = modules.check(
+                MenuId(MENU_MODULE_BASE + i as u32),
+                label,
+                slot.module.is_supported() && self.general.is_enabled(id),
+                slot.module.is_supported(),
+            );
+        }
+        let lang = self.loc.language();
+        let languages = Menu::new()
+            .check(MENU_LANG_AR, l.t("language-ar"), lang == "ar", true)
+            .check(MENU_LANG_EN, l.t("language-en"), lang == "en", true);
+        let menu = Menu::new()
+            .action(MENU_OPEN_SETTINGS, l.t("tray-open-settings"))
+            .separator()
+            .submenu(l.t("tray-modules"), modules)
+            .submenu(l.t("tray-language"), languages)
+            .separator()
+            .action(MENU_EXIT, l.t("tray-exit"));
+        let rtl = l.direction() == Direction::Rtl;
+        for r in [p.set_menu(menu, rtl), p.set_tooltip(&l.t("tray-tooltip"))] {
+            match r {
+                Ok(()) | Err(PlatformError::Unsupported) => {}
+                Err(e) => tracing::error!("tray update failed: {e}"),
+            }
+        }
+    }
+
+    fn open_settings<P: RunnerPlatform>(&mut self, p: &mut P, page: Option<&str>) {
+        let exe = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(|d| d.join(SETTINGS_EXE)));
+        match exe.filter(|e| e.is_file()) {
+            Some(exe) => {
+                let mut cmd = std::process::Command::new(&exe);
+                if let Some(page) = page {
+                    cmd.arg("--page").arg(page);
+                }
+                if let Err(e) = cmd.spawn() {
+                    tracing::error!("cannot start {}: {e}", exe.display());
+                }
+            }
+            None => {
+                tracing::warn!("{SETTINGS_EXE} not found next to the runner");
+                notify(
+                    p,
+                    NotifyKind::Warning,
+                    &self.loc.t("notify-settings-missing-title"),
+                    &self.loc.t("notify-settings-missing-body"),
+                );
+                // Fall back to the settings folder so JSON can be edited.
+                if let Err(e) = samtix_platform::open_path(self.store.dir()) {
+                    tracing::warn!("cannot open settings folder: {e}");
+                }
+            }
+        }
+    }
+
+    /// Runtime state for the settings UI (e.g. hotkey conflicts shown in red).
+    fn write_state(&self) {
+        let conflicts: BTreeMap<&str, Vec<String>> = self
+            .slots
+            .iter()
+            .filter(|s| !s.conflicts.is_empty())
+            .map(|s| {
+                (
+                    s.module.id(),
+                    s.conflicts.iter().map(Hotkey::to_string).collect(),
+                )
+            })
+            .collect();
+        let active: Vec<&str> = self
+            .slots
+            .iter()
+            .filter(|s| s.active)
+            .map(|s| s.module.id())
+            .collect();
+        let state = json!({
+            "pid": std::process::id(),
+            "elevated": samtix_platform::is_elevated(),
+            "language": self.loc.language(),
+            "active_modules": active,
+            "hotkey_conflicts": conflicts,
+        });
+        let path: PathBuf = self.store.dir().join("runtime_state.json");
+        if let Err(e) = write_json_atomic(&path, &state) {
+            tracing::warn!("cannot write runtime state: {e}");
+        }
+    }
+
+    #[cfg(test)]
+    fn active_ids(&self) -> Vec<&'static str> {
+        self.slots
+            .iter()
+            .filter(|s| s.active)
+            .map(|s| s.module.id())
+            .collect()
+    }
+}
+
+fn notify<P: RunnerPlatform>(p: &mut P, kind: NotifyKind, title: &str, body: &str) {
+    match p.notify(kind, title, body) {
+        Ok(()) | Err(PlatformError::Unsupported) => {}
+        Err(e) => tracing::warn!("notification failed: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The runner logic is tested against a fake platform, so these tests
+    //! run on every OS in CI.
+    use super::*;
+    use samtix_core::module::{HotkeyBinding, Os, Result as ModResult};
+    use std::collections::BTreeMap as Map;
+
+    #[derive(Default)]
+    struct FakePlatform {
+        hotkeys: Map<HotkeyId, Hotkey>,
+        taken: Vec<Hotkey>,
+        notifications: Vec<String>,
+        menu: Option<Menu>,
+        autostart: bool,
+    }
+
+    impl Hotkeys for FakePlatform {
+        fn register_hotkey(&mut self, id: HotkeyId, hk: &Hotkey) -> samtix_platform::Result<()> {
+            if self.taken.contains(hk) {
+                return Err(PlatformError::HotkeyInUse(*hk));
+            }
+            self.hotkeys.insert(id, *hk);
+            Ok(())
+        }
+        fn unregister_hotkey(&mut self, id: HotkeyId) -> samtix_platform::Result<()> {
+            self.hotkeys.remove(&id);
+            Ok(())
+        }
+    }
+    impl Tray for FakePlatform {
+        fn set_tooltip(&mut self, _t: &str) -> samtix_platform::Result<()> {
+            Ok(())
+        }
+        fn set_menu(&mut self, m: Menu, _rtl: bool) -> samtix_platform::Result<()> {
+            self.menu = Some(m);
+            Ok(())
+        }
+    }
+    impl Notifier for FakePlatform {
+        fn notify(&mut self, _k: NotifyKind, t: &str, _b: &str) -> samtix_platform::Result<()> {
+            self.notifications.push(t.to_owned());
+            Ok(())
+        }
+    }
+    impl Autostart for FakePlatform {
+        fn autostart_enabled(&self) -> samtix_platform::Result<bool> {
+            Ok(self.autostart)
+        }
+        fn set_autostart(&mut self, e: bool) -> samtix_platform::Result<()> {
+            self.autostart = e;
+            Ok(())
+        }
+    }
+
+    /// Supported everywhere, so the test behaves the same on every OS.
+    #[derive(Default)]
+    struct TestModule {
+        hits: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    }
+    impl Module for TestModule {
+        fn id(&self) -> &'static str {
+            "test_mod"
+        }
+        fn default_settings(&self) -> Value {
+            json!({"hotkey": "Win+Shift+C"})
+        }
+        fn enable(&mut self, _c: &ModuleContext, _s: &Value) -> ModResult<()> {
+            Ok(())
+        }
+        fn disable(&mut self) -> ModResult<()> {
+            Ok(())
+        }
+        fn on_settings_changed(&mut self, _s: &Value) -> ModResult<()> {
+            Ok(())
+        }
+        fn on_hotkey(&mut self, _a: &str) -> ModResult<()> {
+            self.hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+        fn supported_on(&self) -> &'static [Os] {
+            Os::ALL
+        }
+        fn hotkeys(&self, s: &Value) -> Vec<HotkeyBinding> {
+            s["hotkey"]
+                .as_str()
+                .and_then(|h| h.parse().ok())
+                .map(|hotkey| HotkeyBinding {
+                    action: "go",
+                    hotkey,
+                })
+                .into_iter()
+                .collect()
+        }
+    }
+
+    fn setup(
+        name: &str,
+    ) -> (
+        App,
+        FakePlatform,
+        std::sync::Arc<std::sync::atomic::AtomicU32>,
+    ) {
+        let dir = std::env::temp_dir().join(format!("samtix-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = SettingsStore::new(&dir);
+        let m = TestModule::default();
+        let hits = std::sync::Arc::clone(&m.hits);
+        let app = App::new(store, GeneralSettings::default(), vec![Box::new(m)]);
+        (app, FakePlatform::default(), hits)
+    }
+
+    #[test]
+    fn enable_registers_and_disable_releases_hotkeys() {
+        let (mut app, mut p, hits) = setup("lifecycle");
+        app.start(&mut p);
+        assert_eq!(app.active_ids(), ["test_mod"]);
+        assert_eq!(p.hotkeys.len(), 1);
+        let hid = *p.hotkeys.keys().next().expect("hotkey");
+        app.handle(&mut p, Event::Hotkey(hid));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::SetModuleEnabled {
+                module: "test_mod".into(),
+                enabled: false,
+            }),
+        );
+        assert!(app.active_ids().is_empty());
+        assert!(p.hotkeys.is_empty(), "disabled module must hold no hotkey");
+        // Persisted.
+        assert!(
+            !app.store
+                .load_general()
+                .expect("load")
+                .is_enabled("test_mod")
+        );
+    }
+
+    #[test]
+    fn json_change_applies_live() {
+        let (mut app, mut p, _) = setup("live");
+        app.start(&mut p);
+        // Another process edits the module file, then notifies via IPC.
+        app.store
+            .save_module("test_mod", &json!({"hotkey": "Ctrl+Alt+K"}), 1)
+            .expect("save");
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::ModuleSettingsChanged {
+                module: "test_mod".into(),
+            }),
+        );
+        let hks: Vec<String> = p.hotkeys.values().map(ToString::to_string).collect();
+        assert_eq!(hks, ["Ctrl+Alt+K"]);
+
+        // general.json edited: module disabled + language switched.
+        let mut g = app.store.load_general().expect("load");
+        g.modules.insert("test_mod".into(), false);
+        g.language = "en".into();
+        g.run_at_startup = true;
+        app.store.save_general(&g).expect("save");
+        app.handle(&mut p, Event::Ipc(IpcMessage::GeneralSettingsChanged));
+        assert!(p.hotkeys.is_empty());
+        assert_eq!(app.loc.language(), "en");
+        assert!(p.autostart);
+    }
+
+    #[test]
+    fn hotkey_conflict_is_reported() {
+        let (mut app, mut p, _) = setup("conflict");
+        p.taken.push("Win+Shift+C".parse().expect("hk"));
+        app.start(&mut p);
+        assert!(p.hotkeys.is_empty());
+        assert_eq!(p.notifications.len(), 1);
+        let state: Value = serde_json::from_slice(
+            &std::fs::read(app.store.dir().join("runtime_state.json")).expect("state"),
+        )
+        .expect("json");
+        assert_eq!(state["hotkey_conflicts"]["test_mod"][0], "Win+Shift+C");
+    }
+
+    #[test]
+    fn menu_exit_and_language() {
+        let (mut app, mut p, _) = setup("menu");
+        app.start(&mut p);
+        assert!(p.menu.is_some());
+        assert_eq!(
+            app.handle(&mut p, Event::Menu(MENU_LANG_EN)),
+            Flow::Continue
+        );
+        assert_eq!(app.loc.language(), "en");
+        assert_eq!(app.handle(&mut p, Event::Menu(MENU_EXIT)), Flow::Exit);
+        assert_eq!(app.handle(&mut p, Event::Ipc(IpcMessage::Quit)), Flow::Exit);
+    }
+}

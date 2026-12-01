@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  rust:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      # Tauri (apps/settings) needs WebKitGTK on Linux.
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/settings/package-lock.json
+      # The settings exe embeds apps/settings/dist, so build the UI first.
+      - name: settings UI (typecheck + build)
+        working-directory: apps/settings
+        run: |
+          npm ci
+          npm run build
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: build
+        run: cargo build --workspace
+      - name: test
+        run: cargo test --workspace
+
+  # The OS-independent crates must never pick up an OS-specific dependency.
+  core-purity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: no OS crates in core / color-core / rename-core
+        shell: bash
+        run: |
+          for c in samtix-core samtix-color-core samtix-rename-core; do
+            for t in x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin; do
+              if cargo tree -p "$c" --target "$t" -e normal --prefix none \
+                  | grep -E '^(windows|windows-sys|winapi|libc|nix|rustix|core-foundation|objc)'; then
+                echo "::error::$c depends on an OS-specific crate for $t"; exit 1
+              fi
+            done
+          done

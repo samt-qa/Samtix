@@ -1,0 +1,8 @@
+/target
+node_modules/
+dist/
+*.log
+
+# Local-only files
+.claude/
+SAMT_TOOLKIT_SPEC.md

@@ -1,0 +1,78 @@
+//! Start with Windows through the per-user `Run` key (no admin needed).
+//! PowerToys uses a scheduled task (`auto_start_helper.cpp`) so it can start
+//! elevated; that variant is used here only when "run as administrator" is on
+//! and is planned together with the installer (Phase 5).
+
+use ::windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
+use ::windows::Win32::System::Registry::{
+    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+};
+use ::windows::core::{HSTRING, w};
+
+use super::event_loop::NativePlatform;
+use crate::{Autostart, PlatformError, Result};
+
+const RUN_KEY: ::windows::core::PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+
+fn value_name() -> HSTRING {
+    HSTRING::from(samtix_core::brand::APP_ID)
+}
+
+fn check(e: WIN32_ERROR) -> Result<()> {
+    if e.is_ok() {
+        Ok(())
+    } else {
+        Err(PlatformError::Os(e.to_hresult().message()))
+    }
+}
+
+impl Autostart for NativePlatform {
+    fn autostart_enabled(&self) -> Result<bool> {
+        let name = value_name();
+        // SAFETY: querying only the size (no data buffer); strings are valid.
+        let e = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                RUN_KEY,
+                &name,
+                RRF_RT_REG_SZ,
+                None,
+                None,
+                None,
+            )
+        };
+        if e == ERROR_FILE_NOT_FOUND {
+            return Ok(false);
+        }
+        check(e).map(|()| true)
+    }
+
+    fn set_autostart(&mut self, enabled: bool) -> Result<()> {
+        let name = value_name();
+        if !enabled {
+            // SAFETY: valid key and value names.
+            let e = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &name) };
+            return if e == ERROR_FILE_NOT_FOUND {
+                Ok(())
+            } else {
+                check(e)
+            };
+        }
+        let exe = std::env::current_exe()?;
+        let cmd = format!("\"{}\" --autostart", exe.display());
+        let data = super::wide(&cmd);
+        // SAFETY: `data` is a NUL-terminated UTF-16 buffer and the byte count
+        // passed matches its length.
+        let e = unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                RUN_KEY,
+                &name,
+                REG_SZ.0,
+                Some(data.as_ptr().cast()),
+                (data.len() * 2) as u32,
+            )
+        };
+        check(e)
+    }
+}

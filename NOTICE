@@ -1,0 +1,45 @@
+Samtix
+Copyright (c) 2026 Samtix Software Solutions and Samtix contributors. Licensed under the MIT License (see LICENSE).
+
+-------------------------------------------------------------------------------
+Third-party notice: Microsoft PowerToys
+-------------------------------------------------------------------------------
+
+Parts of the behaviour and design of Samtix are inspired by, and ported
+from, Microsoft PowerToys (https://github.com/microsoft/PowerToys), reference
+commit b0ac6c86ce7c6680deac8aac2177f421921efa09. Logic was re-implemented in
+Rust rather than translated line by line. Every ported file names the PowerToys
+source files it was derived from in its header comment. In particular:
+
+  - src/runner/                     -> apps/runner, crates/platform/src/windows
+  - src/common/SettingsAPI/         -> crates/core/src/settings.rs, hotkey.rs
+  - src/settings-ui/                -> apps/settings (page layout, backup/restore, shortcut control)
+  - src/modules/colorPicker/        -> crates/modules/color-picker, crates/color-core
+  - src/modules/alwaysontop/        -> crates/modules/always-on-top
+  - src/modules/powerrename/        -> crates/modules/rename, crates/rename-core
+
+Samtix is not affiliated with or endorsed by Microsoft.
+
+PowerToys is distributed under the following license:
+
+The MIT License
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

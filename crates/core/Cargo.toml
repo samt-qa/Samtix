@@ -1,0 +1,19 @@
+[package]
+name = "samtix-core"
+description = "OS-independent core of Samtix: module trait, settings, i18n, IPC messages, hotkeys, brand."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# IMPORTANT: this crate must never depend on an OS-specific crate.
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+fluent-bundle.workspace = true
+unic-langid.workspace = true
+
+[lints]
+workspace = true

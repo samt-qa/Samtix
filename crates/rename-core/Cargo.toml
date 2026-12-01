@@ -1,0 +1,14 @@
+[package]
+name = "samtix-rename-core"
+description = "Bulk rename engine (pure, OS-independent)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# IMPORTANT: this crate must never depend on an OS-specific crate.
+
+[dependencies]
+
+[lints]
+workspace = true
