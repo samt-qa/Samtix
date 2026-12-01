@@ -68,7 +68,7 @@ Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 [CustomMessages]
 en.DeleteSettings=Also delete your Samtix settings, color history and logs?
 ar.DeleteSettings=هل تريد حذف إعدادات Samtix وسجلّ الألوان والسجلات أيضًا؟
-en.WebView2Missing=Samtix needs the Microsoft Edge WebView2 Runtime for its settings and rename windows, and it was not found.%n%nThe tools will still work. Install the runtime from https://go.microsoft.com/fwlink/p/?LinkId=2124703 to use those windows.%n%nContinue?
+en.WebView2Missing=Samtix needs the Microsoft Edge WebView2 Runtime for its settings, rename and utility windows, and it was not found.%n%nThe tools will still work. Install the runtime from https://go.microsoft.com/fwlink/p/?LinkId=2124703 to use those windows.%n%nContinue?
 ar.WebView2Missing=تحتاج نافذتا الإعدادات وإعادة التسمية في Samtix إلى Microsoft Edge WebView2 Runtime، ولم يُعثر عليه.%n%nستعمل الأدوات رغم ذلك. ثبّته من https://go.microsoft.com/fwlink/p/?LinkId=2124703 لاستخدام هاتين النافذتين.%n%nهل تريد المتابعة؟
 en.LaunchApp=Start Samtix
 ar.LaunchApp=تشغيل Samtix
@@ -80,6 +80,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\samtix.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\samtix-settings.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\samtix-rename.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\samtix-utilities.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -97,6 +98,7 @@ Filename: "{app}\{#RunnerExe}"; Description: "{cm:LaunchApp}"; Flags: nowait pos
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM samtix-settings.exe"; Flags: runhidden; RunOnceId: "KillSettings"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM samtix-rename.exe"; Flags: runhidden; RunOnceId: "KillRename"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM samtix-utilities.exe"; Flags: runhidden; RunOnceId: "KillUtilities"
 Filename: "{app}\{#RunnerExe}"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "SamtixCleanup"
 
 [Code]

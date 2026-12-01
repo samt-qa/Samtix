@@ -67,7 +67,7 @@ if (-not $SkipBuild) {
 }
 
 $bin = Join-Path $root 'target\release'
-$exes = 'samtix.exe', 'samtix-settings.exe', 'samtix-rename.exe'
+$exes = 'samtix.exe', 'samtix-settings.exe', 'samtix-rename.exe', 'samtix-utilities.exe'
 foreach ($e in $exes) {
     if (-not (Test-Path (Join-Path $bin $e))) { throw "missing $bin\$e (build first)" }
 }
