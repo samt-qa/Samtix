@@ -32,7 +32,12 @@ pub fn create_brand_icon(size: u32) -> Result<HICON> {
         let color =
             CreateDIBSection(None, &bmi, DIB_RGB_COLORS, &mut bits, None, 0).map_err(os_err)?;
         let dst = std::slice::from_raw_parts_mut(bits.cast::<u8>(), rgba.len());
-        for (d, s) in dst.chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
+        for (d, s) in dst
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(rgba.as_chunks::<4>().0)
+        {
             // RGBA → BGRA
             d[0] = s[2];
             d[1] = s[1];

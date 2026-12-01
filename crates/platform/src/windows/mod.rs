@@ -8,6 +8,8 @@
 //! - `src/runner/restart_elevated.cpp`    — "run as administrator"
 
 mod autostart;
+mod clipboard;
+pub(crate) mod color_picker;
 mod event_loop;
 mod icon;
 mod instance;

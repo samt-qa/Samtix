@@ -14,7 +14,9 @@ source files it was derived from in its header comment. In particular:
   - src/runner/                     -> apps/runner, crates/platform/src/windows
   - src/common/SettingsAPI/         -> crates/core/src/settings.rs, hotkey.rs
   - src/settings-ui/                -> apps/settings (page layout, backup/restore, shortcut control)
-  - src/modules/colorPicker/        -> crates/modules/color-picker, crates/color-core
+  - src/modules/colorPicker/        -> crates/modules/color-picker, crates/color-core,
+                                       crates/platform/src/windows/color_picker.rs,
+                                       apps/settings (Color Picker editor page)
   - src/modules/alwaysontop/        -> crates/modules/always-on-top
   - src/modules/powerrename/        -> crates/modules/rename, crates/rename-core
 

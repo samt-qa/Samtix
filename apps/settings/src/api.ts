@@ -54,6 +54,26 @@ export interface AppState {
   initial_page: string | null;
 }
 
+/** One remembered color (`crates/modules/color-picker/src/history.rs`). */
+export interface HistoryEntry {
+  color: string;
+  pinned: boolean;
+}
+
+export type HistoryAction = "add" | "pin" | "unpin" | "delete" | "clear";
+
+/** `samtix_module_color_picker::ColorInfo`. */
+export interface ColorInfo {
+  hex: string;
+  rgb: [number, number, number];
+  hsl: [number, number, number];
+  name_id: string;
+  formats: { name: string; value: string }[];
+  lighter: string[];
+  darker: string[];
+  dark_text: boolean;
+}
+
 export type HotkeyCheck =
   | { status: "invalid" }
   | { status: "free" | "taken" | "unknown"; hotkey: string };
@@ -77,6 +97,12 @@ interface Bridge {
   setTitle(title: string): Promise<void>;
   setWindowTheme(theme: Theme): Promise<void>;
   onNavigate(cb: (page: string) => void): Promise<() => void>;
+  colorHistory(): Promise<HistoryEntry[]>;
+  colorHistoryEdit(action: HistoryAction, color?: string): Promise<HistoryEntry[]>;
+  colorInfo(color: string, lang: Lang): Promise<ColorInfo>;
+  colorFromHsl(h: number, s: number, l: number): Promise<string>;
+  colorPreview(template: string, color: string): Promise<string>;
+  copyText(text: string): Promise<void>;
 }
 
 const jsonFilter = (name: string) => [{ name, extensions: ["json"] }];
@@ -106,6 +132,12 @@ const tauriBridge: Bridge = {
   setTitle: (title) => getCurrentWindow().setTitle(title),
   setWindowTheme: (theme) => getCurrentWindow().setTheme(theme === "system" ? null : theme),
   onNavigate: (cb) => listen<string>("navigate", (e) => cb(e.payload)),
+  colorHistory: () => invoke("color_history"),
+  colorHistoryEdit: (action, color) => invoke("color_history_edit", { action, color: color ?? null }),
+  colorInfo: (color, lang) => invoke("color_info", { color, lang }),
+  colorFromHsl: (h, s, l) => invoke("color_from_hsl", { h, s, l }),
+  colorPreview: (template, color) => invoke("color_preview", { template, color }),
+  copyText: (text) => invoke("copy_text", { text }),
 };
 
 // ---------------------------------------------------------------------------
@@ -117,11 +149,9 @@ function mockBridge(): Bridge {
       hotkey: "Win+Shift+C",
       click_action: "copy",
       default_format: "HEX",
-      formats: [
-        { name: "HEX", enabled: true },
-        { name: "RGB", enabled: true },
-        { name: "HSL", enabled: true },
-      ],
+      formats: ["HEX", "RGB", "HSL", "HSV", "HSB", "HSI", "HWB", "CMYK", "CIELAB", "CIEXYZ", "Oklab", "Oklch", "NCol", "Decimal", "VEC4", "BGR", "HEX Int"].map(
+        (name, i) => ({ name, enabled: i < 3 }),
+      ),
       custom_formats: [],
       history_length: 20,
       show_color_name: true,
@@ -225,6 +255,78 @@ function mockBridge(): Bridge {
     },
     setWindowTheme: ok,
     onNavigate: async () => () => {},
+    // Rough stand-ins for the Rust conversions, enough to lay the editor out.
+    colorHistory: async () => history,
+    colorHistoryEdit: async (action, color) => {
+      const c = color?.toUpperCase();
+      if (action === "add" && c) history = [{ color: c, pinned: false }, ...history.filter((e) => e.color !== c)];
+      if (action === "pin" || action === "unpin")
+        history = history.map((e) => (e.color === c ? { ...e, pinned: action === "pin" } : e));
+      if (action === "delete") history = history.filter((e) => e.color !== c);
+      if (action === "clear") history = history.filter((e) => e.pinned);
+      return history;
+    },
+    colorInfo: async (color) => mockColorInfo(color),
+    colorFromHsl: async (h, s, l) => mockHsl(h, s / 100, l / 100),
+    colorPreview: async (template, color) => {
+      const [r, g, b] = mockRgb(color);
+      return template.replace("%Re", String(r)).replace("%Gr", String(g)).replace("%Bl", String(b));
+    },
+    copyText: async (text) => navigator.clipboard?.writeText(text),
+  };
+}
+
+let history: HistoryEntry[] = [
+  { color: "#8A1538", pinned: true },
+  { color: "#D4B465", pinned: false },
+  { color: "#1E90FF", pinned: false },
+];
+
+function mockRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace("#", ""), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mockHex(r: number, g: number, b: number): string {
+  return "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function mockHsl(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return mockHex(f(0) * 255, f(8) * 255, f(4) * 255);
+}
+
+function mockColorInfo(color: string): ColorInfo {
+  const [r, g, b] = mockRgb(color);
+  const max = Math.max(r, g, b) / 255;
+  const min = Math.min(r, g, b) / 255;
+  const l = (max + min) / 2;
+  const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d !== 0) {
+    if (max === r / 255) h = 60 * (((g - b) / 255 / d) % 6);
+    else if (max === g / 255) h = 60 * ((b - r) / 255 / d + 2);
+    else h = 60 * ((r - g) / 255 / d + 4);
+  }
+  h = (h + 360) % 360;
+  const hex = mockHex(r, g, b);
+  const step = (t: number) => mockHsl(h, s, l + (t > 0 ? (1 - l) * t : l * t));
+  return {
+    hex,
+    rgb: [r, g, b],
+    hsl: [Math.round(h), Math.round(s * 100), Math.round(l * 100)],
+    name_id: "color-burgundy",
+    formats: [
+      { name: "HEX", value: hex },
+      { name: "RGB", value: `rgb(${r}, ${g}, ${b})` },
+      { name: "HSL", value: `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)` },
+    ],
+    lighter: [0.25, 0.5, 0.75].map(step),
+    darker: [-0.25, -0.5, -0.75].map(step),
+    dark_text: l > 0.6,
   };
 }
 

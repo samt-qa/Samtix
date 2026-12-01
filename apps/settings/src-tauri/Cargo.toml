@@ -17,6 +17,7 @@ tauri-build = { version = "2.8.0", features = [] }
 samtix-core.workspace = true
 samtix-platform.workspace = true
 samtix-module-color-picker.workspace = true
+samtix-color-core.workspace = true
 samtix-module-always-on-top.workspace = true
 samtix-module-rename.workspace = true
 serde.workspace = true

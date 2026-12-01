@@ -10,11 +10,12 @@ import { Button, Switch } from "./components/Controls";
 import { BrandMark, GearIcon, InfoIcon, ModuleIcon, WarningIcon } from "./components/Icons";
 import { direction, localization, normalizeLang } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
+import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
 import { isEnabled, useStore } from "./store";
 
-const PAGES = ["general", "color_picker", "always_on_top", "rename", "about"] as const;
+const PAGES = ["general", "color_picker", "color_picker_editor", "always_on_top", "rename", "about"] as const;
 type Page = (typeof PAGES)[number];
 
 function asPage(p: string | null | undefined): Page {
@@ -98,7 +99,8 @@ function Shell() {
       <main className="content" tabIndex={-1} ref={mainRef}>
         {!state.runtime.runner_running && <RunnerBanner />}
         {page === "general" && <GeneralPage />}
-        {page === "color_picker" && <ColorPickerPage />}
+        {page === "color_picker" && <ColorPickerPage onOpenEditor={() => setPage("color_picker_editor")} />}
+        {page === "color_picker_editor" && <ColorEditorPage onBack={() => setPage("color_picker")} />}
         {page === "always_on_top" && <AlwaysOnTopPage />}
         {page === "rename" && <RenamePage />}
         {page === "about" && <AboutPage />}
@@ -117,11 +119,13 @@ function Shell() {
 function Sidebar(props: { page: Page; onNavigate: (p: Page) => void }) {
   const { l10n } = useLocalization();
   const { state, setModuleEnabled } = useStore();
+  // The editor belongs to the Color Picker entry.
+  const current: Page = props.page === "color_picker_editor" ? "color_picker" : props.page;
   const item = (p: Page, icon: ReactNode, label: string) => (
     <button
       type="button"
       className="nav-item"
-      aria-current={props.page === p ? "page" : undefined}
+      aria-current={current === p ? "page" : undefined}
       onClick={() => props.onNavigate(p)}
     >
       {icon}
@@ -143,11 +147,11 @@ function Sidebar(props: { page: Page; onNavigate: (p: Page) => void }) {
           const name = l10n.getString(`module-${id}`);
           const on = m.supported && isEnabled(state.general, id);
           return (
-            <div key={id} className="nav-module" aria-current={props.page === id ? "page" : undefined}>
+            <div key={id} className="nav-module" aria-current={current === id ? "page" : undefined}>
               <button
                 type="button"
                 className="nav-item"
-                aria-current={props.page === id ? "page" : undefined}
+                aria-current={current === id ? "page" : undefined}
                 onClick={() => props.onNavigate(id)}
               >
                 <span className="nav-module-icon" data-on={on}>

@@ -9,6 +9,7 @@ license.workspace = true
 # IMPORTANT: this crate must never depend on an OS-specific crate.
 
 [dependencies]
+thiserror.workspace = true
 
 [lints]
 workspace = true

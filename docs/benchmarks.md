@@ -45,3 +45,25 @@ the runner, so there is no separate resident process like `ColorPickerUI`.
 The runner was unchanged at idle (Phase 0 numbers still apply). The settings window is
 the one place where Samtix uses a WebView, and it costs nothing when closed. PowerToys
 Settings (WinUI 3) also runs only while open. It was not opened for a measurement here.
+
+## Phase 3 — Color Picker (2026-12-01)
+
+| Metric | Result | Target |
+|---|---|---|
+| Activation → first frame on screen (release, cold: window, hooks, capture, first render) | **12–26 ms** (5 runs: 16.4, 26.0, 25.2, 13.9, 12.2) | < 100 ms ✅ |
+| Same, debug build | 21.7 ms | — |
+| Work while inactive | **none**: no window, no hooks, no timer exist between activations | 0 ✅ |
+| Capture per frame | `BitBlt` of the pixel under the cursor (loupe hidden, the default) or of the loupe area (25×25 px at the first wheel zoom, 7×7 at the deepest, at 100 % scale), never the whole screen | small region ✅ |
+| Refresh while active | `SetTimer` at the monitor's refresh rate (clamped 30–240 Hz); mouse moves coalesce into one pending frame | ≤ display rate ✅ |
+| Runner binary (`samtix.exe`, release) | 795 KB (was 678 KB; +117 KB for color-core, overlay, history) | — |
+| Editor | a page of the settings window: costs nothing when closed (Phase 1 numbers apply while open) | — |
+
+Method: `cargo test --release -p samtix-platform picker_live -- --ignored --nocapture`
+starts a real picker session on the desktop and times `start()` until the first
+`UpdateLayeredWindow`. The runner logs the same number (`latency_us`, "color picker
+visible") on every activation. The test also checks that the overlay is excluded from
+its own capture (`WDA_EXCLUDEFROMCAPTURE`).
+
+PowerToys keeps `PowerToys.ColorPickerUI` resident (127.5 MB working set in the Phase 0
+comparison). Samtix has no extra process: the picker lives in the runner and exists only
+while it is on screen.

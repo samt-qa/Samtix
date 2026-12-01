@@ -5,13 +5,14 @@
 import { useLocalization } from "@fluent/react";
 import { useEffect, useId, useState } from "react";
 import { Group, NumberInput, Row, Segmented, Select, Slider, SwitchRow } from "../components/Controls";
+import { CustomFormatsGroup, effectiveFormats, FormatsGroup, OpenEditorRow } from "./ColorFormats";
 import { ActivationGroup, ModulePage } from "./ModulePage";
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" ? v : fallback);
 const bool = (v: unknown) => v === true;
 const str = (v: unknown, fallback: string) => (typeof v === "string" ? v : fallback);
 
-export function ColorPickerPage() {
+export function ColorPickerPage(props: { onOpenEditor: () => void }) {
   const { l10n } = useLocalization();
   const clickId = useId();
   const formatId = useId();
@@ -19,10 +20,9 @@ export function ColorPickerPage() {
   return (
     <ModulePage id="color_picker">
       {(ctx) => {
-        const formats = Array.isArray(ctx.settings.formats)
-          ? (ctx.settings.formats as { name: string; enabled: boolean }[])
-          : [];
-        const formatNames = formats.filter((f) => f.enabled).map((f) => f.name);
+        const formatNames = effectiveFormats(ctx.settings)
+          .filter((f) => f.enabled || f.name === ctx.settings.default_format)
+          .map((f) => f.name);
         return (
           <>
             <ActivationGroup ctx={ctx} />
@@ -67,7 +67,10 @@ export function ColorPickerPage() {
                   onChange={(v) => ctx.update({ history_length: v })}
                 />
               </Row>
+              <OpenEditorRow onOpen={props.onOpenEditor} />
             </Group>
+            <FormatsGroup settings={ctx.settings} update={ctx.update} />
+            <CustomFormatsGroup settings={ctx.settings} update={ctx.update} />
           </>
         );
       }}
