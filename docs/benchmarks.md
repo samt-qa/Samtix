@@ -57,7 +57,7 @@ through the real hotkey (synthesized key presses) on a Notepad window. Rust 1.10
 | Working set, idle, nothing pinned | **11.4 MB** | < 15 MB target still met |
 | Private bytes, idle | **1.7 MB** | |
 | CPU time over 10 s idle | **0 ms** | |
-| Working set with one window pinned (4 px frame) | **11.4 MB** | the frame is one GDI window shaped with a region, no bitmap |
+| Working set with one window pinned (4 px frame) | **11.4 MB** | measured with the first GDI frame; the anti-aliased ring (four strips) keeps only the ring's pixels, e.g. about 160 KB for an 880×590 window at 150 % |
 | CPU time over 5 s with a pinned window, idle | **0 ms** | no timer; the frame moves only on WinEvents |
 | WinEvent hooks, nothing pinned | **0** | from the runner log (`hooks=`) |
 | WinEvent hooks, one window pinned | 3 | 1 global (foreground) + 2 scoped to the pinned window's process |

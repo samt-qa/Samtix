@@ -18,9 +18,10 @@
 //!   (`DWMWA_BORDER_COLOR`) instead of creating a window. The original colour
 //!   is restored on unpin.
 //! - Thicker frames (and Windows 10, where `DWMWA_BORDER_COLOR` does not
-//!   exist) use one click-through layered window shaped with a window region
-//!   (a ring) and painted with GDI, instead of a Direct2D surface. It has no
-//!   anti-aliasing on rounded corners but costs almost no memory.
+//!   exist) are an anti-aliased ring, concentric with the window's rounded
+//!   corners, drawn in software into four thin click-through layered windows
+//!   (no Direct2D, no window-sized surface). On Windows 11 the window's own
+//!   border is recoloured as well, so the ring joins it without a seam.
 //! - WinEvent hooks exist only while at least one window is pinned, and the
 //!   noisy ones (location changes) are scoped to the pinned windows' processes.
 //!
@@ -32,7 +33,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ::windows::Win32::Foundation::{
-    COLORREF, CloseHandle, HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM,
+    COLORREF, CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
 };
 use ::windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_CLOAKED, DWMWA_COLOR_DEFAULT,
@@ -41,8 +42,9 @@ use ::windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute, DwmSetWindowAttribute,
 };
 use ::windows::Win32::Graphics::Gdi::{
-    BeginPaint, CombineRgn, CreateRectRgn, CreateRoundRectRgn, CreateSolidBrush, DeleteObject,
-    EndPaint, FillRect, HDC, HGDIOBJ, InvalidateRect, PAINTSTRUCT, RGN_DIFF, SetWindowRgn,
+    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
+    CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, HGDIOBJ,
+    SelectObject,
 };
 use ::windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
 use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -54,17 +56,17 @@ use ::windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, Unhook
 use ::windows::Win32::UI::HiDpi::GetDpiForWindow;
 use ::windows::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    CHILDID_SELF, CreateWindowExW, DefWindowProcW, DestroyWindow, EVENT_OBJECT_DESTROY,
-    EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND,
-    EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EnumWindows,
-    GWL_EXSTYLE, GWLP_USERDATA, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetPropW,
-    GetShellWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, HTTRANSPARENT,
-    HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, IsZoomed, LWA_ALPHA,
-    OBJID_WINDOW, RegisterClassW, RemovePropW, SW_HIDE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPos,
-    ShowWindow, WINEVENT_OUTOFCONTEXT, WM_ERASEBKGND, WM_NCHITTEST, WM_PAINT, WNDCLASSW,
-    WS_DISABLED, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP,
+    BeginDeferWindowPos, CHILDID_SELF, CreateWindowExW, DefWindowProcW, DeferWindowPos,
+    DestroyWindow, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
+    EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
+    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EndDeferWindowPos, EnumWindows,
+    GWL_EXSTYLE, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetPropW, GetShellWindow,
+    GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, HTTRANSPARENT, HWND_NOTOPMOST,
+    HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, IsZoomed, OBJID_WINDOW, RegisterClassW,
+    RemovePropW, SW_HIDE, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SetPropW, SetWindowPos, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WINEVENT_OUTOFCONTEXT,
+    WM_NCHITTEST, WNDCLASSW, WS_DISABLED, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use ::windows::core::{BOOL, HSTRING, PCWSTR, PWSTR, w};
 
@@ -104,9 +106,14 @@ fn colorref(rgb: u32) -> COLORREF {
 // ---------------------------------------------------------------------------
 
 struct Overlay {
-    hwnd: HWND,
-    /// Size and radius the window region was built for.
-    shape: (i32, i32, i32, i32),
+    /// Top, bottom, left and right strips of the ring.
+    strips: [HWND; 4],
+    /// What the strips currently show (re-rendered when it changes).
+    rendered: Option<(Ring, u32, u8)>,
+    /// Screen rectangle of the whole ring while it is visible.
+    placed: Option<RECT>,
+    /// Original native border colour, if we recoloured it (Windows 11).
+    dwm_border: Option<Option<u32>>,
 }
 
 enum Frame {
@@ -216,8 +223,8 @@ impl State {
                 self.forget(h);
             }
             EVENT_SYSTEM_MINIMIZESTART | EVENT_OBJECT_HIDE => {
-                if let Frame::Overlay(o) = &p.frame {
-                    hide(o.hwnd);
+                if let Frame::Overlay(o) = &mut p.frame {
+                    o.hide();
                 }
             }
             EVENT_SYSTEM_MINIMIZEEND => {
@@ -439,9 +446,9 @@ fn dpi_of(h: HWND) -> u32 {
 
 fn create_frame(h: HWND, style: &FrameStyle) -> Frame {
     if style.thickness <= DWM_MAX_THICKNESS
-        && let Some(f) = dwm_frame(h, style.color)
+        && let Some(original) = set_dwm_border(h, style.color)
     {
-        return f;
+        return Frame::Dwm(original);
     }
     match create_overlay(h, style) {
         Ok(o) => Frame::Overlay(o),
@@ -452,7 +459,10 @@ fn create_frame(h: HWND, style: &FrameStyle) -> Frame {
     }
 }
 
-fn dwm_frame(h: HWND, color: u32) -> Option<Frame> {
+/// Recolour the window's own border (Windows 11). Returns the colour to
+/// restore later (`Some(None)`: the system default), or `None` where the
+/// attribute does not exist (Windows 10).
+fn set_dwm_border(h: HWND, color: u32) -> Option<Option<u32>> {
     let mut original = 0u32;
     // SAFETY: u32 out buffer as the attribute requires. Reading may fail on
     // older builds; we then restore the system default instead.
@@ -466,8 +476,7 @@ fn dwm_frame(h: HWND, color: u32) -> Option<Frame> {
     }
     .is_ok();
     let c = colorref(color);
-    // SAFETY: COLORREF-sized input buffer. Fails on Windows 10 (no such
-    // attribute), which selects the overlay instead.
+    // SAFETY: COLORREF-sized input buffer. Fails on Windows 10.
     let set = unsafe {
         DwmSetWindowAttribute(
             h,
@@ -477,38 +486,138 @@ fn dwm_frame(h: HWND, color: u32) -> Option<Frame> {
         )
     };
     match set {
-        Ok(()) => Some(Frame::Dwm(had.then_some(original))),
+        Ok(()) => Some(had.then_some(original)),
         Err(e) => {
-            tracing::debug!(
-                "DWMWA_BORDER_COLOR unavailable ({}), using overlay",
-                e.message()
-            );
+            tracing::debug!("DWMWA_BORDER_COLOR unavailable ({})", e.message());
             None
         }
+    }
+}
+
+fn restore_dwm_border(h: HWND, original: Option<u32>) {
+    let v = original.unwrap_or(DWMWA_COLOR_DEFAULT);
+    // SAFETY: u32-sized input buffer; fails harmlessly if `h` is gone.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            h,
+            DWMWA_BORDER_COLOR,
+            std::ptr::from_ref(&v).cast(),
+            size_of::<u32>() as u32,
+        );
     }
 }
 
 fn remove_frame(h: HWND, frame: Frame) {
     match frame {
         Frame::None => {}
-        Frame::Dwm(original) => {
-            let v = original.unwrap_or(DWMWA_COLOR_DEFAULT);
-            // SAFETY: u32-sized input buffer; fails harmlessly if `h` is gone.
-            unsafe {
-                let _ = DwmSetWindowAttribute(
-                    h,
-                    DWMWA_BORDER_COLOR,
-                    std::ptr::from_ref(&v).cast(),
-                    size_of::<u32>() as u32,
-                );
-            }
-        }
+        Frame::Dwm(original) => restore_dwm_border(h, original),
         Frame::Overlay(o) => {
-            // SAFETY: our own frame window, destroyed once.
-            unsafe {
-                let _ = DestroyWindow(o.hwnd);
+            if let Some(original) = o.dwm_border {
+                restore_dwm_border(h, original);
+            }
+            for s in o.strips {
+                // SAFETY: our own frame windows, destroyed once.
+                unsafe {
+                    let _ = DestroyWindow(s);
+                }
             }
         }
+    }
+}
+
+// ---- overlay frame --------------------------------------------------------
+//
+// A ring around the window's visible bounds, drawn with anti-aliased edges
+// and concentric with the window's own rounded corners. It is split into four
+// click-through layered windows (top and bottom bands with the corners, left
+// and right sides), so the pixels kept by DWM are only the ring itself, not a
+// window-sized surface. Its inner edge reaches `UNDER` pixels below the
+// window (which hides that part), so no background shows between the ring and
+// the window's anti-aliased corners. On Windows 11 the window's own border
+// line is recoloured too, so ring and window join without a seam.
+
+/// How far the ring reaches under the window, in physical pixels.
+const UNDER: i32 = 2;
+
+/// Ring geometry in physical pixels, relative to the ring's outer box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Ring {
+    /// Outer box size.
+    w: i32,
+    h: i32,
+    /// Visible width outside the window.
+    t: i32,
+    /// Corner radius of the window itself (0: square corners).
+    r: i32,
+    /// Round the outer corners (concentric with the window's).
+    round_outside: bool,
+}
+
+/// Signed distance from `p` to the rounded rectangle `rect` (x0, y0, x1, y1)
+/// with corner radius `rad`; negative inside.
+fn rounded_rect_sd(p: (f32, f32), rect: (f32, f32, f32, f32), rad: f32) -> f32 {
+    let (x0, y0, x1, y1) = rect;
+    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let (hx, hy) = ((x1 - x0) / 2.0, (y1 - y0) / 2.0);
+    let rad = rad.min(hx).min(hy).max(0.0);
+    let qx = (p.0 - cx).abs() - (hx - rad);
+    let qy = (p.1 - cy).abs() - (hy - rad);
+    let outside = qx.max(0.0).hypot(qy.max(0.0));
+    outside + qx.max(qy).min(0.0) - rad
+}
+
+impl Ring {
+    /// Thickness of the bands that hold the corners.
+    fn band(&self) -> i32 {
+        (self.t + UNDER + self.r).min(self.h / 2)
+    }
+
+    /// Coverage (0..=1) of the pixel at `(x, y)`.
+    fn coverage(&self, x: i32, y: i32) -> f32 {
+        let p = (x as f32 + 0.5, y as f32 + 0.5);
+        let (w, h, t, r) = (self.w as f32, self.h as f32, self.t as f32, self.r as f32);
+        let outer_r = if self.round_outside && self.r > 0 {
+            r + t
+        } else {
+            0.0
+        };
+        let outer = rounded_rect_sd(p, (0.0, 0.0, w, h), outer_r);
+        let u = t + UNDER as f32;
+        let inner = rounded_rect_sd(p, (u, u, w - u, h - u), (r - UNDER as f32).max(0.0));
+        let inside_outer = (0.5 - outer).clamp(0.0, 1.0);
+        let inside_inner = (0.5 - inner).clamp(0.0, 1.0);
+        inside_outer * (1.0 - inside_inner)
+    }
+
+    /// The four strips as `(x, y, width, height)` inside the outer box:
+    /// top, bottom, left, right.
+    fn strips(&self) -> [(i32, i32, i32, i32); 4] {
+        let b = self.band();
+        let side = (self.t + UNDER).min(self.w / 2);
+        let mid = (self.h - 2 * b).max(0);
+        [
+            (0, 0, self.w, b),
+            (0, self.h - b, self.w, b),
+            (0, b, side, mid),
+            (self.w - side, b, side, mid),
+        ]
+    }
+
+    /// Premultiplied BGRA pixels of one strip.
+    fn render(&self, strip: (i32, i32, i32, i32), color: u32, opacity: u8) -> Vec<u32> {
+        let (sx, sy, sw, sh) = strip;
+        let (r, g, b) = samtix_core::brand::rgb_parts(color);
+        let max_a = f32::from(opacity.min(100)) / 100.0;
+        let mut out = Vec::with_capacity((sw.max(0) * sh.max(0)) as usize);
+        for y in sy..sy + sh {
+            for x in sx..sx + sw {
+                let a = self.coverage(x, y) * max_a;
+                let pm = |c: u8| (f32::from(c) * a + 0.5) as u32;
+                let a8 = (a * 255.0 + 0.5) as u32;
+                out.push((a8 << 24) | (pm(r) << 16) | (pm(g) << 8) | pm(b));
+            }
+        }
+        out
     }
 }
 
@@ -517,30 +626,15 @@ static FRAME_CLASS_REGISTERED: AtomicBool = AtomicBool::new(false);
 extern "system" fn frame_wndproc(h: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
-        WM_ERASEBKGND => LRESULT(1),
-        WM_PAINT => {
-            let mut ps = PAINTSTRUCT::default();
-            // SAFETY: standard paint cycle on our own window; the brush is
-            // created and deleted here. The colour lives in GWLP_USERDATA.
-            unsafe {
-                let dc: HDC = BeginPaint(h, &mut ps);
-                let color = GetWindowLongPtrW(h, GWLP_USERDATA) as u32;
-                let brush = CreateSolidBrush(COLORREF(color));
-                FillRect(dc, &ps.rcPaint, brush);
-                let _ = DeleteObject(HGDIOBJ(brush.0));
-                let _ = EndPaint(h, &ps);
-            }
-            LRESULT(0)
-        }
         // SAFETY: forwarding unhandled messages with the original arguments.
         _ => unsafe { DefWindowProcW(h, msg, wparam, lparam) },
     }
 }
 
-fn create_overlay(target: HWND, style: &FrameStyle) -> Result<Overlay> {
+fn create_strip() -> Result<HWND> {
     // SAFETY: class registration with a 'static name and a valid wndproc;
     // the window is ours and destroyed in `remove_frame`.
-    let h = unsafe {
+    unsafe {
         let hinstance = GetModuleHandleW(None).map_err(os_err)?;
         if !FRAME_CLASS_REGISTERED.swap(true, Ordering::Relaxed) {
             let class = WNDCLASSW {
@@ -573,31 +667,120 @@ fn create_overlay(target: HWND, style: &FrameStyle) -> Result<Overlay> {
             std::ptr::from_ref(&peek).cast(),
             size_of::<BOOL>() as u32,
         );
-        h
-    };
+        Ok(h)
+    }
+}
+
+fn create_overlay(target: HWND, style: &FrameStyle) -> Result<Overlay> {
+    let mut strips = [HWND::default(); 4];
+    for i in 0..strips.len() {
+        match create_strip() {
+            Ok(h) => strips[i] = h,
+            Err(e) => {
+                for s in &strips[..i] {
+                    // SAFETY: destroying the strips created just above.
+                    unsafe {
+                        let _ = DestroyWindow(*s);
+                    }
+                }
+                return Err(e);
+            }
+        }
+    }
     let mut o = Overlay {
-        hwnd: h,
-        shape: (0, 0, 0, 0),
+        strips,
+        rendered: None,
+        placed: None,
+        dwm_border: set_dwm_border(target, style.color),
     };
-    apply_overlay_style(&o, style);
     place_overlay(target, &mut o, Some(style));
     Ok(o)
 }
 
-fn apply_overlay_style(o: &Overlay, style: &FrameStyle) {
-    let alpha = (u32::from(style.opacity.min(100)) * 255 / 100) as u8;
-    // SAFETY: our own window; colour stored for WM_PAINT, then repainted.
-    unsafe {
-        SetWindowLongPtrW(o.hwnd, GWLP_USERDATA, colorref(style.color).0 as isize);
-        let _ = SetLayeredWindowAttributes(o.hwnd, COLORREF(0), alpha, LWA_ALPHA);
-        let _ = InvalidateRect(Some(o.hwnd), None, true);
+/// Apply a new colour/opacity: re-render on the next placement.
+fn apply_overlay_style(target: HWND, o: &mut Overlay, style: &FrameStyle) {
+    o.rendered = None;
+    if o.dwm_border.is_some() {
+        set_dwm_border(target, style.color);
     }
 }
 
-fn hide(h: HWND) {
-    // SAFETY: hiding our own frame window.
+impl Overlay {
+    fn hide(&mut self) {
+        for s in self.strips {
+            // SAFETY: hiding our own frame window.
+            unsafe {
+                let _ = ShowWindow(s, SW_HIDE);
+            }
+        }
+        self.placed = None;
+    }
+}
+
+/// Push premultiplied `pixels` (`w`×`hgt`) to layered window `h` at `(x, y)`.
+fn update_strip(h: HWND, x: i32, y: i32, w: i32, hgt: i32, pixels: &[u32]) -> Result<()> {
+    let bmi = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -hgt, // top-down
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+    // SAFETY: a fresh memory DC and a DIB section of exactly w*hgt*4 bytes,
+    // filled from `pixels` (same length, checked); both are released before
+    // returning. UpdateLayeredWindow copies the pixels, nothing is kept.
     unsafe {
-        let _ = ShowWindow(h, SW_HIDE);
+        if pixels.len() != (w.max(0) * hgt.max(0)) as usize {
+            return Err(PlatformError::Os("frame strip size mismatch".into()));
+        }
+        let dc = CreateCompatibleDC(None);
+        if dc.is_invalid() {
+            return Err(PlatformError::Os("CreateCompatibleDC failed".into()));
+        }
+        let bitmap = match CreateDIBSection(Some(dc), &bmi, DIB_RGB_COLORS, &mut bits, None, 0) {
+            Ok(b) if !bits.is_null() => b,
+            Ok(b) => {
+                let _ = DeleteObject(HGDIOBJ(b.0));
+                let _ = DeleteDC(dc);
+                return Err(PlatformError::Os("DIB section without bits".into()));
+            }
+            Err(e) => {
+                let _ = DeleteDC(dc);
+                return Err(os_err(e));
+            }
+        };
+        std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u32>(), pixels.len());
+        let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+        let dst = POINT { x, y };
+        let size = SIZE { cx: w, cy: hgt };
+        let src = POINT::default();
+        let blend = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: 255,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        let r = UpdateLayeredWindow(
+            h,
+            None,
+            Some(&dst),
+            Some(&size),
+            Some(dc),
+            Some(&src),
+            COLORREF(0),
+            Some(&blend),
+            ULW_ALPHA,
+        );
+        SelectObject(dc, old);
+        let _ = DeleteObject(HGDIOBJ(bitmap.0));
+        let _ = DeleteDC(dc);
+        r.map_err(os_err)
     }
 }
 
@@ -608,64 +791,71 @@ fn place_overlay(target: HWND, o: &mut Overlay, style: Option<&FrameStyle>) {
     // SAFETY: plain queries on the target window.
     let shown = unsafe { IsWindowVisible(target).as_bool() && !IsIconic(target).as_bool() };
     let Some(b) = frame_bounds(target).filter(|_| shown && !cloaked(target)) else {
-        hide(o.hwnd);
+        o.hide();
         return;
     };
     let dpi = dpi_of(target);
-    let t = scale(style.thickness.clamp(1, 64) as i32, dpi).max(1);
-    let inner_r = if style.rounded {
-        corner_radius(target, dpi)
-    } else {
-        0
+    // The recoloured native border already draws one pixel of the frame.
+    let native = i32::from(o.dwm_border.is_some());
+    let t = (scale(style.thickness.clamp(1, 64) as i32, dpi) - native).max(1);
+    let ring = Ring {
+        w: b.right - b.left + 2 * t,
+        h: b.bottom - b.top + 2 * t,
+        t,
+        r: corner_radius(target, dpi),
+        round_outside: style.rounded,
     };
-    let (x, y) = (b.left - t, b.top - t);
-    let (cx, cy) = (b.right - b.left + 2 * t, b.bottom - b.top + 2 * t);
-    if cx <= 2 * t || cy <= 2 * t {
-        hide(o.hwnd);
+    if ring.w <= 2 * (t + UNDER) || ring.h <= 2 * (t + UNDER) {
+        o.hide();
         return;
     }
-    let shape = (cx, cy, t, inner_r);
-    if o.shape != shape {
-        set_ring_region(o.hwnd, cx, cy, t, inner_r);
-        o.shape = shape;
+    let (x, y) = (b.left - t, b.top - t);
+    let key = (ring, style.color, style.opacity);
+    let strips = ring.strips();
+    if o.rendered != Some(key) {
+        for (h, s) in o.strips.iter().zip(strips) {
+            if s.2 <= 0 || s.3 <= 0 {
+                continue;
+            }
+            let pixels = ring.render(s, style.color, style.opacity);
+            if let Err(e) = update_strip(*h, x + s.0, y + s.1, s.2, s.3, &pixels) {
+                tracing::warn!("frame update failed: {e}");
+            }
+        }
+        o.rendered = Some(key);
     }
-    // SAFETY: positions our own window just below the target in z-order.
+    // Move all four together, right below the target in z-order.
+    // SAFETY: positions our own windows; the defer handle is consumed by
+    // EndDeferWindowPos (the system frees it if a step fails).
     unsafe {
-        let _ = SetWindowPos(
-            o.hwnd,
-            Some(target),
-            x,
-            y,
-            cx,
-            cy,
-            SWP_NOACTIVATE | SWP_SHOWWINDOW,
-        );
-    }
-}
-
-/// Shape the window as a ring `t` pixels wide.
-fn set_ring_region(h: HWND, cx: i32, cy: i32, t: i32, inner_r: i32) {
-    // SAFETY: regions are created here; `inner` is deleted, `outer` is handed
-    // to the system by SetWindowRgn (which then owns it) or deleted on failure.
-    unsafe {
-        let (outer, inner) = if inner_r > 0 {
-            let outer_r = inner_r + t;
-            (
-                CreateRoundRectRgn(0, 0, cx + 1, cy + 1, 2 * outer_r, 2 * outer_r),
-                CreateRoundRectRgn(t, t, cx - t + 1, cy - t + 1, 2 * inner_r, 2 * inner_r),
-            )
-        } else {
-            (
-                CreateRectRgn(0, 0, cx, cy),
-                CreateRectRgn(t, t, cx - t, cy - t),
-            )
-        };
-        CombineRgn(Some(outer), Some(outer), Some(inner), RGN_DIFF);
-        let _ = DeleteObject(HGDIOBJ(inner.0));
-        if SetWindowRgn(h, Some(outer), true) == 0 {
-            let _ = DeleteObject(HGDIOBJ(outer.0));
+        if let Ok(mut dwp) = BeginDeferWindowPos(4) {
+            let mut ok = true;
+            for (h, s) in o.strips.iter().zip(strips) {
+                let visibility = if s.2 > 0 && s.3 > 0 {
+                    SWP_SHOWWINDOW
+                } else {
+                    SWP_HIDEWINDOW
+                };
+                let flags = SWP_NOACTIVATE | SWP_NOSIZE | visibility;
+                match DeferWindowPos(dwp, *h, Some(target), x + s.0, y + s.1, 0, 0, flags) {
+                    Ok(next) => dwp = next,
+                    Err(_) => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
+                let _ = EndDeferWindowPos(dwp);
+            }
         }
     }
+    o.placed = Some(RECT {
+        left: x,
+        top: y,
+        right: x + ring.w,
+        bottom: y + ring.h,
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -837,8 +1027,7 @@ pub fn set_frame(frame: Option<FrameStyle>) {
                 _ => false,
             };
             if same_kind && let (Frame::Overlay(o), Some(f)) = (&mut p.frame, frame.as_ref()) {
-                apply_overlay_style(o, f);
-                o.shape = (0, 0, 0, 0);
+                apply_overlay_style(h, o, f);
                 place_overlay(h, o, Some(f));
                 continue;
             }
@@ -874,13 +1063,7 @@ pub fn overlay_rect(w: WindowId) -> Option<Rect> {
         let Frame::Overlay(o) = &s.windows.get(&key(hwnd(w)))?.frame else {
             return None;
         };
-        // SAFETY: plain queries on our own window.
-        if !unsafe { IsWindowVisible(o.hwnd) }.as_bool() {
-            return None;
-        }
-        let mut r = RECT::default();
-        // SAFETY: plain query into a local RECT.
-        unsafe { GetWindowRect(o.hwnd, &mut r) }.ok()?;
+        let r = o.placed?;
         Some(Rect {
             x: r.left,
             y: r.top,
@@ -1053,6 +1236,94 @@ mod tests {
         assert_eq!(active_hooks(), 0);
     }
 
+    const RING: Ring = Ring {
+        w: 300,
+        h: 200,
+        t: 6,
+        r: 12,
+        round_outside: true,
+    };
+
+    #[test]
+    fn ring_is_solid_outside_the_window_and_empty_inside() {
+        let r = RING;
+        // Middle of each edge, inside the visible band: fully covered.
+        for (x, y) in [(150, 2), (150, 197), (2, 100), (297, 100)] {
+            assert!((r.coverage(x, y) - 1.0).abs() < 1e-6, "({x},{y})");
+        }
+        // Reaches UNDER px below the window edge, then stops.
+        assert!(r.coverage(150, r.t + UNDER - 1) > 0.99);
+        assert!(r.coverage(150, r.t + UNDER + 1) < 0.01);
+        // Deep inside the window: nothing.
+        assert_eq!(r.coverage(150, 100), 0.0);
+        // Outside the rounded outer corner: nothing; on its edge: partial
+        // (anti-aliased), not a hard step.
+        assert_eq!(r.coverage(0, 0), 0.0);
+        let partial = (0..r.band())
+            .flat_map(|y| (0..r.band()).map(move |x| (x, y)))
+            .map(|(x, y)| r.coverage(x, y))
+            .filter(|c| *c > 0.05 && *c < 0.95)
+            .count();
+        assert!(
+            partial > 4,
+            "corner edge is smoothed ({partial} partial pixels)"
+        );
+    }
+
+    #[test]
+    fn square_ring_when_not_rounded() {
+        let r = Ring {
+            r: 0,
+            round_outside: false,
+            ..RING
+        };
+        assert!((r.coverage(0, 0) - 1.0).abs() < 1e-6);
+        assert!((r.coverage(299, 199) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn strips_cover_the_ring_exactly_once() {
+        for ring in [
+            RING,
+            Ring {
+                r: 0,
+                round_outside: false,
+                ..RING
+            },
+            Ring {
+                w: 40,
+                h: 30,
+                ..RING
+            },
+        ] {
+            let strips = ring.strips();
+            for y in 0..ring.h {
+                for x in 0..ring.w {
+                    let n = strips
+                        .iter()
+                        .filter(|s| x >= s.0 && x < s.0 + s.2 && y >= s.1 && y < s.1 + s.3)
+                        .count();
+                    assert!(n <= 1, "{ring:?}: ({x},{y}) in {n} strips");
+                    if ring.coverage(x, y) > 0.0 {
+                        assert_eq!(n, 1, "{ring:?}: ({x},{y}) not drawn");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn render_is_premultiplied() {
+        let px = RING.render((0, 0, RING.w, 1), 0x8A1538, 100);
+        let mid = px[150];
+        assert_eq!(mid >> 24, 255);
+        assert_eq!((mid >> 16) & 0xFF, 0x8A);
+        assert_eq!(mid & 0xFF, 0x38);
+        let half = RING.render((0, 0, RING.w, 1), 0x8A1538, 50)[150];
+        assert_eq!(half >> 24, 128);
+        assert_eq!((half >> 16) & 0xFF, 0x45);
+    }
+
     #[test]
     fn helpers() {
         assert_eq!(colorref(0x112233), COLORREF(0x332211));
@@ -1170,6 +1441,67 @@ mod tests {
             let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
         assert_eq!(thin, Some(FrameKind::Dwm), "Windows 11 uses the DWM border");
+    }
+
+    /// Pin a test window of our own with a frame and keep it on screen for
+    /// `SAMTIX_PREVIEW_SECS` (default 15) so the frame can be looked at or
+    /// captured. `SAMTIX_PREVIEW_THICKNESS` sets the thickness (default 4).
+    /// Prints the window's visible bounds in physical pixels.
+    /// `cargo test -p samtix-platform -- --ignored frame_preview --nocapture`
+    #[test]
+    #[ignore = "shows a window on the interactive desktop"]
+    fn frame_preview() {
+        use ::windows::Win32::UI::HiDpi::{
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
+        };
+        let env = |k: &str, d: u64| {
+            std::env::var(k)
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(d)
+        };
+        let secs = env("SAMTIX_PREVIEW_SECS", 15);
+        let thickness = env("SAMTIX_PREVIEW_THICKNESS", 4) as u32;
+        // Same awareness as the runner, so coordinates are physical pixels.
+        // SAFETY: plain per-thread setting, before any window is created.
+        unsafe {
+            let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
+        let h = test_window();
+        // SAFETY: placing our own test window.
+        unsafe {
+            let _ = SetWindowPos(h, None, 300, 220, 900, 600, SWP_NOACTIVATE);
+        }
+        pump(500);
+        let w = WindowId(key(h) as u64);
+        pin(
+            w,
+            Some(FrameStyle {
+                color: 0x8A1538,
+                thickness,
+                opacity: 100,
+                rounded: true,
+            }),
+        )
+        .expect("pin");
+        pump(300);
+        let fb = frame_bounds(h).expect("bounds");
+        eprintln!(
+            "PREVIEW bounds={},{},{},{} overlay={:?} dpi={} radius={}",
+            fb.left,
+            fb.top,
+            fb.right,
+            fb.bottom,
+            overlay_rect(w),
+            dpi_of(h),
+            corner_radius(h, dpi_of(h))
+        );
+        pump(secs * 1000);
+        unpin_all();
+        // SAFETY: destroying our own test window.
+        unsafe {
+            let _ = DestroyWindow(h);
+        }
     }
 
     /// Cross-process smoke test against a real Notepad window:
