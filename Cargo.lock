@@ -2953,6 +2953,7 @@ name = "samtix-module-always-on-top"
 version = "0.1.0"
 dependencies = [
  "samtix-core",
+ "samtix-platform",
  "serde_json",
  "tracing",
 ]

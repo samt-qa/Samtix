@@ -8,6 +8,7 @@
 
 pub mod ipc;
 pub mod menu;
+pub mod pin;
 mod types;
 
 #[cfg(windows)]
