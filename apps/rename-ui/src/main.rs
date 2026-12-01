@@ -70,6 +70,8 @@ fn main() -> anyhow::Result<()> {
             commands::apply,
             commands::undo,
             commands::add_paths,
+            commands::paste_paths,
+            commands::prefs,
             commands::items,
             commands::remember,
         ])
@@ -104,12 +106,7 @@ fn merge_forwarded(app: &tauri::AppHandle, rx: &mpsc::Receiver<Vec<PathBuf>>) {
         while let Ok(more) = rx.recv_timeout(MERGE_WINDOW) {
             batch.extend(more);
         }
-        let changed = app
-            .state::<Shared>()
-            .session
-            .lock()
-            .map(|mut s| s.add_paths(batch))
-            .unwrap_or(false);
+        let changed = app.state::<Shared>().add(batch).is_ok_and(|r| r.added > 0);
         if changed {
             let _ = app.emit("items-changed", ());
         }

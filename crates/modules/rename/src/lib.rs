@@ -21,11 +21,21 @@ pub const JOURNAL_FILE: &str = "rename-undo.json";
 /// Last options and search/replace history of the rename window.
 pub const UI_STATE_FILE: &str = "rename-ui.json";
 
+/// Settings of the rename window, edited on the Bulk Rename page of the
+/// settings window:
+/// - `drag_drop`: dropping files and folders on the window adds them;
+/// - `paste`: Ctrl+V and the "Paste" button add files copied in File
+///   Explorer (or paths copied as text);
+/// - `subfolder_levels`: the "Subfolder levels" a new rename starts with
+///   (0 = all levels, see `samtix_rename_core::Options::subfolder_levels`).
 pub fn default_settings() -> Value {
     json!({
         "context_menu": true,
         "remember_last": true,
-        "max_history": 20
+        "max_history": 20,
+        "drag_drop": true,
+        "paste": true,
+        "subfolder_levels": 0
     })
 }
 
