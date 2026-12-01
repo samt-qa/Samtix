@@ -42,6 +42,10 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_color_picker::ColorPicker::new()),
         Box::new(samtix_module_always_on_top::AlwaysOnTop::new()),
         Box::new(samtix_module_rename::Rename::new()),
+        Box::new(samtix_module_undo_close::UndoClose::new()),
+        Box::new(samtix_module_utilities::DiskMap::new()),
+        Box::new(samtix_module_utilities::PortInspector::new()),
+        Box::new(samtix_module_utilities::Timers::new()),
     ]
 }
 
@@ -797,6 +801,38 @@ mod tests {
         assert!(app.tray.is_empty());
         app.handle(&mut p, Event::Menu(MenuId(MENU_ACTION_BASE)));
         assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// Default shortcuts of every module are distinct, and on this machine
+    /// free to register (an installed Samtix may hold its own ones).
+    /// `cargo test -p samtix -- --ignored default_hotkeys_register --nocapture`
+    #[test]
+    #[ignore = "registers global hotkeys on the desktop"]
+    fn default_hotkeys_register() {
+        let mut seen = Vec::new();
+        for m in builtin_modules() {
+            for b in m.hotkeys(&m.default_settings()) {
+                assert!(!seen.contains(&b.hotkey), "{} reused", b.hotkey);
+                seen.push(b.hotkey);
+                let free = samtix_platform::hotkey_available(&b.hotkey);
+                eprintln!("{:<16} {:<22} {free:?}", m.id(), b.hotkey.to_string());
+                if !["color_picker", "always_on_top"].contains(&m.id()) {
+                    assert!(matches!(free, Ok(true)), "{} {}", m.id(), b.hotkey);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn default_hotkeys_are_distinct() {
+        let mut seen = Vec::new();
+        for m in builtin_modules() {
+            for b in m.hotkeys(&m.default_settings()) {
+                assert!(!seen.contains(&b.hotkey), "{} reused", b.hotkey);
+                seen.push(b.hotkey);
+            }
+        }
+        assert!(seen.len() >= 7);
     }
 
     #[test]

@@ -100,6 +100,10 @@ fn uninstall() -> anyhow::Result<()> {
         tracing::error!("uninstall: cannot remove the Explorer menu: {e}");
         result = Err(e.into());
     }
+    if let Err(e) = samtix_module_utilities::context_menu::apply(false, "en") {
+        tracing::error!("uninstall: cannot remove the disk map Explorer menu: {e}");
+        result = Err(e.into());
+    }
     tracing::info!("uninstall cleanup done");
     result
 }

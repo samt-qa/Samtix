@@ -6,6 +6,14 @@ module-always_on_top = Always on Top
 module-always_on_top-desc = Pin any window above all others with a shortcut.
 module-rename = Bulk Rename
 module-rename-desc = Rename many files at once with search & replace, regex, counters and dates.
+module-undo_close = Undo Close Window
+module-undo_close-desc = Reopen windows and Explorer folders you just closed, in the same place.
+module-disk_map = Disk Space Map
+module-disk_map-desc = See what fills a drive or folder as an interactive map and clean it up.
+module-port_inspector = Port Inspector
+module-port_inspector-desc = Find which program is using a network port, and end it if you need to.
+module-timers = Timers
+module-timers-desc = Floating countdowns, a stopwatch and Pomodoro sessions that stay on top.
 
 unsupported-os = Not supported on this system yet
 

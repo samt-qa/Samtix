@@ -2926,6 +2926,8 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-color-picker",
  "samtix-module-rename",
+ "samtix-module-undo-close",
+ "samtix-module-utilities",
  "samtix-platform",
  "serde_json",
  "tracing",
@@ -2991,6 +2993,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "samtix-module-undo-close"
+version = "0.1.0"
+dependencies = [
+ "samtix-core",
+ "samtix-platform",
+ "samtix-utilities-core",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "samtix-module-utilities"
+version = "0.1.0"
+dependencies = [
+ "samtix-core",
+ "samtix-platform",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "samtix-platform"
 version = "0.1.0"
 dependencies = [
@@ -3042,6 +3065,8 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-color-picker",
  "samtix-module-rename",
+ "samtix-module-undo-close",
+ "samtix-module-utilities",
  "samtix-platform",
  "serde",
  "serde_json",
