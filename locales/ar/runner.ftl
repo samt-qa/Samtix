@@ -15,3 +15,13 @@ notify-settings-invalid-body = تعذّرت قراءة { $file }، وتُستخ�
 
 rename-shell-verb = إعادة التسمية بـ Samtix
 folders-shell-verb = إنشاء مجلدات هنا…
+
+## أدوات النص: نتائج إجراء النص (أسماء عناصر القائمة في common.ftl)
+
+tt-count-words = الكلمات: { $count }
+tt-count-chars = الأحرف: { $count }
+tt-count-chars-no-spaces = الأحرف دون المسافات: { $count }
+tt-count-lines = الأسطر: { $count }
+tt-error-json = النص ليس JSON صالحًا، ولم يتغير.
+tt-error-base64 = النص ليس Base64 صالحًا، ولم يتغير.
+tt-error-not-text = البيانات بعد فك الترميز ليست نصًا، ولم يتغير النص.

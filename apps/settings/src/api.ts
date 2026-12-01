@@ -8,10 +8,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { BUILTIN_FORMATS } from "./colorFormats";
+import { textToolsDefaults } from "./textActions";
 
 export type Theme = "system" | "light" | "dark";
 export type Lang = "ar" | "en";
-export type ModuleId = "color_picker" | "always_on_top" | "rename";
+export type ModuleId = "color_picker" | "always_on_top" | "rename" | "text_tools" | "snippets";
 export type Settings = Record<string, unknown>;
 
 export interface GeneralSettings {
@@ -200,6 +201,8 @@ function mockBridge(): Bridge {
       folders_copy_structure: true,
       folders_open_after: true,
     },
+    text_tools: textToolsDefaults(),
+    snippets: { picker: true, hotkey: "Win+Shift+Q", insert_method: "auto", snippets: [] },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);

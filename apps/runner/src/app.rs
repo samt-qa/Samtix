@@ -5,6 +5,7 @@
 //! states, enable/disable modules, update autostart) and
 //! `src/runner/hotkey_conflict_detector.cpp` (record conflicts for the UI).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -40,6 +41,8 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_color_picker::ColorPicker::new()),
         Box::new(samtix_module_always_on_top::AlwaysOnTop::new()),
         Box::new(samtix_module_rename::Rename::new()),
+        Box::new(samtix_module_text_tools::TextTools::new()),
+        Box::new(samtix_module_snippets::Snippets::new()),
     ]
 }
 
@@ -48,7 +51,7 @@ struct Slot {
     settings: Value,
     active: bool,
     /// Registered hotkeys: id → action.
-    hotkeys: Vec<(HotkeyId, &'static str)>,
+    hotkeys: Vec<(HotkeyId, Cow<'static, str>)>,
     conflicts: Vec<Hotkey>,
 }
 
@@ -567,6 +570,7 @@ mod tests {
     #[derive(Default)]
     struct TestModule {
         hits: std::sync::Arc<std::sync::atomic::AtomicU32>,
+        actions: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     }
     impl Module for TestModule {
         fn id(&self) -> &'static str {
@@ -584,8 +588,11 @@ mod tests {
         fn on_settings_changed(&mut self, _s: &Value) -> ModResult<()> {
             Ok(())
         }
-        fn on_hotkey(&mut self, _a: &str) -> ModResult<()> {
+        fn on_hotkey(&mut self, a: &str) -> ModResult<()> {
             self.hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if let Ok(mut v) = self.actions.lock() {
+                v.push(a.to_owned());
+            }
             Ok(())
         }
         fn supported_on(&self) -> &'static [Os] {
@@ -595,11 +602,19 @@ mod tests {
             s["hotkey"]
                 .as_str()
                 .and_then(|h| h.parse().ok())
-                .map(|hotkey| HotkeyBinding {
-                    action: "go",
-                    hotkey,
-                })
+                .map(|hotkey| HotkeyBinding::new("go", hotkey))
                 .into_iter()
+                // `"extra": {"a": "Ctrl+Alt+1"}` adds a run-time action per entry.
+                .chain(
+                    s["extra"]
+                        .as_object()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|(id, hk)| {
+                            let hotkey = hk.as_str()?.parse().ok()?;
+                            Some(HotkeyBinding::new(format!("item:{id}"), hotkey))
+                        }),
+                )
                 .collect()
         }
     }
@@ -646,6 +661,36 @@ mod tests {
                 .expect("load")
                 .is_enabled("test_mod")
         );
+    }
+
+    #[test]
+    fn run_time_actions_are_delivered() {
+        let dir = std::env::temp_dir().join(format!("samtix-dyn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = SettingsStore::new(&dir);
+        let settings = json!({
+            "hotkey": "Win+Shift+C",
+            "extra": {"a": "Ctrl+Alt+1", "b": "Ctrl+Alt+2"}
+        });
+        store.save_module("test_mod", &settings, 1).expect("save");
+        let m = TestModule::default();
+        let actions = std::sync::Arc::clone(&m.actions);
+        let mut app = App::new(store, GeneralSettings::default(), vec![Box::new(m)]);
+        let mut p = FakePlatform::default();
+        app.start(&mut p);
+        assert_eq!(p.hotkeys.len(), 3);
+        let id_of = |p: &FakePlatform, hk: &str| {
+            p.hotkeys
+                .iter()
+                .find(|(_, h)| h.to_string() == hk)
+                .map(|(id, _)| *id)
+                .expect("registered")
+        };
+        let b = id_of(&p, "Ctrl+Alt+2");
+        app.handle(&mut p, Event::Hotkey(b));
+        let go = id_of(&p, "Win+Shift+C");
+        app.handle(&mut p, Event::Hotkey(go));
+        assert_eq!(*actions.lock().expect("lock"), ["item:b", "go"]);
     }
 
     #[test]

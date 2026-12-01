@@ -458,10 +458,7 @@ impl Module for AlwaysOnTop {
 
     fn hotkeys(&self, settings: &Value) -> Vec<HotkeyBinding> {
         let mut out: Vec<HotkeyBinding> = hotkey_from(settings, "hotkey", DEFAULT_HOTKEY)
-            .map(|hotkey| HotkeyBinding {
-                action: ACTION_TOGGLE,
-                hotkey,
-            })
+            .map(|hotkey| HotkeyBinding::new(ACTION_TOGGLE, hotkey))
             .into_iter()
             .collect();
         // The ghost hotkey exists only while ghost mode is switched on.
@@ -469,10 +466,7 @@ impl Module for AlwaysOnTop {
             && let Some(hotkey) = hotkey_from(settings, "ghost_hotkey", DEFAULT_GHOST_HOTKEY)
             && !out.iter().any(|b| b.hotkey == hotkey)
         {
-            out.push(HotkeyBinding {
-                action: ACTION_GHOST,
-                hotkey,
-            });
+            out.push(HotkeyBinding::new(ACTION_GHOST, hotkey));
         }
         out
     }

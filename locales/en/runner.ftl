@@ -15,3 +15,13 @@ notify-settings-invalid-body = { $file } could not be read; defaults are being u
 
 rename-shell-verb = Rename with Samtix
 folders-shell-verb = Create folders here…
+
+## Text Tools: results shown after a text action (menu labels are in common.ftl)
+
+tt-count-words = Words: { $count }
+tt-count-chars = Characters: { $count }
+tt-count-chars-no-spaces = Characters without spaces: { $count }
+tt-count-lines = Lines: { $count }
+tt-error-json = Not valid JSON. The text was left unchanged.
+tt-error-base64 = Not valid Base64. The text was left unchanged.
+tt-error-not-text = The decoded data is not text. The text was left unchanged.

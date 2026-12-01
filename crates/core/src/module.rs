@@ -5,6 +5,7 @@
 //! nothing until `enable`, owns no hotkey or hook while disabled, and receives
 //! hotkey activations from the runner.
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -63,10 +64,22 @@ pub struct ModuleContext {
 
 /// A hotkey a module wants while it is enabled. The runner registers it and
 /// calls [`Module::on_hotkey`] with `action` when it fires.
+///
+/// `action` is usually a constant (`"activate"`), but can be built at run
+/// time, for example one action per user-defined snippet (`"snippet:a1"`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HotkeyBinding {
-    pub action: &'static str,
+    pub action: Cow<'static, str>,
     pub hotkey: Hotkey,
+}
+
+impl HotkeyBinding {
+    pub fn new(action: impl Into<Cow<'static, str>>, hotkey: Hotkey) -> Self {
+        Self {
+            action: action.into(),
+            hotkey,
+        }
+    }
 }
 
 pub trait Module: Send {

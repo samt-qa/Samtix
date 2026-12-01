@@ -1,45 +1,21 @@
-//! Arabic text normalization for file names (not in PowerRename).
+//! Arabic text normalization for file names (not in PowerRename). The
+//! character rules live in `samtix-text-core`, shared with the Text Tools.
+
+use samtix_text_core::arabic::{DigitStyle, LetterOptions, convert_digit, normalize_letter};
+pub use samtix_text_core::arabic::{TATWEEL, is_tashkeel};
 
 use crate::options::{ArabicOptions, Digits};
-
-/// Harakat, tanween, shadda, sukun, the superscript alef and the Quranic
-/// annotation marks.
-pub fn is_tashkeel(c: char) -> bool {
-    matches!(c,
-        '\u{0610}'..='\u{061A}'
-        | '\u{064B}'..='\u{065F}'
-        | '\u{0670}'
-        | '\u{06D6}'..='\u{06DC}'
-        | '\u{06DF}'..='\u{06E4}'
-        | '\u{06E7}'..='\u{06E8}'
-        | '\u{06EA}'..='\u{06ED}')
-}
-
-pub const TATWEEL: char = '\u{0640}';
-
-/// Convert one digit; other characters pass through.
-fn convert_digit(c: char, to: Digits) -> char {
-    match to {
-        Digits::Keep => c,
-        Digits::Western => match c {
-            // Arabic-Indic ٠..٩ and Eastern (Persian/Urdu) ۰..۹.
-            '\u{0660}'..='\u{0669}' => char::from(b'0' + (c as u32 - 0x0660) as u8),
-            '\u{06F0}'..='\u{06F9}' => char::from(b'0' + (c as u32 - 0x06F0) as u8),
-            _ => c,
-        },
-        Digits::ArabicIndic => match c {
-            '0'..='9' => char::from_u32(0x0660 + (c as u32 - '0' as u32)).unwrap_or(c),
-            '\u{06F0}'..='\u{06F9}' => char::from_u32(c as u32 - 0x06F0 + 0x0660).unwrap_or(c),
-            _ => c,
-        },
-    }
-}
 
 /// Apply the selected Arabic options to `s`.
 pub fn normalize(s: &str, o: &ArabicOptions) -> String {
     if !o.is_active() {
         return s.to_owned();
     }
+    let letters = LetterOptions {
+        hamza: o.normalize_hamza,
+        taa_marbuta: o.taa_marbuta,
+        alef_maqsura: o.alef_maqsura,
+    };
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         if o.strip_tashkeel && is_tashkeel(c) {
@@ -48,13 +24,12 @@ pub fn normalize(s: &str, o: &ArabicOptions) -> String {
         if o.strip_tatweel && c == TATWEEL {
             continue;
         }
-        let c = match c {
-            'أ' | 'إ' | 'آ' | 'ٱ' if o.normalize_hamza => 'ا',
-            'ة' if o.taa_marbuta => 'ه',
-            'ى' if o.alef_maqsura => 'ي',
-            _ => convert_digit(c, o.digits),
-        };
-        out.push(c);
+        let c = normalize_letter(c, letters);
+        out.push(match o.digits {
+            Digits::Keep => c,
+            Digits::Western => convert_digit(c, DigitStyle::Latin),
+            Digits::ArabicIndic => convert_digit(c, DigitStyle::ArabicIndic),
+        });
     }
     out
 }

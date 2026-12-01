@@ -11,6 +11,7 @@ authors.workspace = true
 # IMPORTANT: this crate must never depend on an OS-specific crate.
 
 [dependencies]
+samtix-text-core.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 regex = { version = "1.13.2", default-features = false, features = ["std", "perf", "unicode"] }

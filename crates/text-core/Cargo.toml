@@ -1,0 +1,17 @@
+[package]
+name = "samtix-text-core"
+description = "Text tools logic: keyboard-layout fixing, Arabic and case transforms, snippets (pure, OS-independent)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+# IMPORTANT: this crate must never depend on an OS-specific crate.
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

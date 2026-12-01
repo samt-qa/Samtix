@@ -13,6 +13,7 @@ pub mod menu;
 pub mod picker;
 pub mod pin;
 pub mod shell_menu;
+pub mod text_io;
 mod types;
 
 #[cfg(windows)]

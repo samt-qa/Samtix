@@ -79,12 +79,38 @@ export function sameHotkey(a: unknown, b: unknown): boolean {
   return norm(a) === norm(b);
 }
 
-/** Every shortcut a tool registers with these settings: `hotkey`, plus
- * `ghost_hotkey` while Always on Top's ghost mode is on (see `hotkeys()` in
- * `crates/modules/always-on-top/src/lib.rs`). */
-export function activeHotkeys(settings: Record<string, unknown>): { field: string; hotkey: unknown }[] {
-  const out = [{ field: "hotkey", hotkey: settings.hotkey }];
-  if (settings.ghost_enabled === true) out.push({ field: "ghost_hotkey", hotkey: settings.ghost_hotkey });
+/** A shortcut a tool registers while it is on: `field` names where it is saved. */
+export interface UsedHotkey {
+  module: string;
+  field: string;
+  hotkey: string;
+}
+
+/**
+ * Every shortcut the tools' settings register (only the parts that are
+ * switched on). Mirrors `hotkeys()` of each module in `crates/modules/*`.
+ */
+export function usedHotkeys(module: string, s: Record<string, unknown>): UsedHotkey[] {
+  const out: UsedHotkey[] = [];
+  const add = (field: string, v: unknown, on = true) => {
+    if (on && typeof v === "string" && v.trim()) out.push({ module, field, hotkey: v });
+  };
+  if (module === "text_tools") {
+    add("hotkey", s.hotkey, s.layout_fix !== false);
+    add("menu_hotkey", s.menu_hotkey, s.menu !== false);
+  } else if (module === "snippets") {
+    add("hotkey", s.hotkey, s.picker !== false);
+    if (Array.isArray(s.snippets)) {
+      for (const sn of s.snippets as Record<string, unknown>[]) {
+        add(`snippet:${String(sn.id)}`, sn.hotkey, sn.enabled !== false);
+      }
+    }
+  } else if (module === "always_on_top") {
+    add("hotkey", s.hotkey);
+    add("ghost_hotkey", s.ghost_hotkey, s.ghost_enabled === true);
+  } else {
+    add("hotkey", s.hotkey);
+  }
   return out;
 }
 

@@ -2926,6 +2926,8 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-color-picker",
  "samtix-module-rename",
+ "samtix-module-snippets",
+ "samtix-module-text-tools",
  "samtix-platform",
  "serde_json",
  "tracing",
@@ -2991,6 +2993,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "samtix-module-snippets"
+version = "0.1.0"
+dependencies = [
+ "samtix-core",
+ "samtix-platform",
+ "samtix-text-core",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "samtix-module-text-tools"
+version = "0.1.0"
+dependencies = [
+ "samtix-core",
+ "samtix-platform",
+ "samtix-text-core",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "samtix-platform"
 version = "0.1.0"
 dependencies = [
@@ -3007,6 +3031,7 @@ name = "samtix-rename-core"
 version = "0.1.0"
 dependencies = [
  "regex",
+ "samtix-text-core",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3041,6 +3066,8 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-color-picker",
  "samtix-module-rename",
+ "samtix-module-snippets",
+ "samtix-module-text-tools",
  "samtix-platform",
  "serde",
  "serde_json",
@@ -3051,6 +3078,13 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "tracing",
+]
+
+[[package]]
+name = "samtix-text-core"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

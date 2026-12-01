@@ -203,7 +203,7 @@ impl NativePlatform {
         }
     }
 
-    fn build_menu(items: &[MenuItem]) -> Result<HMENU> {
+    pub(crate) fn build_menu(items: &[MenuItem]) -> Result<HMENU> {
         // SAFETY: menu handles are created here and either attached to the
         // parent menu (which then owns them) or destroyed on error.
         unsafe {

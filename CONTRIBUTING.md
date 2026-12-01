@@ -38,7 +38,7 @@ npm --prefix apps/settings run build   # TypeScript type check + build
 ## Code rules
 
 - **`unsafe` only in `crates/platform/src/windows`**, and every block has a `// SAFETY:` comment explaining why it is sound.
-- **Core crates stay pure.** `crates/core`, `crates/color-core` and `crates/rename-core` must not depend on any OS crate. CI enforces this.
+- **Core crates stay pure.** `crates/core`, `crates/color-core`, `crates/rename-core` and `crates/text-core` must not depend on any OS crate. CI enforces this.
 - **Errors:** use `thiserror` in libraries and `anyhow` in apps. Never call `unwrap()` in production code (clippy denies it).
 - **Pure logic gets unit tests.** This applies to anything in the core crates and anything a module can test without the OS.
 - **Ported behavior:** if you port logic from PowerToys, add a header comment naming the source files and update [NOTICE](NOTICE) if needed.
