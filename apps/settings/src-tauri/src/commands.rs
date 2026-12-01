@@ -1,0 +1,79 @@
+//! Tauri commands: thin wrappers over [`crate::backend`]. Every command runs
+//! off the UI thread (`async`) because the IPC ping and file I/O may block.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use samtix_core::settings::GeneralSettings;
+use serde_json::Value;
+use tauri::State;
+
+use crate::backend::{self, AppState, Backend, HotkeyCheck, IpcRunner, RuntimeState};
+
+pub struct Shared {
+    pub backend: Backend<IpcRunner>,
+    /// `--page` from the command line, handed to the UI once.
+    pub initial_page: Mutex<Option<String>>,
+}
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn err_chain(e: anyhow::Error) -> String {
+    format!("{e:#}")
+}
+
+#[tauri::command(async)]
+pub fn load_state(s: State<'_, Shared>) -> AppState {
+    let page = s.initial_page.lock().ok().and_then(|mut p| p.take());
+    s.backend.state(page)
+}
+
+#[tauri::command(async)]
+pub fn load_runtime(s: State<'_, Shared>) -> RuntimeState {
+    s.backend.runtime()
+}
+
+#[tauri::command(async)]
+pub fn save_general(s: State<'_, Shared>, general: GeneralSettings) -> CmdResult<()> {
+    s.backend.save_general(&general).map_err(err_chain)
+}
+
+#[tauri::command(async)]
+pub fn save_module(s: State<'_, Shared>, id: String, settings: Value) -> CmdResult<()> {
+    s.backend.save_module(&id, &settings).map_err(err_chain)
+}
+
+#[tauri::command(async)]
+pub fn check_hotkey(hotkey: String) -> HotkeyCheck {
+    backend::check_hotkey(&hotkey, samtix_platform::hotkey_available)
+}
+
+#[tauri::command(async)]
+pub fn open_config_dir(s: State<'_, Shared>) -> CmdResult<()> {
+    let dir = s.backend.config_dir();
+    std::fs::create_dir_all(dir).map_err(err)?;
+    samtix_platform::open_path(dir).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn export_settings(s: State<'_, Shared>, path: PathBuf) -> CmdResult<()> {
+    s.backend.export(&path).map_err(err_chain)
+}
+
+#[tauri::command(async)]
+pub fn import_settings(s: State<'_, Shared>, path: PathBuf) -> CmdResult<AppState> {
+    s.backend.import(&path).map_err(err_chain)?;
+    Ok(s.backend.state(None))
+}
+
+/// Start the runner when the user asks for it from the "not running" banner.
+#[tauri::command(async)]
+pub fn start_runner() -> CmdResult<()> {
+    let exe = backend::runner_exe().ok_or_else(|| "samtix not found".to_owned())?;
+    std::process::Command::new(exe).spawn().map_err(err)?;
+    Ok(())
+}

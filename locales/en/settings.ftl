@@ -1,0 +1,132 @@
+## Settings window (apps/settings)
+
+settings-window-title = Samtix Settings
+
+nav-label = Settings sections
+nav-general = General
+nav-modules = Tools
+nav-about = About
+nav-toggle-module = Turn { $name } on or off
+
+## General page
+
+general-desc = Language, appearance and how Samtix starts.
+
+group-appearance = Appearance
+language-label = Language
+language-hint = The window and the tray menu switch right away.
+theme-label = Theme
+theme-hint = Follow the system or pick a fixed theme.
+theme-system = System
+theme-light = Light
+theme-dark = Dark
+
+group-startup = Startup
+run-at-startup = Start when I sign in
+run-at-startup-hint = Samtix starts quietly in the notification area.
+run-elevated = Run as administrator
+run-elevated-hint = Lets shortcuts and pinning work on programs that run as administrator. Applies the next time Samtix starts.
+elevated-now = Running as administrator now
+not-elevated-now = Not running as administrator now
+
+group-backup = Backup and restore
+config-folder = Settings folder
+config-folder-open = Open folder
+export-label = Export settings
+export-hint = Save every setting to one file.
+export-button = Export…
+import-label = Import settings
+import-hint = Replace the current settings with a saved file.
+import-button = Import…
+export-done = Settings exported.
+import-done = Settings imported.
+file-filter = Samtix settings
+
+group-updates = Updates
+current-version = Version { $version }
+updates-hint = Checks GitHub Releases only when you click. Nothing else is sent.
+updates-check = Check for updates
+updates-checking = Checking…
+updates-latest = You have the latest version.
+updates-available = Version { $version } is available.
+updates-download = Download
+updates-failed = Couldn't check for updates. Check your connection and try again.
+
+runner-down-title = Samtix isn't running
+runner-down-body = Your changes are saved. Shortcuts and the tray icon come back when Samtix runs.
+runner-down-start = Start Samtix
+runner-start-failed = Couldn't start Samtix: { $error }
+
+## Shared by module pages
+
+module-enable = Enable { $name }
+module-off-note = Turned off. It uses no memory and no shortcut until you turn it on.
+
+group-activation = Activation
+hotkey-label = Shortcut
+hotkey-hint = Select the shortcut, then press the new keys.
+hotkey-recording = Press the new shortcut… Esc cancels.
+hotkey-edit = Change shortcut, current { $hotkey }
+hotkey-reset = Reset to default
+hotkey-need-modifier = Include at least one of Win, Ctrl, Alt or Shift.
+hotkey-bad-key = That key can't be part of a shortcut.
+hotkey-taken = Another program is already using this shortcut.
+hotkey-used-by = { $module } already uses this shortcut.
+hotkey-runtime-conflict = Samtix couldn't register this shortcut because another program is using it.
+
+save-failed = Couldn't save: { $error }
+action-failed = Something went wrong: { $error }
+
+## Color Picker page
+
+cp-group-behavior = Behavior
+cp-click-action = When you click
+cp-click-copy = Copy the color
+cp-click-editor = Open the editor
+cp-default-format = Copy format
+cp-show-name = Show the color name
+cp-show-name-hint = The closest named color, in the interface language.
+cp-group-editor = Editor
+cp-history-length = Colors to remember
+cp-history-hint = From 1 to 100.
+
+## Always on Top page
+
+aot-group-frame = Frame
+aot-frame-enabled = Draw a frame around pinned windows
+aot-frame-color = Frame color
+aot-color-theme = Theme color
+aot-color-windows = Windows accent color
+aot-color-custom = Custom
+aot-custom-color = Custom color
+aot-frame-thickness = Thickness
+aot-frame-opacity = Opacity
+aot-rounded = Rounded corners
+aot-group-behavior = Behavior
+aot-sound = Play a sound when pinning or unpinning
+aot-game-mode = Turn off while Game Mode is on
+aot-group-exclusions = Excluded apps
+aot-exclusions-hint = One program per line, for example game.exe. Their windows are never pinned.
+
+## Bulk Rename page
+
+rn-group-integration = Integration
+rn-context-menu = Show in the File Explorer context menu
+rn-context-menu-hint = Right-click files or folders and choose “Rename with Samtix”.
+rn-group-history = History
+rn-remember-last = Remember the last options
+rn-max-history = Search and replace entries to keep
+
+## About page
+
+about-tagline = Lightweight tools for Windows, in Arabic and English.
+about-privacy = No telemetry. Nothing leaves your computer unless you check for updates.
+about-source = Source code
+about-license = MIT license
+about-credits = Inspired by Microsoft PowerToys (MIT). Parts of its behavior were ported to Rust.
+about-powertoys = Microsoft PowerToys
+
+## Units
+
+unit-px = { $value } px
+unit-percent = { $value }%

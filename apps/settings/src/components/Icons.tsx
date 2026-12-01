@@ -1,0 +1,112 @@
+// Inline icons (stroke = currentColor) and the brand mark. Decorative: every
+// use sits next to visible text, so they are hidden from assistive tech.
+
+import type { ModuleId } from "../api";
+
+type P = { size?: number };
+
+const base = (size: number) => ({
+  width: size,
+  height: size,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.7,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+  focusable: false,
+});
+
+/** Same mark as `samtix_core::brand::render_icon_rgba` and the app icon. */
+export function BrandMark({ size = 28 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 1024 1024" aria-hidden focusable={false}>
+      <rect width="1024" height="1024" rx="225" fill="#8A1538" />
+      <polygon points="512,164 717,819 641,819 512,676 383,819 307,819" fill="#D4B465" />
+    </svg>
+  );
+}
+
+export function GearIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
+export function InfoIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </svg>
+  );
+}
+
+export function PipetteIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="m2 22 1-1h3l9-9" />
+      <path d="M3 21v-3l9-9" />
+      <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+    </svg>
+  );
+}
+
+export function PinIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 17v5" />
+      <path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.7V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </svg>
+  );
+}
+
+export function RenameIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M4 7V5h10v2M9 5v12M7 17h4" />
+      <path d="M16 13h5M18.5 10.5v9M16.5 19.5h4M16.5 10.5h4" />
+    </svg>
+  );
+}
+
+export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
+  switch (id) {
+    case "color_picker":
+      return <PipetteIcon size={size} />;
+    case "always_on_top":
+      return <PinIcon size={size} />;
+    case "rename":
+      return <RenameIcon size={size} />;
+  }
+}
+
+export function ExternalIcon({ size = 14 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </svg>
+  );
+}
+
+export function WarningIcon({ size = 18 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9v4M12 17h.01" />
+    </svg>
+  );
+}
+
+export function ResetIcon({ size = 16 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
