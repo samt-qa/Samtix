@@ -6,3 +6,6 @@ dist/
 # Local-only files
 .claude/
 SAMT_TOOLKIT_SPEC.md
+
+# Private product notes
+IDEAS.md
