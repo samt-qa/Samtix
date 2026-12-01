@@ -406,6 +406,10 @@ function FileGlyph() {
   );
 }
 
+// File names and search/replace patterns are shown left to right in both
+// languages: an auto direction would turn "رحلة_001.jpg" into "jpg.001_رحلة"
+// and scramble patterns such as "${start=1}". <bdi> still isolates them from
+// the surrounding RTL text.
 function ItemLine(props: { item: ItemRow; row: PreviewRow | undefined; checked: boolean; onToggle: () => void }) {
   const { l10n } = useLocalization();
   const { item, row } = props;
@@ -427,10 +431,10 @@ function ItemLine(props: { item: ItemRow; row: PreviewRow | undefined; checked: 
         <span className="rn-glyph" title={kind}>
           {item.is_dir ? <FolderGlyph /> : <FileGlyph />}
         </span>
-        <bdi className="rn-text">{item.name}</bdi>
+        <bdi className="rn-text" dir="ltr">{item.name}</bdi>
       </span>
       <span role="cell" className="rn-new" data-status={status} title={reason ?? undefined}>
-        {row?.new_name ? <bdi className="rn-text">{row.new_name}</bdi> : <span className="rn-dash">—</span>}
+        {row?.new_name ? <bdi className="rn-text" dir="ltr">{row.new_name}</bdi> : <span className="rn-dash">—</span>}
         {reason && <span className="rn-reason">{reason}</span>}
       </span>
     </>
@@ -518,7 +522,7 @@ function OptionsPanel(props: {
           <input
             id={ids.search}
             className="rn-input"
-            dir="auto"
+            dir="ltr"
             spellCheck={false}
             autoFocus
             list={ids.searchList}
@@ -543,7 +547,7 @@ function OptionsPanel(props: {
             id={ids.replace}
             ref={replaceRef}
             className="rn-input"
-            dir="auto"
+            dir="ltr"
             spellCheck={false}
             list={ids.replaceList}
             placeholder={t("ru-replace-placeholder")}
