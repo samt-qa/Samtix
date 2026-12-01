@@ -846,7 +846,7 @@ mod tests {
         let pid = std::process::id();
         let sampler = std::thread::spawn(move || {
             let sample = || {
-                let out = std::process::Command::new("powershell")
+                std::process::Command::new("powershell")
                     .args([
                         "-NoProfile",
                         "-Command",
@@ -856,8 +856,7 @@ mod tests {
                     ])
                     .output()
                     .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
-                    .unwrap_or_default();
-                out
+                    .unwrap_or_default()
             };
             std::thread::sleep(std::time::Duration::from_secs(3));
             let a = sample();
