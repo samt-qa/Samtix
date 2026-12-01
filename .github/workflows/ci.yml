@@ -58,10 +58,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: no OS crates in core / color-core / rename-core
+      - name: no OS crates in core / color-core / rename-core / clipboard-core
         shell: bash
         run: |
-          for c in samtix-core samtix-color-core samtix-rename-core; do
+          for c in samtix-core samtix-color-core samtix-rename-core samtix-clipboard-core; do
             for t in x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin; do
               if cargo tree -p "$c" --target "$t" -e normal --prefix none \
                   | grep -E '^(windows|windows-sys|winapi|libc|nix|rustix|core-foundation|objc)'; then
