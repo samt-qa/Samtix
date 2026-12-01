@@ -442,7 +442,7 @@ fn measure(dc: HDC, font: HFONT, text: &str) -> (i32, i32) {
     (rc.right - rc.left, rc.bottom - rc.top)
 }
 
-fn system_uses_dark_theme() -> bool {
+pub(crate) fn system_uses_dark_theme() -> bool {
     let mut value: u32 = 1;
     let mut size = size_of::<u32>() as u32;
     // SAFETY: reading one DWORD into a u32 of matching size.
