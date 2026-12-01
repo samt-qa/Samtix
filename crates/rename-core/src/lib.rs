@@ -23,6 +23,7 @@ pub mod arabic;
 pub mod case;
 pub mod datetime;
 pub mod exec;
+pub mod folders;
 pub mod options;
 pub mod plan;
 pub mod template;
