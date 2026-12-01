@@ -5,6 +5,7 @@ members = [
     "crates/platform",
     "crates/color-core",
     "crates/rename-core",
+    "crates/utilities-core",
     "crates/modules/color-picker",
     "crates/modules/always-on-top",
     "crates/modules/rename",
@@ -26,6 +27,7 @@ samtix-core = { path = "crates/core" }
 samtix-platform = { path = "crates/platform" }
 samtix-color-core = { path = "crates/color-core" }
 samtix-rename-core = { path = "crates/rename-core" }
+samtix-utilities-core = { path = "crates/utilities-core" }
 samtix-module-color-picker = { path = "crates/modules/color-picker" }
 samtix-module-always-on-top = { path = "crates/modules/always-on-top" }
 samtix-module-rename = { path = "crates/modules/rename" }
