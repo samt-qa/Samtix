@@ -7,6 +7,7 @@
 //! - `src/runner/auto_start_helper.cpp`   — start with Windows
 //! - `src/runner/restart_elevated.cpp`    — "run as administrator"
 
+pub(crate) mod always_on_top;
 mod autostart;
 mod event_loop;
 mod icon;

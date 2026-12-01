@@ -45,3 +45,32 @@ the runner, so there is no separate resident process like `ColorPickerUI`.
 The runner was unchanged at idle (Phase 0 numbers still apply). The settings window is
 the one place where Samtix uses a WebView, and it costs nothing when closed. PowerToys
 Settings (WinUI 3) also runs only while open. It was not opened for a measurement here.
+
+## Phase 2 — Always on Top (2026-12-01)
+
+Release runner with only Always on Top enabled, same method as Phase 0. The pin was done
+through the real hotkey (synthesized key presses) on a Notepad window. Rust 1.100.1.
+
+| Metric | Samtix runner | Notes |
+|---|---|---|
+| Binary size (`samtix.exe`, release) | 776 KB | +98 KB over Phase 0 (DWM, WinEvent hooks, frame window, sounds) |
+| Working set, idle, nothing pinned | **11.4 MB** | < 15 MB target still met |
+| Private bytes, idle | **1.7 MB** | |
+| CPU time over 10 s idle | **0 ms** | |
+| Working set with one window pinned (4 px frame) | **11.4 MB** | the frame is one GDI window shaped with a region, no bitmap |
+| CPU time over 5 s with a pinned window, idle | **0 ms** | no timer; the frame moves only on WinEvents |
+| WinEvent hooks, nothing pinned | **0** | from the runner log (`hooks=`) |
+| WinEvent hooks, one window pinned | 3 | 1 global (foreground) + 2 scoped to the pinned window's process |
+| Threads | 5 | unchanged |
+
+### Comparison with PowerToys Always on Top (0.102.3, same machine)
+
+| Process | Working set | Private bytes |
+|---|---|---|
+| `PowerToys.AlwaysOnTop` (separate resident process, idle) | 31.1 MB | 18.0 MB |
+| Samtix (inside the runner) | no measurable change | no measurable change |
+
+PowerToys keeps a separate process with global hooks for 7 events all the time, plus a
+Direct2D frame window and a 100 ms refresh timer per pinned window. Samtix installs no hook
+until something is pinned, uses the native DWM border for thin frames on Windows 11, and
+otherwise draws one click-through layered window per pinned window.

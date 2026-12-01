@@ -6,8 +6,8 @@ Phase status and acceptance results for Samtix. Each phase starts only after the
 |---|---|---|
 | 0 | Workspace, `core`, platform traits + Linux/macOS stubs, runner (tray, single instance, logs), settings + IPC + i18n, CI | ✅ Done (see acceptance below) |
 | 1 | Settings app (Tauri 2 + React + TS), themes, ar/en | ✅ Done (see acceptance below) |
-| 2 | Always on Top | ⏳ Next |
-| 3 | Color Picker | — |
+| 2 | Always on Top | ✅ Done (see acceptance below; the elevated-app case is still to verify) |
+| 3 | Color Picker | ⏳ Next |
 | 4 | Bulk Rename | — |
 | 5 | Installer, portable zip, winget, docs | — |
 
@@ -34,6 +34,21 @@ Also in place:
 - Pages: General, the three tools, and About. Tools that aren't supported on the current OS are shown disabled.
 - The window runs as a single instance (a second launch focuses it and switches page). Closing it ends the whole process tree.
 - Not verified visually: the native window itself, because the screen was locked during the run. The same UI was checked in the browser.
+
+## Phase 2 acceptance
+
+| Criterion | Result |
+|---|---|
+| Pin and unpin work on Explorer, Chrome, VS Code, and an elevated app (when Samtix runs elevated) | **Explorer** (`CabinetWClass`), **Chrome** and **VS Code** (`Chrome_WidgetWin_1`), and **Notepad** (packaged Windows 11 app): verified cross-process with the ignored smoke tests in `crates/platform/src/windows/always_on_top.rs`. Run them with `cargo test -p samtix-platform -- --ignored --test-threads=1 smoke`; `program_smoke` takes the program from `SAMTIX_SMOKE_EXE`, `SAMTIX_SMOKE_ARGS` and `SAMTIX_SMOKE_CLASS` (Chrome: `--new-window about:blank`, VS Code: `--new-window`). Each test checks that `WS_EX_TOPMOST` is set, the frame is created and follows a move, the thin frame switches to the DWM border, and `WS_EX_TOPMOST` is cleared on unpin. Notepad was also verified end to end through the release runner and a synthesized hotkey: pin, unpin, re-pin, then exiting the runner unpins it. **Not verified yet: an elevated app with Samtix elevated**, which needs a UAC prompt. |
+| The frame follows the window with no noticeable lag | The frame moves on `EVENT_OBJECT_LOCATIONCHANGE`, with no polling timer. Tests check that after a move the frame surrounds the window's DWM bounds evenly. On Windows 11, thin frames (1–2 px) are the window's own DWM border, which cannot lag. Not yet judged by eye during fast drags or across monitors with different DPI. |
+| No hook while nothing is pinned | Verified: `active_hooks() == 0` before the first pin, after the last unpin, and after a pinned window is destroyed (unit test, smoke tests, and the runner log `hooks=0`). |
+
+Implementation notes:
+- **Frame.** On Windows 11 with a thickness of 1–2 px, Samtix recolors the window's own border with `DWMWA_BORDER_COLOR`. The original color is saved and restored. Opacity and the rounded-corners option don't apply there, since the DWM border follows the window's own corners. Thicker frames, and all frames on Windows 10, use a click-through layered window (`WS_EX_LAYERED | WS_EX_TRANSPARENT`) shaped as a ring with a window region and painted with GDI rather than Direct2D, so rounded corners are not anti-aliased.
+- **Colors.** "Theme color" is the light-theme brand primary `#8A1538`. The Windows accent color is read from `HKCU\Software\Microsoft\Windows\DWM\AccentColor` when a window is pinned or settings change, not live when the accent changes.
+- **Game Mode** is detected the same way as PowerToys (`SHQueryUserNotificationState` reports full-screen Direct3D).
+- **Crash recovery.** Windows pinned by a run that crashed keep a window property, and the next start takes them back.
+- **Elevated windows.** Pinning an elevated window from a non-elevated Samtix fails (UIPI) and is only logged. There is no notification yet.
 
 ## Known follow-ups inside later phases
 
