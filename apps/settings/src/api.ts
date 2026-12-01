@@ -12,7 +12,7 @@ import { textToolsDefaults } from "./textActions";
 
 export type Theme = "system" | "light" | "dark";
 export type Lang = "ar" | "en";
-export type ModuleId = "color_picker" | "always_on_top" | "rename" | "text_tools" | "snippets";
+export type ModuleId = "color_picker" | "always_on_top" | "rename" | "text_tools" | "snippets" | "screenshot";
 export type Settings = Record<string, unknown>;
 
 export interface GeneralSettings {
@@ -105,6 +105,7 @@ interface Bridge {
   startRunner(): Promise<void>;
   pickSavePath(filterName: string): Promise<string | null>;
   pickOpenPath(filterName: string): Promise<string | null>;
+  pickFolder(): Promise<string | null>;
   openUrl(url: string): Promise<void>;
   showWindow(): Promise<void>;
   setTitle(title: string): Promise<void>;
@@ -135,6 +136,10 @@ const tauriBridge: Bridge = {
     saveDialog({ defaultPath: "samtix-settings.json", filters: jsonFilter(name) }),
   pickOpenPath: async (name) => {
     const p = await openDialog({ multiple: false, directory: false, filters: jsonFilter(name) });
+    return typeof p === "string" ? p : null;
+  },
+  pickFolder: async () => {
+    const p = await openDialog({ multiple: false, directory: true });
     return typeof p === "string" ? p : null;
   },
   openUrl: (url) => openUrl(url),
@@ -203,6 +208,29 @@ function mockBridge(): Bridge {
     },
     text_tools: textToolsDefaults(),
     snippets: { picker: true, hotkey: "Win+Shift+Q", insert_method: "auto", snippets: [] },
+    screenshot: {
+      hotkey: "Win+Ctrl+Shift+S",
+      region_enabled: true,
+      magnifier: true,
+      fullscreen_enabled: true,
+      hotkey_fullscreen: "Win+Ctrl+Shift+F",
+      fullscreen_scope: "cursor_monitor",
+      window_enabled: true,
+      hotkey_window: "Win+Ctrl+Shift+W",
+      print_screen: false,
+      print_screen_action: "region",
+      auto_save: true,
+      save_location: "desktop",
+      custom_folder: "",
+      file_name_pattern: "Screenshot {date} {time}",
+      format: "png",
+      jpeg_quality: 90,
+      copy_to_clipboard: true,
+      paste_as_file: true,
+      paste_folder_format: "ask",
+      sound: false,
+      notification: true,
+    },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);
@@ -280,6 +308,7 @@ function mockBridge(): Bridge {
     startRunner: ok,
     pickSavePath: async () => null,
     pickOpenPath: async () => null,
+    pickFolder: async () => String.raw`D:\Pictures\Captures`,
     openUrl: async (url) => {
       window.open(url, "_blank", "noopener");
     },

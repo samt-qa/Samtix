@@ -12,6 +12,7 @@ import { direction, localization, normalizeLang } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { GeneralPage } from "./pages/GeneralPage";
+import { ScreenshotPage } from "./pages/ScreenshotPage";
 import { SnippetsPage, TextToolsPage } from "./pages/TextPages";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
 import { isEnabled, useStore } from "./store";
@@ -24,6 +25,7 @@ const PAGES = [
   "rename",
   "text_tools",
   "snippets",
+  "screenshot",
   "about",
 ] as const;
 type Page = (typeof PAGES)[number];
@@ -115,6 +117,7 @@ function Shell() {
         {page === "rename" && <RenamePage />}
         {page === "text_tools" && <TextToolsPage />}
         {page === "snippets" && <SnippetsPage />}
+        {page === "screenshot" && <ScreenshotPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

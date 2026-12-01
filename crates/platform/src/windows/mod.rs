@@ -16,6 +16,7 @@ pub(crate) mod fsops;
 mod icon;
 mod instance;
 mod keys;
+pub(crate) mod screenshot;
 pub(crate) mod shell_menu;
 pub(crate) mod test_edit;
 pub(crate) mod text_io;

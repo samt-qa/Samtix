@@ -11,6 +11,7 @@ members = [
     "crates/modules/rename",
     "crates/modules/text-tools",
     "crates/modules/snippets",
+    "crates/modules/screenshot",
     "apps/runner",
     "apps/settings/src-tauri",
     "apps/rename-ui",
@@ -35,6 +36,7 @@ samtix-module-always-on-top = { path = "crates/modules/always-on-top" }
 samtix-module-rename = { path = "crates/modules/rename" }
 samtix-module-text-tools = { path = "crates/modules/text-tools" }
 samtix-module-snippets = { path = "crates/modules/snippets" }
+samtix-module-screenshot = { path = "crates/modules/screenshot" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -49,6 +51,8 @@ interprocess = "2.4.11"
 directories = "6.0.0"
 tempfile = "3.27.0"
 windows = "0.101.0"
+png = "0.18.1"
+jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

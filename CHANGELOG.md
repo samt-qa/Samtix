@@ -90,6 +90,25 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   snippet logic; Bulk Rename now shares its Arabic and case functions.
 - Hotkey actions can be created at run time (one per snippet).
 
+#### Screenshot
+- Capture a region, the full screen or the active window, each with its own shortcut and
+  switch: `Win+Ctrl+Shift+S`, `Win+Ctrl+Shift+F` and `Win+Ctrl+Shift+W`. Optionally the
+  Print Screen key alone; if Windows keeps it for the Snipping Tool, the settings page says
+  so and opens the right Windows setting.
+- Region: the screen freezes under a dimmed overlay on every monitor; drag to select, with
+  the size in pixels and an optional magnifier. Esc or a right-click cancels.
+- Full screen: the monitor under the cursor or all monitors. Active window: its visible
+  frame, without the shadow.
+- After a capture, each step can be turned off: save to the Desktop, Pictures\Screenshots or
+  a folder you choose (file name pattern with date and time, PNG or JPEG with a quality
+  setting), copy to the clipboard, shutter sound, and a notification with a preview and
+  “Open folder”.
+- Paste the capture anywhere. In a File Explorer folder or on the desktop it becomes a real
+  image file: Samtix asks PNG or JPEG (with “Remember my choice”), or always uses the format
+  set in “When pasting in a folder”.
+- Nothing runs between captures: no hook, window, timer or thread. +187 KB to `samtix.exe`
+  (see docs/benchmarks.md).
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

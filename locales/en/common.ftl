@@ -11,6 +11,9 @@ module-text_tools-desc = Fix text typed with the wrong keyboard layout, and chan
 module-snippets = Snippets
 module-snippets-desc = Save texts you type often and insert them anywhere with a shortcut or from a small menu.
 
+module-screenshot = Screenshot
+module-screenshot-desc = Capture a region, the whole screen or the active window, then save it, copy it, or paste it anywhere, even as a file into a folder.
+
 unsupported-os = Not supported on this system yet
 
 language-ar = العربية
