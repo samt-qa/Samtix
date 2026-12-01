@@ -24,6 +24,15 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and large text, a live text sample and a swap button. Turn it off with "Show the
   contrast checker" on the Color Picker page.
 
+#### Always on Top
+- Ghost mode (off by default): a second shortcut, `Win+Ctrl+G`, makes the active window
+  see-through and click-through and keeps it on top, so you can watch a video or a
+  reference over your work. Press it again to turn every ghost back into a normal window.
+  Choose the shortcut and the opacity (20–90%) in settings. The window's original
+  look is restored exactly when you un-ghost or unpin it, turn the tool off, exit
+  Samtix, and after a crash on the next start. Windows that draw their own transparency
+  are left alone.
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

@@ -7,13 +7,15 @@
 import { useLocalization } from "@fluent/react";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { api, type ModuleId } from "../api";
-import { parts, recordEvent, sameHotkey, toText } from "../hotkeys";
+import { activeHotkeys, parts, recordEvent, sameHotkey, toText } from "../hotkeys";
 import { isEnabled, useStore } from "../store";
 import { Kbd } from "./Controls";
 import { ResetIcon } from "./Icons";
 
 export function HotkeyRecorder(props: {
   module: ModuleId;
+  /** The setting this recorder edits (default `hotkey`). */
+  field?: string;
   value: string;
   defaultValue: string;
   onChange: (hotkey: string) => void;
@@ -27,18 +29,23 @@ export function HotkeyRecorder(props: {
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
 
-  // Conflicts with another Samtix tool, or reported by the runner.
+  // Conflicts with another shortcut of Samtix (another tool, or another
+  // shortcut of this tool), or reported by the runner.
+  const field = props.field ?? "hotkey";
   const other = state.modules.find(
     (m) =>
-      m.id !== props.module &&
       isEnabled(state.general, m.id) &&
-      sameHotkey(m.settings.hotkey, props.value),
+      activeHotkeys(m.settings).some(
+        (h) => !(m.id === props.module && h.field === field) && sameHotkey(h.hotkey, props.value),
+      ),
   );
   const runtimeConflict =
     state.runtime.runner?.hotkey_conflicts?.[props.module]?.some((h) => sameHotkey(h, props.value)) ??
     false;
   const conflict = other
-    ? l10n.getString("hotkey-used-by", { module: l10n.getString(`module-${other.id}`) })
+    ? other.id === props.module
+      ? l10n.getString("hotkey-used-here")
+      : l10n.getString("hotkey-used-by", { module: l10n.getString(`module-${other.id}`) })
     : runtimeConflict && isEnabled(state.general, props.module)
       ? l10n.getString("hotkey-runtime-conflict")
       : null;

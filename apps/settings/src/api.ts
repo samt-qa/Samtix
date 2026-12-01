@@ -180,6 +180,9 @@ function mockBridge(): Bridge {
       sound: false,
       excluded_apps: [],
       disable_in_game_mode: true,
+      ghost_enabled: false,
+      ghost_hotkey: "Win+Ctrl+G",
+      ghost_opacity: 60,
     },
     rename: { context_menu: true, remember_last: true, max_history: 20 },
   };

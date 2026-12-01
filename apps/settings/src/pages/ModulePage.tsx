@@ -86,31 +86,42 @@ export function ModulePage(props: { id: ModuleId; children: (ctx: ModuleCtx) => 
 /** The "Activation" group with the shortcut recorder, used by tools that have one. */
 export function ActivationGroup({ ctx }: { ctx: ModuleCtx }) {
   const { l10n } = useLocalization();
-  const labelId = useId();
-  const hintId = useId();
-  const value = String(ctx.settings.hotkey ?? ctx.module.defaults.hotkey ?? "");
   return (
     <Group title={l10n.getString("group-activation")}>
-      <div className="row">
-        <div className="row-text">
-          <span className="row-label" id={labelId}>
-            {l10n.getString("hotkey-label")}
-          </span>
-          <span className="row-hint" id={hintId}>
-            {l10n.getString("hotkey-hint")}
-          </span>
-        </div>
-        <div className="row-control">
-          <HotkeyRecorder
-            module={ctx.module.id}
-            value={value}
-            defaultValue={String(ctx.module.defaults.hotkey ?? "")}
-            onChange={(hotkey) => ctx.update({ hotkey })}
-            disabled={ctx.disabled}
-            hintId={hintId}
-          />
-        </div>
-      </div>
+      <HotkeyRow ctx={ctx} field="hotkey" />
     </Group>
+  );
+}
+
+/** A shortcut recorder row for the setting `field` (`hotkey`, `ghost_hotkey`, ...). */
+export function HotkeyRow(props: { ctx: ModuleCtx; field: string; disabled?: boolean }) {
+  const { l10n } = useLocalization();
+  const labelId = useId();
+  const hintId = useId();
+  const { ctx, field } = props;
+  const fallback = String(ctx.module.defaults[field] ?? "");
+  const value = String(ctx.settings[field] ?? fallback);
+  return (
+    <div className="row" data-disabled={props.disabled ?? false}>
+      <div className="row-text">
+        <span className="row-label" id={labelId}>
+          {l10n.getString("hotkey-label")}
+        </span>
+        <span className="row-hint" id={hintId}>
+          {l10n.getString("hotkey-hint")}
+        </span>
+      </div>
+      <div className="row-control">
+        <HotkeyRecorder
+          module={ctx.module.id}
+          field={field}
+          value={value}
+          defaultValue={fallback}
+          onChange={(hotkey) => ctx.update({ [field]: hotkey })}
+          disabled={ctx.disabled || props.disabled}
+          hintId={hintId}
+        />
+      </div>
+    </div>
   );
 }

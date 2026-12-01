@@ -79,6 +79,15 @@ export function sameHotkey(a: unknown, b: unknown): boolean {
   return norm(a) === norm(b);
 }
 
+/** Every shortcut a tool registers with these settings: `hotkey`, plus
+ * `ghost_hotkey` while Always on Top's ghost mode is on (see `hotkeys()` in
+ * `crates/modules/always-on-top/src/lib.rs`). */
+export function activeHotkeys(settings: Record<string, unknown>): { field: string; hotkey: unknown }[] {
+  const out = [{ field: "hotkey", hotkey: settings.hotkey }];
+  if (settings.ghost_enabled === true) out.push({ field: "ghost_hotkey", hotkey: settings.ghost_hotkey });
+  return out;
+}
+
 export function parts(hotkey: string): string[] {
   return hotkey.split("+").filter(Boolean);
 }
