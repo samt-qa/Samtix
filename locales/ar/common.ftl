@@ -1,4 +1,4 @@
-app-name = سَمْتِكس
+app-name = Samtix
 
 module-color_picker = منتقي الألوان
 module-color_picker-desc = التقط لونًا من أي مكان على الشاشة وانسخه بالتنسيق الذي تحتاجه.

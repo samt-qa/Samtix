@@ -1,6 +1,6 @@
 ## نافذة الإعدادات (apps/settings)
 
-settings-window-title = إعدادات سَمْتِكس
+settings-window-title = إعدادات Samtix
 
 nav-label = أقسام الإعدادات
 nav-general = عام
@@ -10,7 +10,7 @@ nav-toggle-module = تشغيل { $name } أو إيقافه
 
 ## الصفحة العامة
 
-general-desc = اللغة والمظهر وطريقة بدء سَمْتِكس.
+general-desc = اللغة والمظهر وطريقة بدء Samtix.
 
 group-appearance = المظهر
 language-label = اللغة
@@ -23,9 +23,9 @@ theme-dark = داكنة
 
 group-startup = بدء التشغيل
 run-at-startup = التشغيل عند تسجيل الدخول
-run-at-startup-hint = تبدأ سَمْتِكس بهدوء في منطقة الإشعارات.
+run-at-startup-hint = تبدأ Samtix بهدوء في منطقة الإشعارات.
 run-elevated = التشغيل كمسؤول
-run-elevated-hint = يسمح للاختصارات والتثبيت بالعمل على البرامج التي تعمل كمسؤول. يُطبَّق عند تشغيل سَمْتِكس في المرة القادمة.
+run-elevated-hint = يسمح للاختصارات والتثبيت بالعمل على البرامج التي تعمل كمسؤول. يُطبَّق عند تشغيل Samtix في المرة القادمة.
 elevated-now = تعمل الآن كمسؤول
 not-elevated-now = لا تعمل الآن كمسؤول
 
@@ -40,7 +40,7 @@ import-hint = استبدل الإعدادات الحالية بملف محفوظ
 import-button = استيراد…
 export-done = صُدِّرت الإعدادات.
 import-done = استُوردت الإعدادات.
-file-filter = إعدادات سَمْتِكس
+file-filter = إعدادات Samtix
 
 group-updates = التحديثات
 current-version = الإصدار { $version }
@@ -52,10 +52,10 @@ updates-available = الإصدار { $version } متاح.
 updates-download = تنزيل
 updates-failed = تعذّر البحث عن تحديثات. تحقّق من اتصالك وحاول مرة أخرى.
 
-runner-down-title = سَمْتِكس لا تعمل
-runner-down-body = تغييراتك محفوظة. تعود الاختصارات وأيقونة شريط المهام عند تشغيل سَمْتِكس.
-runner-down-start = تشغيل سَمْتِكس
-runner-start-failed = تعذّر تشغيل سَمْتِكس: { $error }
+runner-down-title = Samtix لا تعمل
+runner-down-body = تغييراتك محفوظة. تعود الاختصارات وأيقونة شريط المهام عند تشغيل Samtix.
+runner-down-start = تشغيل Samtix
+runner-start-failed = تعذّر تشغيل Samtix: { $error }
 
 ## مشترك بين صفحات الأدوات
 
@@ -72,7 +72,7 @@ hotkey-need-modifier = استخدم واحدًا على الأقل من Win أو
 hotkey-bad-key = لا يمكن استخدام هذا المفتاح في اختصار.
 hotkey-taken = برنامج آخر يستخدم هذا الاختصار.
 hotkey-used-by = { $module } تستخدم هذا الاختصار.
-hotkey-runtime-conflict = تعذّر على سَمْتِكس تسجيل هذا الاختصار لأن برنامجًا آخر يستخدمه.
+hotkey-runtime-conflict = تعذّر على Samtix تسجيل هذا الاختصار لأن برنامجًا آخر يستخدمه.
 
 save-failed = تعذّر الحفظ: { $error }
 action-failed = حدث خطأ: { $error }
@@ -112,7 +112,7 @@ aot-exclusions-hint = برنامج واحد في كل سطر، مثل game.exe. 
 
 rn-group-integration = التكامل
 rn-context-menu = الإظهار في قائمة الزر الأيمن في مستكشف الملفات
-rn-context-menu-hint = انقر بالزر الأيمن على ملفات أو مجلدات واختر «إعادة التسمية بسَمْتِكس».
+rn-context-menu-hint = انقر بالزر الأيمن على ملفات أو مجلدات واختر «إعادة التسمية بـ Samtix».
 rn-group-history = السجلّ
 rn-remember-last = تذكّر آخر الخيارات
 rn-max-history = عدد عبارات البحث والاستبدال المحفوظة

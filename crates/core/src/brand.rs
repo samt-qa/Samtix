@@ -3,7 +3,7 @@
 /// Display name (English).
 pub const NAME_EN: &str = "Samtix";
 /// Display name (Arabic).
-pub const NAME_AR: &str = "سَمْتِكس";
+pub const NAME_AR: &str = "Samtix";
 /// Stable identifier used for IPC names, mutexes, registry values, etc.
 /// Changing it breaks upgrades of existing installs, so keep it stable.
 pub const APP_ID: &str = "Samtix";
