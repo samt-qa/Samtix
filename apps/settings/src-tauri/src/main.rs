@@ -63,6 +63,8 @@ fn main() -> anyhow::Result<()> {
             commands::export_settings,
             commands::import_settings,
             commands::start_runner,
+            commands::run_action,
+            commands::open_rename,
             color::color_history,
             color::color_history_edit,
             color::color_info,

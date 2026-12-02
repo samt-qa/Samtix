@@ -192,6 +192,16 @@ export function ShelfIcon({ size = 20 }: P) {
   );
 }
 
+export function ChipIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="6" y="6" width="12" height="12" rx="1.5" />
+      <path d="M9.5 13.5 11 11l1.5 2 2-3.5" />
+      <path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -220,6 +230,8 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <RecipeIcon size={size} />;
     case "drop_shelf":
       return <ShelfIcon size={size} />;
+    case "system_info":
+      return <ChipIcon size={size} />;
   }
 }
 
@@ -245,6 +257,164 @@ export function ResetIcon({ size = 16 }: P) {
     <svg {...base(size)}>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
       <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+// ---- Page and settings-row icons (Fluent-like outline, 24 grid) ----
+
+export function HomeIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M3.5 10.5 12 3.5l8.5 7" />
+      <path d="M5.5 9v10a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9" />
+    </svg>
+  );
+}
+
+export function LanguageIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+    </svg>
+  );
+}
+
+export function PaletteIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z" />
+      <circle cx="7.5" cy="11" r="1" />
+      <circle cx="10" cy="7" r="1" />
+      <circle cx="14.5" cy="7" r="1" />
+      <circle cx="17" cy="10.5" r="1" />
+    </svg>
+  );
+}
+
+export function PowerIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 3v8" />
+      <path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
+    </svg>
+  );
+}
+
+export function ShieldIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z" />
+      <path d="m9 12 2.2 2.2L15.5 10" />
+    </svg>
+  );
+}
+
+export function ContextMenuIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="4" y="3.5" width="16" height="17" rx="2" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </svg>
+  );
+}
+
+export function FolderIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M3.5 7a2 2 0 0 1 2-2h3.8l2 2.2h7.2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
+export function ExportIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" />
+      <path d="M4 13.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-5.5" />
+    </svg>
+  );
+}
+
+export function ImportIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M4 13.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-5.5" />
+    </svg>
+  );
+}
+
+export function UpdateIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M20 11a8 8 0 0 0-14.6-4.5L3.5 9" />
+      <path d="M3.5 4v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.6 4.5l1.9-2.5" />
+      <path d="M20.5 20v-5h-5" />
+    </svg>
+  );
+}
+
+export function KeyboardIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="2.5" y="6" width="19" height="12" rx="2" />
+      <path d="M6 9.5h.01M9 9.5h.01M12 9.5h.01M15 9.5h.01M18 9.5h.01M6.5 12.5h.01M9.5 12.5h.01M12.5 12.5h.01M15.5 12.5h.01M8 15h8" />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.3 2.7 2.7L16 9.6" />
+    </svg>
+  );
+}
+
+export function BoltIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z" />
+    </svg>
+  );
+}
+
+export function AppsIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </svg>
+  );
+}
+
+export function SparkleIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 3.5 13.8 9a2 2 0 0 0 1.2 1.2l5.5 1.8-5.5 1.8a2 2 0 0 0-1.2 1.2L12 20.5 10.2 15A2 2 0 0 0 9 13.8L3.5 12 9 10.2A2 2 0 0 0 10.2 9z" />
+    </svg>
+  );
+}
+
+/** Points to the end side; `.chevron` flips it in RTL. */
+export function ChevronIcon({ size = 16 }: P) {
+  return (
+    <svg {...base(size)} className="chevron">
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
+
+export function CloseIcon({ size = 16 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M6 6l12 12M18 6 6 18" />
     </svg>
   );
 }

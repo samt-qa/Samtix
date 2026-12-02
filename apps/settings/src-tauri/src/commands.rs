@@ -95,6 +95,24 @@ pub fn import_settings(s: State<'_, Shared>, path: PathBuf) -> CmdResult<AppStat
     Ok(s.backend.state(None))
 }
 
+/// Run a tool action in the runner (Home page, quick access). `false` when
+/// the runner is not running.
+#[tauri::command(async)]
+pub fn run_action(s: State<'_, Shared>, module: String, action: String) -> bool {
+    s.backend.run_action(&module, &action)
+}
+
+/// Open the Bulk Rename window (it is not a runner action: the window works
+/// on its own).
+#[tauri::command(async)]
+pub fn open_rename() -> CmdResult<()> {
+    let exe = samtix_module_rename::context_menu::ui_exe()
+        .filter(|p| p.is_file())
+        .ok_or_else(|| "samtix-rename not found".to_owned())?;
+    std::process::Command::new(exe).spawn().map_err(err)?;
+    Ok(())
+}
+
 /// Start the runner when the user asks for it from the "not running" banner.
 #[tauri::command(async)]
 pub fn start_runner() -> CmdResult<()> {

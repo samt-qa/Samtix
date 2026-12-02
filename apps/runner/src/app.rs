@@ -56,6 +56,7 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_utilities::DiskMap::new()),
         Box::new(samtix_module_utilities::PortInspector::new()),
         Box::new(samtix_module_utilities::Timers::new()),
+        Box::new(samtix_module_utilities::SystemInfo::new()),
         Box::new(samtix_module_recipes::Recipes::new()),
         Box::new(samtix_module_drop_shelf::DropShelf::new()),
     ]
@@ -259,6 +260,21 @@ impl App {
         }
     }
 
+    /// A tool action asked for by the settings window (Home, quick access).
+    fn run_action(&mut self, module: &str, action: &str) {
+        let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|s| s.active && s.module.id() == module)
+        else {
+            tracing::info!("run action {module}/{action}: tool is off");
+            return;
+        };
+        if let Err(e) = slot.module.on_hotkey(action) {
+            tracing::error!("{module}: action {action} failed: {e}");
+        }
+    }
+
     /// A tool entry of the tray menu: same path as the module's shortcut.
     fn on_tray_action(&mut self, n: u32) {
         let Some(&(i, action)) = self.tray.get((n - MENU_ACTION_BASE) as usize) else {
@@ -307,6 +323,7 @@ impl App {
             IpcMessage::OpenSettings { page } => self.open_settings(p, page.as_deref()),
             IpcMessage::Quit => return Flow::Exit,
             IpcMessage::Notify { title, body } => notify(p, NotifyKind::Info, &title, &body),
+            IpcMessage::RunAction { module, action } => self.run_action(&module, &action),
             IpcMessage::Ping => {}
         }
         Flow::Continue
@@ -914,6 +931,36 @@ mod tests {
         );
         assert!(app.tray.is_empty());
         app.handle(&mut p, Event::Menu(MenuId(MENU_ACTION_BASE)));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn run_action_reaches_active_modules_only() {
+        let (mut app, mut p, hits) = setup("run-action");
+        app.start(&mut p);
+        let run = |app: &mut App, p: &mut FakePlatform, module: &str| {
+            app.handle(
+                p,
+                Event::Ipc(IpcMessage::RunAction {
+                    module: module.into(),
+                    action: "go".into(),
+                }),
+            );
+        };
+        run(&mut app, &mut p, "test_mod");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Unknown tools are ignored.
+        run(&mut app, &mut p, "nope");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // A tool that is off does nothing.
+        app.handle(
+            &mut p,
+            Event::Ipc(IpcMessage::SetModuleEnabled {
+                module: "test_mod".into(),
+                enabled: false,
+            }),
+        );
+        run(&mut app, &mut p, "test_mod");
         assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 

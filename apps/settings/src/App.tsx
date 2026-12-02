@@ -1,4 +1,4 @@
-// Shell: sidebar navigation (General, each tool with its on/off switch,
+// Shell: sidebar navigation (Home, General, each tool with a dot when it is on,
 // About) and the current page, like PowerToys' `ShellPage.xaml`. Language
 // and theme come straight from the settings state, so changing them re-renders
 // everything at once: no reload, no restart.
@@ -6,22 +6,25 @@
 import { LocalizationProvider, useLocalization } from "@fluent/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api, type ModuleId, type Theme } from "./api";
-import { Button, Switch } from "./components/Controls";
-import { BrandMark, GearIcon, InfoIcon, ModuleIcon, WarningIcon } from "./components/Icons";
+import { Button } from "./components/Controls";
+import { BrandMark, GearIcon, HomeIcon, InfoIcon, ModuleIcon, WarningIcon } from "./components/Icons";
 import { direction, localization, normalizeLang } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ClipboardPage } from "./pages/ClipboardPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { DropShelfPage } from "./pages/DropShelfPage";
 import { GeneralPage } from "./pages/GeneralPage";
+import { HomePage } from "./pages/HomePage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { ScreenshotPage } from "./pages/ScreenshotPage";
+import { SystemInfoPage } from "./pages/SystemInfoPage";
 import { SnippetsPage, TextToolsPage } from "./pages/TextPages";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
 import { DiskMapPage, PortInspectorPage, TimersPage, UndoClosePage } from "./pages/UtilityPages";
 import { isEnabled, useStore } from "./store";
 
 const PAGES = [
+  "home",
   "general",
   "color_picker",
   "color_picker_editor",
@@ -35,6 +38,7 @@ const PAGES = [
   "disk_map",
   "port_inspector",
   "timers",
+  "system_info",
   "recipes",
   "drop_shelf",
   "about",
@@ -42,7 +46,7 @@ const PAGES = [
 type Page = (typeof PAGES)[number];
 
 function asPage(p: string | null | undefined): Page {
-  return (PAGES as readonly string[]).includes(p ?? "") ? (p as Page) : "general";
+  return (PAGES as readonly string[]).includes(p ?? "") ? (p as Page) : "home";
 }
 
 function useSystemDark(): boolean {
@@ -121,6 +125,7 @@ function Shell() {
       <Sidebar page={page} onNavigate={setPage} />
       <main className="content" tabIndex={-1} ref={mainRef}>
         {!state.runtime.runner_running && <RunnerBanner />}
+        {page === "home" && <HomePage onNavigate={setPage} />}
         {page === "general" && <GeneralPage />}
         {page === "color_picker" && <ColorPickerPage onOpenEditor={() => setPage("color_picker_editor")} />}
         {page === "color_picker_editor" && <ColorEditorPage onBack={() => setPage("color_picker")} />}
@@ -134,6 +139,7 @@ function Shell() {
         {page === "disk_map" && <DiskMapPage />}
         {page === "port_inspector" && <PortInspectorPage />}
         {page === "timers" && <TimersPage />}
+        {page === "system_info" && <SystemInfoPage />}
         {page === "recipes" && <RecipesPage />}
         {page === "drop_shelf" && <DropShelfPage />}
         {page === "about" && <AboutPage />}
@@ -151,7 +157,7 @@ function Shell() {
 
 function Sidebar(props: { page: Page; onNavigate: (p: Page) => void }) {
   const { l10n } = useLocalization();
-  const { state, setModuleEnabled } = useStore();
+  const { state } = useStore();
   // The editor belongs to the Color Picker entry.
   const current: Page = props.page === "color_picker_editor" ? "color_picker" : props.page;
   const item = (p: Page, icon: ReactNode, label: string) => (
@@ -173,32 +179,31 @@ function Sidebar(props: { page: Page; onNavigate: (p: Page) => void }) {
         <span className="brand-name">{l10n.getString("app-name")}</span>
       </div>
       <div className="nav-list">
+        {item("home", <HomeIcon />, l10n.getString("nav-home"))}
         {item("general", <GearIcon />, l10n.getString("nav-general"))}
         <div className="nav-section">{l10n.getString("nav-modules")}</div>
         {state.modules.map((m) => {
           const id = m.id as ModuleId;
           const name = l10n.getString(`module-${id}`);
           const on = m.supported && isEnabled(state.general, id);
+          // The on/off switch is at the top of the tool's own page; here a
+          // gold dot on the icon shows the state, so the name has the full
+          // width (Arabic names are longer).
           return (
-            <div key={id} className="nav-module" aria-current={current === id ? "page" : undefined}>
-              <button
-                type="button"
-                className="nav-item"
-                aria-current={current === id ? "page" : undefined}
-                onClick={() => props.onNavigate(id)}
-              >
-                <span className="nav-module-icon" data-on={on}>
-                  <ModuleIcon id={id} />
-                </span>
-                <span>{name}</span>
-              </button>
-              <Switch
-                label={l10n.getString("nav-toggle-module", { name })}
-                checked={on}
-                disabled={!m.supported}
-                onChange={(v) => setModuleEnabled(id, v)}
-              />
-            </div>
+            <button
+              key={id}
+              type="button"
+              className="nav-item nav-module"
+              data-on={on}
+              aria-current={current === id ? "page" : undefined}
+              aria-description={l10n.getString(on ? "nav-module-on" : "nav-module-off")}
+              onClick={() => props.onNavigate(id)}
+            >
+              <span className="nav-module-icon" data-on={on}>
+                <ModuleIcon id={id} />
+              </span>
+              <span className="nav-module-name">{name}</span>
+            </button>
           );
         })}
       </div>

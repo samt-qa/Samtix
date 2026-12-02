@@ -7,7 +7,7 @@ import { useId, type ReactNode } from "react";
 import type { ModuleId, ModuleState, Settings } from "../api";
 import { Group, Row, Switch } from "../components/Controls";
 import { HotkeyRecorder } from "../components/HotkeyRecorder";
-import { ModuleIcon, WarningIcon } from "../components/Icons";
+import { KeyboardIcon, ModuleIcon, WarningIcon } from "../components/Icons";
 import { Illustration } from "../components/Illustrations";
 import { isEnabled, useStore } from "../store";
 
@@ -55,6 +55,7 @@ export function ModulePage(props: { id: ModuleId; children: (ctx: ModuleCtx) => 
       <section className="group">
         <div className="group-body">
           <Row
+            icon={<ModuleIcon id={props.id} />}
             label={l10n.getString("module-enable", { name })}
             htmlFor={switchId}
             hint={!enabled && module.supported ? l10n.getString("module-off-note") : undefined}
@@ -103,6 +104,9 @@ export function HotkeyRow(props: { ctx: ModuleCtx; field: string; disabled?: boo
   const value = String(ctx.settings[field] ?? fallback);
   return (
     <div className="row" data-disabled={props.disabled ?? false}>
+      <span className="row-icon">
+        <KeyboardIcon />
+      </span>
       <div className="row-text">
         <span className="row-label" id={labelId}>
           {l10n.getString("hotkey-label")}

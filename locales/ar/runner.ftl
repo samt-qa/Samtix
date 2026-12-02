@@ -157,3 +157,8 @@ ds-name-text = نص
 ds-name-link = رابط
 ds-name-image = صورة
 ds-name-file = ملف
+
+## System Info
+
+si-tray-open = معلومات الجهاز
+si-tray-bar = شريط الأداء

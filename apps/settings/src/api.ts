@@ -21,6 +21,7 @@ export type ModuleId =
   | "disk_map"
   | "port_inspector"
   | "timers"
+  | "system_info"
   | "text_tools"
   | "snippets"
   | "screenshot"
@@ -37,6 +38,8 @@ export interface GeneralSettings {
   run_elevated: boolean;
   /** Windows 11: the "Samtix" submenu in File Explorer's short menu. */
   windows11_menu: boolean;
+  /** Shortcut conflicts the user chose to ignore (normalized hotkeys). */
+  ignored_conflicts?: string[];
   modules: Record<string, boolean>;
 }
 
@@ -142,6 +145,9 @@ interface Bridge {
   exportSettings(path: string): Promise<void>;
   importSettings(path: string): Promise<AppState>;
   startRunner(): Promise<void>;
+  /** Run a tool action in the runner; `false` when it is not running. */
+  runAction(module: ModuleId, action: string): Promise<boolean>;
+  openRename(): Promise<void>;
   pickSavePath(filterName: string): Promise<string | null>;
   pickOpenPath(filterName: string): Promise<string | null>;
   pickFolder(): Promise<string | null>;
@@ -177,6 +183,8 @@ const tauriBridge: Bridge = {
   exportSettings: (path) => invoke("export_settings", { path }),
   importSettings: (path) => invoke("import_settings", { path }),
   startRunner: () => invoke("start_runner"),
+  runAction: (module, action) => invoke("run_action", { module, action }),
+  openRename: () => invoke("open_rename"),
   pickSavePath: (name) =>
     saveDialog({ defaultPath: "samtix-settings.json", filters: jsonFilter(name) }),
   pickOpenPath: async (name) => {
@@ -343,6 +351,24 @@ function mockBridge(): Bridge {
       click_through: false,
       digits: "auto",
     },
+    system_info: {
+      info_enabled: true,
+      hotkey: "Win+Ctrl+Shift+I",
+      tray_entry: true,
+      show_serials: false,
+      bar_enabled: true,
+      bar_hotkey: "Win+Ctrl+Shift+M",
+      bar_tray_entry: true,
+      bar_at_startup: false,
+      bar_cpu: true,
+      bar_memory: true,
+      bar_network: true,
+      bar_gpu: true,
+      bar_disk: false,
+      bar_labels: true,
+      bar_refresh_ms: 1000,
+      bar_click_through: false,
+    },
     recipes: recipesDefaults(),
     drop_shelf: {
       hotkey_enabled: true,
@@ -373,6 +399,7 @@ function mockBridge(): Bridge {
           run_at_startup: false,
           run_elevated: false,
           windows11_menu: true,
+          ignored_conflicts: [],
           modules: {},
         },
         modules: {},
@@ -438,6 +465,8 @@ function mockBridge(): Bridge {
     exportSettings: ok,
     importSettings: async () => state(),
     startRunner: ok,
+    runAction: async () => true,
+    openRename: ok,
     pickSavePath: async () => null,
     pickOpenPath: async () => null,
     pickFolder: async () => String.raw`D:\Pictures\Captures`,

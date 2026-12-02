@@ -13,6 +13,7 @@ pub mod drop_shelf;
 pub mod fsops;
 pub mod ipc;
 pub mod menu;
+pub mod perf;
 pub mod picker;
 pub mod pin;
 pub mod ports;

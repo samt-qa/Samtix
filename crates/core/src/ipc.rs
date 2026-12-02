@@ -32,6 +32,10 @@ pub enum IpcMessage {
     /// Show a Windows notification from the tray icon (used by tool windows
     /// that have no icon of their own, e.g. the timers).
     Notify { title: String, body: String },
+    /// Run one of a tool's actions, as its shortcut would (the "Quick
+    /// access" buttons of the settings Home page). Ignored while the tool is
+    /// off.
+    RunAction { module: String, action: String },
     /// Liveness check; no effect.
     Ping,
 }

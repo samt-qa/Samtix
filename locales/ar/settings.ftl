@@ -6,7 +6,8 @@ nav-label = أقسام الإعدادات
 nav-general = عام
 nav-modules = الأدوات
 nav-about = حول
-nav-toggle-module = تشغيل { $name } أو إيقافه
+nav-module-on = مُفعّلة
+nav-module-off = متوقفة
 
 ## الصفحة العامة
 
@@ -586,3 +587,105 @@ ds-auto-clean-hint = الملفات التي أنشأها الدرج بنفسه 
 ds-auto-clean-days = الحذف بعد (أيام)
 ds-clean-on-clear = حذف ملفات الدرج الخاصة به حين تغادره
 ds-clean-on-clear-hint = بعد دقيقتين من إفراغ العنصر أو إزالته أو سحبه، حتى يكتمل أي نسخ جارٍ.
+
+## Home
+
+nav-home = الرئيسية
+home-title = أهلًا بك في Samtix
+home-desc = أدواتك في لمحة: إجراءات سريعة، وكل الاختصارات، وما هو مُفعّل.
+home-whats-new = ما الجديد
+home-version = الإصدار { $version } · ملاحظات الإصدار
+home-conflicts = تعارض الاختصارات
+home-conflicts-count = { $count ->
+    [one] تعارض واحد يحتاج نظرة
+    [two] تعارضان يحتاجان نظرة
+   *[other] تعارضات تحتاج نظرة: { $count }
+}
+home-conflicts-none = لا توجد تعارضات
+home-tools-on = الأدوات المُفعّلة
+home-tools-count = { $on } من { $total }
+home-quick = وصول سريع
+home-shortcuts = الاختصارات
+home-shortcuts-none = لا توجد اختصارات مستخدمة.
+home-tools = الأدوات
+home-open-tool = فتح إعدادات { $name }
+home-runner-needed = Samtix لا يعمل الآن. شغّله أولًا.
+
+quick-color_picker = التقاط لون
+quick-screenshot = تصوير منطقة
+quick-rename = إعادة تسمية
+quick-disk_map = خريطة القرص
+quick-port_inspector = المنافذ
+quick-timers = مؤقت
+quick-drop_shelf = رف الإسقاط
+quick-undo_close = النوافذ المغلقة
+
+shortcut-color_picker-hotkey = التقاط لون
+shortcut-always_on_top-hotkey = تثبيت النافذة في الأعلى
+shortcut-always_on_top-ghost_hotkey = النافذة الشفافة
+shortcut-text_tools-hotkey = تصحيح لغة الكتابة
+shortcut-text_tools-menu_hotkey = قائمة أدوات النص
+shortcut-snippets-hotkey = منتقي المقاطع
+shortcut-screenshot-hotkey = تصوير منطقة
+shortcut-screenshot-hotkey_fullscreen = تصوير الشاشة كاملة
+shortcut-screenshot-hotkey_window = تصوير نافذة
+shortcut-clipboard-hotkey = سجل الحافظة
+shortcut-clipboard-stack_hotkey = مكدس اللصق
+shortcut-undo_close-hotkey = إعادة فتح آخر نافذة مغلقة
+shortcut-undo_close-list_hotkey = قائمة النوافذ المغلقة
+shortcut-disk_map-hotkey = فتح خريطة القرص
+shortcut-port_inspector-hotkey = فتح فاحص المنافذ
+shortcut-timers-hotkey = فتح المؤقتات
+shortcut-drop_shelf-hotkey = فتح رف الإسقاط
+
+## Shortcut conflicts window
+
+conflicts-title = تعارض الاختصارات
+conflicts-desc = هذه الاختصارات تتعارض مع برنامج آخر أو مع بعضها. غيّر أحدها، أو تجاهل التعارض.
+conflicts-none = لا توجد تعارضات في الاختصارات.
+conflicts-external = برنامج آخر يستخدم هذه المفاتيح
+conflicts-internal = يستخدمها أكثر من اختصار
+conflicts-ignore = تجاهل التعارض
+conflicts-open-page = فتح الصفحة
+dialog-close = إغلاق
+
+## System Info page
+
+si-group-info = نافذة معلومات الجهاز
+si-info-enabled = نافذة معلومات الجهاز
+si-info-enabled-hint = نافذة فيها تفاصيل المعالج والذاكرة واللوحة الأم وكرت الشاشة والتخزين والشبكة.
+si-tray-entry = إظهارها في قائمة شريط المهام
+si-tray-hint = يضيف «معلومات الجهاز» إلى قائمة Samtix في شريط المهام.
+si-show-serials-setting = إظهار الأرقام التسلسلية
+si-show-serials-hint = تبقى الأرقام التسلسلية والمعرّف الفريد وعناوين MAC مخفية حتى تُظهرها.
+si-open-now = افتحها الآن
+si-open-now-hint = قراءة التفاصيل تأخذ ثانيتين تقريبًا.
+si-open-button = فتح معلومات الجهاز
+pb-group = شريط الأداء
+pb-enabled = شريط الأداء
+pb-enabled-hint = شريط صغير يبقى فوق النوافذ ويعرض الحمل مباشرة. اسحبه إلى أي مكان، والاختصار يُظهره ويُخفيه.
+pb-tray-entry = إظهاره في قائمة شريط المهام
+pb-at-startup = إظهاره عند بدء Samtix
+pb-at-startup-hint = يفتح الشريط في كل مرة يبدأ فيها Samtix.
+pb-toggle-now = إظهاره أو إخفاؤه الآن
+pb-toggle-button = إظهار / إخفاء الشريط
+pb-group-readings = ما يعرضه الشريط
+pb-show-cpu = المعالج (CPU)
+pb-show-memory = الذاكرة
+pb-show-network = الشبكة (التنزيل والرفع)
+pb-show-gpu = كرت الشاشة (GPU)
+pb-show-disk = نشاط القرص
+pb-labels = عناوين تحت القيم
+pb-labels-hint = أوقفها لشريط أنحف.
+pb-refresh = التحديث كل
+pb-refresh-500 = نصف ثانية
+pb-refresh-1000 = ثانية واحدة
+pb-refresh-2000 = ثانيتان
+pb-refresh-5000 = ٥ ثوانٍ
+pb-click-through = تمرير النقرات عبره
+pb-click-through-hint = لا يمكن سحب الشريط أو إغلاقه بالفأرة أثناء تشغيل هذا الخيار؛ استخدم الاختصار.
+
+quick-system_info = معلومات الجهاز
+quick-system_info-bar = شريط الأداء
+shortcut-system_info-hotkey = فتح معلومات الجهاز
+shortcut-system_info-bar_hotkey = إظهار / إخفاء شريط الأداء

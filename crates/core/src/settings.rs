@@ -66,6 +66,9 @@ pub struct GeneralSettings {
     /// Windows 11: show the "Samtix" submenu in File Explorer's short menu
     /// (instead of separate entries under "Show more options").
     pub windows11_menu: bool,
+    /// Shortcut conflicts the user chose to ignore (hotkey text such as
+    /// `Win+Shift+C`); the Home page stops counting them.
+    pub ignored_conflicts: Vec<String>,
     /// Module id → enabled.
     pub modules: BTreeMap<String, bool>,
 }
@@ -79,6 +82,7 @@ impl Default for GeneralSettings {
             run_at_startup: false,
             run_elevated: false,
             windows11_menu: true,
+            ignored_conflicts: Vec::new(),
             modules: BTreeMap::new(),
         }
     }

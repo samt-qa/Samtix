@@ -116,12 +116,18 @@ export function usedHotkeys(module: string, s: Record<string, unknown>): UsedHot
   } else if (module === "clipboard") {
     add("hotkey", s.hotkey, s.history_enabled !== false);
     add("stack_hotkey", s.stack_hotkey, s.stack_enabled !== false);
-
   } else if (module === "undo_close") {
     add("hotkey", s.hotkey);
     add("list_hotkey", s.list_hotkey, s.list_enabled !== false);
   } else if (module === "drop_shelf") {
     add("hotkey", s.hotkey, s.hotkey_enabled !== false);
+  } else if (module === "screenshot") {
+    add("hotkey", s.hotkey, s.region_enabled !== false);
+    add("hotkey_fullscreen", s.hotkey_fullscreen, s.fullscreen_enabled !== false);
+    add("hotkey_window", s.hotkey_window, s.window_enabled !== false);
+  } else if (module === "system_info") {
+    add("hotkey", s.hotkey, s.info_enabled !== false);
+    add("bar_hotkey", s.bar_hotkey, s.bar_enabled !== false);
   } else if (module === "always_on_top") {
     add("hotkey", s.hotkey);
     add("ghost_hotkey", s.ghost_hotkey, s.ghost_enabled === true);

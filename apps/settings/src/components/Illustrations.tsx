@@ -522,6 +522,37 @@ function RecipesArt() {
   );
 }
 
+/** A details window with a chip, and the performance bar floating above it. */
+function SystemInfoArt() {
+  const line = (x: number, y: number, w: number, fill = "var(--border)") => (
+    <rect x={x} y={y} width={w} height="5" rx="2.5" fill={fill} />
+  );
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      <rect x="22" y="34" width="176" height="88" rx="8" {...frame} />
+      <rect x="22" y="34" width="176" height="13" rx="8" {...bar} />
+      {/* Chip */}
+      <rect x="40" y="62" width="40" height="40" rx="5" fill="var(--surface-2)" stroke="var(--primary)" strokeWidth="2.5" />
+      <rect x="51" y="73" width="18" height="18" rx="2" fill="var(--primary)" />
+      {[48, 60, 72].map((x) => (
+        <path key={`t${x}`} d={`M${x} 56v6M${x} 102v6`} stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" />
+      ))}
+      {/* Details */}
+      {line(96, 64, 80, "var(--accent)")}
+      {line(96, 76, 64)}
+      {line(96, 88, 84)}
+      {line(96, 100, 52)}
+      {/* Performance bar */}
+      <rect x="54" y="6" width="112" height="22" rx="7" fill="var(--text)" opacity="0.88" />
+      <path d="M62 19l4-6 3 4 3-5" stroke="var(--accent)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="78" y="13" width="18" height="4" rx="2" fill="var(--surface-2)" />
+      <rect x="104" y="12" width="9" height="7" rx="1.5" stroke="var(--accent)" strokeWidth="1.6" fill="none" />
+      <rect x="118" y="13" width="16" height="4" rx="2" fill="var(--surface-2)" />
+      <rect x="141" y="13" width="18" height="4" rx="2" fill="var(--surface-2)" />
+    </svg>
+  );
+}
+
 /** Two folder windows, files parked on a small floating shelf between them. */
 function DropShelfArt() {
   const arrow = { stroke: "var(--primary)", strokeWidth: 2.5, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -588,5 +619,7 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <RecipesArt />;
     case "drop_shelf":
       return <DropShelfArt />;
+    case "system_info":
+      return <SystemInfoArt />;
   }
 }

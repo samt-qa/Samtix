@@ -185,6 +185,29 @@ export type TimerEvent =
   | { kind: "finished" }
   | { kind: "phase_changed"; from: Phase; to: Phase; auto_started: boolean };
 
+// ----- system info and performance bar ---------------------------------------
+
+/** What `sysinfo.ps1` returns; every part may be missing on odd hardware. */
+export type DeviceInfo = Record<string, unknown>;
+
+export interface SiStartup extends Common {
+  settings: Record<string, unknown>;
+}
+
+export interface BarSample {
+  cpu: number | null;
+  mem_used: number;
+  mem_total: number;
+  net_rx: number | null;
+  net_tx: number | null;
+  gpu: number | null;
+  disk: number | null;
+}
+
+export interface PbStartup extends Common {
+  settings: Record<string, unknown>;
+}
+
 // ----- bridge -----------------------------------------------------------------
 
 interface Bridge {
@@ -220,6 +243,15 @@ interface Bridge {
   onTmState(cb: (s: Snapshot) => void): Promise<() => void>;
   onTmEvent(cb: (e: TimerEvent) => void): Promise<() => void>;
   onTmMode(cb: (m: WindowMode) => void): Promise<() => void>;
+
+  siStartup(): Promise<SiStartup>;
+  siCollect(): Promise<DeviceInfo>;
+  copyText(text: string): Promise<void>;
+
+  pbStartup(): Promise<PbStartup>;
+  pbResize(width: number, height: number): Promise<void>;
+  onPbSample(cb: (s: BarSample) => void): Promise<() => void>;
+  onPbSettings(cb: (s: Record<string, unknown>) => void): Promise<() => void>;
 }
 
 const on =
@@ -263,6 +295,15 @@ const tauriBridge: Bridge = {
   onTmState: on<Snapshot>("tm-state"),
   onTmEvent: on<TimerEvent>("tm-event"),
   onTmMode: on<WindowMode>("tm-mode"),
+
+  siStartup: () => invoke("si_startup"),
+  siCollect: () => invoke("si_collect"),
+  copyText: (text) => navigator.clipboard.writeText(text),
+
+  pbStartup: () => invoke("pb_startup"),
+  pbResize: (width, height) => invoke("pb_resize", { width, height }),
+  onPbSample: on<BarSample>("pb-sample"),
+  onPbSettings: on<Record<string, unknown>>("pb-settings"),
 };
 
 // ---------------------------------------------------------------------------
@@ -499,7 +540,126 @@ function mockBridge(): Bridge {
     onTmState: unlisten,
     onTmEvent: unlisten,
     onTmMode: unlisten,
+
+    siStartup: async () => ({ ...common(), settings: { show_serials: false } }),
+    siCollect: async () => {
+      await new Promise((r) => setTimeout(r, 600));
+      return MOCK_DEVICE;
+    },
+    copyText: async (text) => navigator.clipboard?.writeText(text),
+
+    pbStartup: async () => ({
+      ...common(),
+      settings: {
+        bar_cpu: true,
+        bar_memory: true,
+        bar_network: true,
+        bar_gpu: true,
+        bar_disk: query.get("disk") === "1",
+        bar_labels: true,
+      },
+    }),
+    pbResize: noop,
+    onPbSample: async (cb) => {
+      const GBm = 1024 ** 3;
+      const tick = () =>
+        cb({
+          cpu: 5 + Math.random() * 40,
+          mem_used: 20 * GBm + Math.random() * GBm,
+          mem_total: 64 * GBm,
+          net_rx: Math.random() * 3_000_000,
+          net_tx: Math.random() * 400_000,
+          gpu: Math.random() * 20,
+          disk: Math.random() * 10,
+        });
+      tick();
+      const id = window.setInterval(tick, 1000);
+      return () => window.clearInterval(id);
+    },
+    onPbSettings: unlisten,
   };
 }
+
+/** Sample machine for the browser mock (not a real device). */
+const MOCK_DEVICE: DeviceInfo = {
+  system: {
+    computer_name: "DESKTOP-SAMT",
+    user: "SAMT\\user",
+    manufacturer: "Contoso",
+    model: "Studio 15",
+    family: "Studio",
+    sku: "ST15-2026",
+    serial: "CN0000000001",
+    uuid: "00000000-0000-0000-0000-000000000000",
+    type: "laptop",
+    domain: "WORKGROUP",
+    part_of_domain: false,
+  },
+  os: {
+    name: "Microsoft Windows 11 Pro",
+    version: "25H2",
+    build: "26200.1234",
+    architecture: "64-bit",
+    install_date: "2025-03-07",
+    boot_time: "2026-12-01T08:30:00",
+    language: "ar-SA",
+    registered_owner: "user",
+    product_id: "00000-00000-00000-AAOEM",
+  },
+  cpu: [
+    {
+      name: "Intel(R) Core(TM) i7-14700K",
+      manufacturer: "GenuineIntel",
+      description: "Intel64 Family 6 Model 183 Stepping 1",
+      socket: "LGA1700",
+      cores: 20,
+      threads: 28,
+      max_mhz: 3400,
+      current_mhz: 3400,
+      l2_kb: 28672,
+      l3_kb: 33792,
+      virtualization: true,
+      id: "BFEBFBFF000B0671",
+    },
+  ],
+  memory: {
+    total: 34_359_738_368,
+    slots: 2,
+    modules: [
+      { slot: "DIMM A1", bank: "BANK 0", capacity: 17_179_869_184, type: "DDR5", form: "DIMM", speed: 6000, configured_speed: 5600, manufacturer: "Contoso Memory", part: "CM5-6000-16G", serial: "0000A1" },
+      { slot: "DIMM B1", bank: "BANK 2", capacity: 17_179_869_184, type: "DDR5", form: "DIMM", speed: 6000, configured_speed: 5600, manufacturer: "Contoso Memory", part: "CM5-6000-16G", serial: "0000B1" },
+    ],
+  },
+  board: {
+    manufacturer: "Contoso Boards",
+    product: "Z790 PRO",
+    version: "1.0",
+    serial: "BRD0000001",
+    bios_vendor: "American Megatrends International, LLC.",
+    bios_version: "F11",
+    bios_date: "2024-09-28",
+    firmware: "UEFI",
+    secure_boot: true,
+    tpm: "2.0",
+  },
+  gpu: [
+    { name: "NVIDIA GeForce RTX 4070 SUPER", vendor: "NVIDIA", memory: 12_878_610_432, driver_version: "32.0.15.6094", driver_date: "2026-10-19", resolution: "2560 x 1440", refresh: 144, processor: "NVIDIA GeForce RTX 4070 SUPER" },
+    { name: "Intel(R) UHD Graphics 770", vendor: "Intel Corporation", memory: 1_073_741_824, driver_version: "32.0.101.6078", driver_date: "2026-08-01", resolution: "", refresh: 0, processor: "Intel(R) UHD Graphics Family" },
+  ],
+  monitors: [{ maker: "CTS", name: "Contoso 27Q", serial: "MON000001" }],
+  disks: [
+    { model: "Contoso NVMe 2TB", size: 2_000_398_934_016, interface: "NVMe", media: "SSD", health: "healthy", firmware: "1.0.2", serial: "SSD0001", partitions: 3 },
+    { model: "Contoso HDD 4TB", size: 4_000_787_030_016, interface: "SATA", media: "HDD", health: "healthy", firmware: "CC43", serial: "HDD0001", partitions: 1 },
+  ],
+  volumes: [
+    { letter: "C:", label: "Windows", fs: "NTFS", size: 1_022_836_903_936, free: 232_390_320_128 },
+    { letter: "D:", label: "Data", fs: "NTFS", size: 4_000_768_323_584, free: 1_037_591_433_216 },
+  ],
+  network: [
+    { name: "Ethernet", adapter: "Intel(R) Ethernet Controller I225-V", mac: "00:11:22:33:44:55", speed: 1_000_000_000, connected: true, ipv4: ["192.168.1.20"], ipv6: ["fe80::1"], gateway: ["192.168.1.1"], dns: ["1.1.1.1", "8.8.8.8"], dhcp: true },
+    { name: "Wi-Fi", adapter: "Intel(R) Wi-Fi 7 BE200", mac: "00:11:22:33:44:66", speed: 0, connected: false, ipv4: [], ipv6: [], gateway: [], dns: [], dhcp: true },
+  ],
+  battery: { name: "Primary", charge: 82, status: 2 },
+};
 
 export const utilApi: Bridge = import.meta.env.DEV && !isTauri ? mockBridge() : tauriBridge;

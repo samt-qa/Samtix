@@ -6,7 +6,18 @@ import { useLocalization } from "@fluent/react";
 import { useState } from "react";
 import { api, type Lang, type Theme } from "../api";
 import { Button, Group, Row, Segmented, SwitchRow } from "../components/Controls";
-import { ExternalIcon } from "../components/Icons";
+import {
+  ContextMenuIcon,
+  ExportIcon,
+  ExternalIcon,
+  FolderIcon,
+  ImportIcon,
+  LanguageIcon,
+  PaletteIcon,
+  PowerIcon,
+  ShieldIcon,
+  UpdateIcon,
+} from "../components/Icons";
 import { normalizeLang } from "../i18n";
 import { useStore } from "../store";
 import { compareVersions } from "../version";
@@ -77,7 +88,7 @@ export function GeneralPage() {
       </header>
 
       <Group title={l10n.getString("group-appearance")}>
-        <Row label={l10n.getString("language-label")} hint={l10n.getString("language-hint")}>
+        <Row icon={<LanguageIcon />} label={l10n.getString("language-label")} hint={l10n.getString("language-hint")}>
           <Segmented<Lang>
             label={l10n.getString("language-label")}
             value={normalizeLang(general.language)}
@@ -89,7 +100,7 @@ export function GeneralPage() {
             onChange={(language) => updateGeneral({ language })}
           />
         </Row>
-        <Row label={l10n.getString("theme-label")} hint={l10n.getString("theme-hint")}>
+        <Row icon={<PaletteIcon />} label={l10n.getString("theme-label")} hint={l10n.getString("theme-hint")}>
           <Segmented<Theme>
             label={l10n.getString("theme-label")}
             value={general.theme}
@@ -105,12 +116,14 @@ export function GeneralPage() {
 
       <Group title={l10n.getString("group-startup")}>
         <SwitchRow
+          icon={<PowerIcon />}
           label={l10n.getString("run-at-startup")}
           hint={l10n.getString("run-at-startup-hint")}
           checked={general.run_at_startup}
           onChange={(run_at_startup) => updateGeneral({ run_at_startup })}
         />
         <SwitchRow
+          icon={<ShieldIcon />}
           label={l10n.getString("run-elevated")}
           hint={
             <>
@@ -130,6 +143,7 @@ export function GeneralPage() {
       {state.os === "windows" && (
         <Group title={l10n.getString("group-explorer")}>
           <SwitchRow
+            icon={<ContextMenuIcon />}
             label={l10n.getString("windows11-menu")}
             hint={
               <>
@@ -153,6 +167,7 @@ export function GeneralPage() {
 
       <Group title={l10n.getString("group-backup")}>
         <Row
+          icon={<FolderIcon />}
           label={l10n.getString("config-folder")}
           hint={
             <bdi dir="ltr" className="path">
@@ -164,16 +179,17 @@ export function GeneralPage() {
             {l10n.getString("config-folder-open")}
           </Button>
         </Row>
-        <Row label={l10n.getString("export-label")} hint={l10n.getString("export-hint")}>
+        <Row icon={<ExportIcon />} label={l10n.getString("export-label")} hint={l10n.getString("export-hint")}>
           <Button onClick={doExport}>{l10n.getString("export-button")}</Button>
         </Row>
-        <Row label={l10n.getString("import-label")} hint={l10n.getString("import-hint")}>
+        <Row icon={<ImportIcon />} label={l10n.getString("import-label")} hint={l10n.getString("import-hint")}>
           <Button onClick={doImport}>{l10n.getString("import-button")}</Button>
         </Row>
       </Group>
 
       <Group title={l10n.getString("group-updates")}>
         <Row
+          icon={<UpdateIcon />}
           label={l10n.getString("current-version", { version: state.version })}
           hint={
             <span aria-live="polite">

@@ -25,6 +25,7 @@ mod icon;
 mod instance;
 mod keys;
 pub(crate) mod modern_menu;
+pub(crate) mod perf;
 pub(crate) mod ports;
 pub(crate) mod screenshot;
 pub(crate) mod shell_ext;

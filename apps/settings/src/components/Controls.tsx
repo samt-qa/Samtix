@@ -174,6 +174,8 @@ export function Group(props: { title: string; children: ReactNode }) {
 /** One setting: label + hint on the start side, control on the end side. */
 export function Row(props: {
   label: string;
+  /** Leading icon, like the icons of PowerToys' settings cards. */
+  icon?: ReactNode;
   hint?: ReactNode;
   htmlFor?: string;
   children?: ReactNode;
@@ -183,6 +185,7 @@ export function Row(props: {
 }) {
   return (
     <div className="row" data-stacked={props.stacked ?? false} data-disabled={props.disabled ?? false}>
+      {props.icon && <span className="row-icon">{props.icon}</span>}
       <div className="row-text">
         {props.htmlFor ? (
           <label className="row-label" htmlFor={props.htmlFor}>
@@ -206,6 +209,7 @@ export function Row(props: {
 /** A row whose label is tied to its switch. */
 export function SwitchRow(props: {
   label: string;
+  icon?: ReactNode;
   hint?: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
@@ -213,7 +217,7 @@ export function SwitchRow(props: {
 }) {
   const id = useId();
   return (
-    <Row label={props.label} hint={props.hint} htmlFor={id} disabled={props.disabled}>
+    <Row label={props.label} icon={props.icon} hint={props.hint} htmlFor={id} disabled={props.disabled}>
       <Switch
         id={id}
         label={props.label}

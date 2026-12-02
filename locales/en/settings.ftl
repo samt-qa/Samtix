@@ -6,7 +6,8 @@ nav-label = Settings sections
 nav-general = General
 nav-modules = Tools
 nav-about = About
-nav-toggle-module = Turn { $name } on or off
+nav-module-on = On
+nav-module-off = Off
 
 ## General page
 
@@ -583,3 +584,104 @@ ds-auto-clean-hint = Only files the shelf created itself. Your own files in the 
 ds-auto-clean-days = Delete after (days)
 ds-clean-on-clear = Delete the shelf’s own files once they leave the shelf
 ds-clean-on-clear-hint = Two minutes after an item is cleared, removed or dragged out, so a copy in progress can finish.
+
+## Home
+
+nav-home = Home
+home-title = Welcome to Samtix
+home-desc = Your tools at a glance: quick actions, every shortcut, and what is on.
+home-whats-new = What's new
+home-version = Version { $version } · release notes
+home-conflicts = Shortcut conflicts
+home-conflicts-count = { $count ->
+    [one] One conflict to look at
+   *[other] { $count } conflicts to look at
+}
+home-conflicts-none = No conflicts
+home-tools-on = Tools on
+home-tools-count = { $on } of { $total }
+home-quick = Quick access
+home-shortcuts = Shortcuts
+home-shortcuts-none = No shortcuts are in use.
+home-tools = Tools
+home-open-tool = Open { $name } settings
+home-runner-needed = Samtix is not running. Start it first.
+
+quick-color_picker = Pick a color
+quick-screenshot = Capture region
+quick-rename = Bulk rename
+quick-disk_map = Disk map
+quick-port_inspector = Ports
+quick-timers = Timer
+quick-drop_shelf = Drop shelf
+quick-undo_close = Closed windows
+
+shortcut-color_picker-hotkey = Pick a color
+shortcut-always_on_top-hotkey = Pin window on top
+shortcut-always_on_top-ghost_hotkey = Ghost window
+shortcut-text_tools-hotkey = Fix keyboard layout
+shortcut-text_tools-menu_hotkey = Text tools menu
+shortcut-snippets-hotkey = Snippet picker
+shortcut-screenshot-hotkey = Capture region
+shortcut-screenshot-hotkey_fullscreen = Capture full screen
+shortcut-screenshot-hotkey_window = Capture window
+shortcut-clipboard-hotkey = Clipboard history
+shortcut-clipboard-stack_hotkey = Paste stack
+shortcut-undo_close-hotkey = Reopen last closed
+shortcut-undo_close-list_hotkey = Closed windows list
+shortcut-disk_map-hotkey = Open disk map
+shortcut-port_inspector-hotkey = Open port inspector
+shortcut-timers-hotkey = Open timers
+shortcut-drop_shelf-hotkey = Open drop shelf
+
+## Shortcut conflicts window
+
+conflicts-title = Shortcut conflicts
+conflicts-desc = These shortcuts clash with another program or with each other. Change one, or ignore the conflict.
+conflicts-none = No shortcut conflicts.
+conflicts-external = Another program uses these keys
+conflicts-internal = Used by more than one shortcut
+conflicts-ignore = Ignore conflict
+conflicts-open-page = Open page
+dialog-close = Close
+
+## System Info page
+
+si-group-info = Device info window
+si-info-enabled = Device info window
+si-info-enabled-hint = A window with the processor, memory, board, graphics, storage and network details.
+si-tray-entry = Show in the tray menu
+si-tray-hint = Adds "Device info" to the Samtix tray menu.
+si-show-serials-setting = Show serial numbers
+si-show-serials-hint = Serial numbers, the UUID and MAC addresses stay hidden until you show them.
+si-open-now = Open it now
+si-open-now-hint = Reading the details takes a couple of seconds.
+si-open-button = Open device info
+pb-group = Performance bar
+pb-enabled = Performance bar
+pb-enabled-hint = A small strip that stays on top with live load. Drag it anywhere; the shortcut shows and hides it.
+pb-tray-entry = Show in the tray menu
+pb-at-startup = Show when Samtix starts
+pb-at-startup-hint = Opens the bar every time Samtix starts.
+pb-toggle-now = Show or hide it now
+pb-toggle-button = Show / hide the bar
+pb-group-readings = What the bar shows
+pb-show-cpu = Processor (CPU)
+pb-show-memory = Memory
+pb-show-network = Network (download and upload)
+pb-show-gpu = Graphics (GPU)
+pb-show-disk = Disk activity
+pb-labels = Labels under the values
+pb-labels-hint = Turn off for a slimmer bar.
+pb-refresh = Update every
+pb-refresh-500 = Half a second
+pb-refresh-1000 = 1 second
+pb-refresh-2000 = 2 seconds
+pb-refresh-5000 = 5 seconds
+pb-click-through = Let clicks pass through
+pb-click-through-hint = The bar can't be dragged or closed with the mouse while this is on; use the shortcut.
+
+quick-system_info = Device info
+quick-system_info-bar = Performance bar
+shortcut-system_info-hotkey = Open device info
+shortcut-system_info-bar_hotkey = Show / hide performance bar

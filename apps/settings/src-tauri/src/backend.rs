@@ -36,7 +36,7 @@ pub struct ModuleInfo {
 
 /// Same list and order as the runner (`apps/runner/src/app.rs`).
 pub fn builtin_modules() -> Vec<ModuleInfo> {
-    let modules: [Box<dyn Module>; 13] = [
+    let modules: [Box<dyn Module>; 14] = [
         Box::new(samtix_module_color_picker::ColorPicker::new()),
         Box::new(samtix_module_always_on_top::AlwaysOnTop::new()),
         Box::new(samtix_module_rename::Rename::new()),
@@ -48,6 +48,7 @@ pub fn builtin_modules() -> Vec<ModuleInfo> {
         Box::new(samtix_module_utilities::DiskMap::new()),
         Box::new(samtix_module_utilities::PortInspector::new()),
         Box::new(samtix_module_utilities::Timers::new()),
+        Box::new(samtix_module_utilities::SystemInfo::new()),
         Box::new(samtix_module_recipes::Recipes::new()),
         Box::new(samtix_module_drop_shelf::DropShelf::new()),
     ];
@@ -235,6 +236,15 @@ impl<R: Runner> Backend<R> {
         Ok(())
     }
 
+    /// Ask the runner to run `action` of `module`; `false` when it is not
+    /// running.
+    pub fn run_action(&self, module: &str, action: &str) -> bool {
+        self.runner.send(&IpcMessage::RunAction {
+            module: module.to_owned(),
+            action: action.to_owned(),
+        })
+    }
+
     /// Write the given keys of a module's settings. Only these keys change:
     /// the rest is read back from the file, so keys another window wrote
     /// meanwhile (e.g. the folder templates saved by Quick Folders) are kept.
@@ -363,7 +373,7 @@ mod tests {
         let b = backend(dir.path());
         let s = b.state(Some("general".into()));
         assert_eq!(s.general, GeneralSettings::default());
-        assert_eq!(s.modules.len(), 13);
+        assert_eq!(s.modules.len(), 14);
         let cp = s
             .modules
             .iter()

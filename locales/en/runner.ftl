@@ -132,3 +132,8 @@ ds-name-text = Text
 ds-name-link = Link
 ds-name-image = Image
 ds-name-file = File
+
+## System Info
+
+si-tray-open = Device info
+si-tray-bar = Performance bar

@@ -153,3 +153,6 @@ tt-action-json_minify = Minify JSON
 tt-action-escape_quotes = Escape quotes
 tt-action-unescape_quotes = Unescape quotes
 tt-action-counts = Show counts
+
+module-system_info = System Info
+module-system_info-desc = Everything about this PC in one window, like CPU-Z: processor, memory, board and firmware, graphics, storage and network. Plus a small always-on-top bar with live CPU, memory, network, GPU and disk load.
