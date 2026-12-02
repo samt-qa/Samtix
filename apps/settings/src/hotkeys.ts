@@ -3,6 +3,8 @@
 // an Arabic keyboard layout records the same shortcut as an English one, like
 // the virtual-key codes PowerToys' HotkeySettingsControl records.
 
+import { recipeUsable } from "./recipes";
+
 const NAMED: Record<string, string> = {
   Space: "Space",
   Enter: "Enter",
@@ -103,6 +105,12 @@ export function usedHotkeys(module: string, s: Record<string, unknown>): UsedHot
     if (Array.isArray(s.snippets)) {
       for (const sn of s.snippets as Record<string, unknown>[]) {
         add(`snippet:${String(sn.id)}`, sn.hotkey, sn.enabled !== false);
+      }
+    }
+  } else if (module === "recipes") {
+    if (Array.isArray(s.recipes)) {
+      for (const r of s.recipes as Record<string, unknown>[]) {
+        add(`recipe:${String(r.id)}`, r.hotkey, recipeUsable(r));
       }
     }
   } else if (module === "clipboard") {

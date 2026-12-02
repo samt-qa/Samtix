@@ -3379,6 +3379,7 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-clipboard",
  "samtix-module-color-picker",
+ "samtix-module-recipes",
  "samtix-module-rename",
  "samtix-module-screenshot",
  "samtix-module-snippets",
@@ -3458,6 +3459,20 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "samtix-module-recipes"
+version = "0.1.0"
+dependencies = [
+ "samtix-color-core",
+ "samtix-core",
+ "samtix-module-screenshot",
+ "samtix-module-text-tools",
+ "samtix-platform",
+ "samtix-text-core",
+ "serde_json",
  "tracing",
 ]
 
@@ -3586,6 +3601,7 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-clipboard",
  "samtix-module-color-picker",
+ "samtix-module-recipes",
  "samtix-module-rename",
  "samtix-module-screenshot",
  "samtix-module-snippets",

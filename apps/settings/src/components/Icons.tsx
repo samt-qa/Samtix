@@ -169,6 +169,18 @@ export function TimerIcon({ size = 20 }: P) {
   );
 }
 
+/** Three linked blocks (Recipes). */
+export function RecipeIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3" y="3" width="8" height="6" rx="1.5" />
+      <rect x="13" y="9" width="8" height="6" rx="1.5" />
+      <rect x="3" y="15" width="8" height="6" rx="1.5" />
+      <path d="M11 6h2.5a1.5 1.5 0 0 1 1.5 1.5V9M15 15v1.5a1.5 1.5 0 0 1-1.5 1.5H11" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -193,6 +205,8 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <PortIcon size={size} />;
     case "timers":
       return <TimerIcon size={size} />;
+    case "recipes":
+      return <RecipeIcon size={size} />;
   }
 }
 

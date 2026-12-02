@@ -51,6 +51,7 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_utilities::DiskMap::new()),
         Box::new(samtix_module_utilities::PortInspector::new()),
         Box::new(samtix_module_utilities::Timers::new()),
+        Box::new(samtix_module_recipes::Recipes::new()),
     ]
 }
 

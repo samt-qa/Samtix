@@ -13,6 +13,7 @@ import { AboutPage } from "./pages/AboutPage";
 import { ClipboardPage } from "./pages/ClipboardPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
 import { GeneralPage } from "./pages/GeneralPage";
+import { RecipesPage } from "./pages/RecipesPage";
 import { ScreenshotPage } from "./pages/ScreenshotPage";
 import { SnippetsPage, TextToolsPage } from "./pages/TextPages";
 import { AlwaysOnTopPage, ColorPickerPage, RenamePage } from "./pages/ToolPages";
@@ -33,6 +34,7 @@ const PAGES = [
   "disk_map",
   "port_inspector",
   "timers",
+  "recipes",
   "about",
 ] as const;
 type Page = (typeof PAGES)[number];
@@ -130,6 +132,7 @@ function Shell() {
         {page === "disk_map" && <DiskMapPage />}
         {page === "port_inspector" && <PortInspectorPage />}
         {page === "timers" && <TimersPage />}
+        {page === "recipes" && <RecipesPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

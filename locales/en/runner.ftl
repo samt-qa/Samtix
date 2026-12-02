@@ -106,3 +106,10 @@ tm-notify-countdown = Your { $duration } timer has finished.
 tm-notify-work-done = Focus session done. Time for a break.
 tm-notify-break-done = Break is over. Ready to focus?
 tm-notify-cycle-done = Pomodoro cycle complete. Well done!
+
+## Recipes
+
+rc-stopped = The recipe stopped at step { $step }.
+rc-image-saved = Image saved: { $file }
+rc-image-copied = Image copied. Paste it anywhere.
+rc-image-ready = Screenshot taken.

@@ -17,6 +17,7 @@ members = [
     "crates/utilities-core",
     "crates/modules/undo-close",
     "crates/modules/utilities",
+    "crates/modules/recipes",
     "apps/runner",
     "apps/settings/src-tauri",
     "apps/rename-ui",
@@ -48,6 +49,7 @@ samtix-module-clipboard = { path = "crates/modules/clipboard" }
 samtix-utilities-core = { path = "crates/utilities-core" }
 samtix-module-undo-close = { path = "crates/modules/undo-close" }
 samtix-module-utilities = { path = "crates/modules/utilities" }
+samtix-module-recipes = { path = "crates/modules/recipes" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

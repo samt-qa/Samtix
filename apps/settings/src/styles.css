@@ -763,7 +763,7 @@ p {
 
 .toast[data-kind="error"] {
   background: var(--error);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 :root[data-theme="dark"] .toast[data-kind="error"] {
@@ -1138,6 +1138,130 @@ p {
   justify-content: space-between;
   gap: 16px;
   margin-block-start: 4px;
+}
+
+/* ---------- Recipes ---------- */
+
+.rc-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rc-card {
+  gap: 8px;
+}
+
+.rc-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rc-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* The line linking a step to the next one. */
+.rc-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 13px;
+  inset-block: 30px -8px;
+  border-inline-start: 2px dashed var(--border);
+}
+
+.rc-num {
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.85em;
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.rc-step[data-gives="none"] .rc-num {
+  background: var(--error);
+}
+
+.rc-step-body {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.rc-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+}
+
+.rc-step-name {
+  font-weight: 600;
+}
+
+.rc-gives {
+  font-size: 0.8em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.rc-step-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.rc-params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rc-input {
+  inline-size: 180px;
+}
+
+.rc-folder {
+  max-inline-size: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+}
+
+.rc-add-step {
+  padding-inline-start: 38px;
+}
+
+.rc-problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9em;
+  color: var(--error);
 }
 
 /* Clipboard: pairing and paired devices */

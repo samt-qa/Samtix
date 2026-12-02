@@ -127,3 +127,10 @@ tm-notify-countdown = انتهى مؤقت { $duration }.
 tm-notify-work-done = انتهت جلسة التركيز. حان وقت الاستراحة.
 tm-notify-break-done = انتهت الاستراحة. هل أنت مستعد للتركيز؟
 tm-notify-cycle-done = اكتملت دورة بومودورو. أحسنت!
+
+## Recipes
+
+rc-stopped = توقفت الوصفة عند الخطوة { $step }.
+rc-image-saved = حُفظت الصورة: { $file }
+rc-image-copied = نُسخت الصورة. الصقها في أي مكان.
+rc-image-ready = التُقطت الشاشة.

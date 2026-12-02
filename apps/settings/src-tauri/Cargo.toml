@@ -24,6 +24,7 @@ samtix-module-always-on-top.workspace = true
 samtix-module-rename.workspace = true
 samtix-module-text-tools.workspace = true
 samtix-module-snippets.workspace = true
+samtix-module-recipes.workspace = true
 samtix-module-screenshot.workspace = true
 samtix-module-clipboard.workspace = true
 samtix-clipboard-core.workspace = true

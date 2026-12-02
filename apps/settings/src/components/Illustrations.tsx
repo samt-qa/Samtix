@@ -487,6 +487,41 @@ function TimersArt() {
   );
 }
 
+/** A chain of step blocks: picked color → HSL → pasted, on one shortcut. */
+function RecipesArt() {
+  const arrow = { stroke: "var(--primary)", strokeWidth: 2.5, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      {/* Step 1: picked color */}
+      <rect x="8" y="34" width="56" height="50" rx="10" {...frame} />
+      <circle cx="36" cy="54" r="11" fill="#E07A5F" stroke="var(--surface)" strokeWidth="3" />
+      <rect x="22" y="70" width="28" height="5" rx="2.5" fill="var(--border)" />
+      {/* Step 2: format */}
+      <rect x="82" y="34" width="56" height="50" rx="10" {...frame} />
+      <text x="110" y="58" textAnchor="middle" direction="ltr" fontFamily="ui-monospace, Consolas, monospace" fontSize="11" fontWeight="700" fill="var(--text)">
+        HSL
+      </text>
+      <rect x="96" y="66" width="28" height="5" rx="2.5" fill="var(--border)" />
+      {/* Step 3: pasted into a document */}
+      <rect x="156" y="34" width="56" height="50" rx="10" {...frame} />
+      <rect x="168" y="46" width="32" height="5" rx="2.5" fill="var(--border)" />
+      <rect x="168" y="56" width="22" height="5" rx="2.5" fill="var(--primary)" />
+      <rect x="168" y="66" width="28" height="5" rx="2.5" fill="var(--border)" />
+      <path d="M66 59h12M74 55l4 4-4 4" {...arrow} />
+      <path d="M140 59h12M148 55l4 4-4 4" {...arrow} />
+      {/* One shortcut runs it all */}
+      <rect x="78" y="98" width="64" height="22" rx="6" fill="var(--surface-2)" stroke="var(--accent)" strokeWidth="2" />
+      <text x="110" y="113" textAnchor="middle" direction="ltr" fontFamily="ui-monospace, Consolas, monospace" fontSize="10" fontWeight="700" fill="var(--text)">
+        Ctrl+Alt+H
+      </text>
+      <path d="M110 98v-8" stroke="var(--accent)" strokeWidth="2" strokeDasharray="2 3" />
+      <circle cx="36" cy="22" r="3" fill="var(--accent)" />
+      <circle cx="110" cy="22" r="3" fill="var(--accent)" />
+      <circle cx="184" cy="22" r="3" fill="var(--accent)" />
+    </svg>
+  );
+}
+
 export function Illustration({ id }: { id: ModuleId }) {
   switch (id) {
     case "color_picker":
@@ -511,5 +546,7 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <PortInspectorArt />;
     case "timers":
       return <TimersArt />;
+    case "recipes":
+      return <RecipesArt />;
   }
 }

@@ -8,6 +8,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { BUILTIN_FORMATS } from "./colorFormats";
+import { recipesDefaults } from "./recipes";
 import { textToolsDefaults } from "./textActions";
 
 export type Theme = "system" | "light" | "dark";
@@ -23,7 +24,8 @@ export type ModuleId =
   | "text_tools"
   | "snippets"
   | "screenshot"
-  | "clipboard";
+  | "clipboard"
+  | "recipes";
 export type Settings = Record<string, unknown>;
 
 export interface GeneralSettings {
@@ -335,6 +337,7 @@ function mockBridge(): Bridge {
       click_through: false,
       digits: "auto",
     },
+    recipes: recipesDefaults(),
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);
