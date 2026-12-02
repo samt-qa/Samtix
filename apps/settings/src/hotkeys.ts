@@ -120,6 +120,8 @@ export function usedHotkeys(module: string, s: Record<string, unknown>): UsedHot
   } else if (module === "undo_close") {
     add("hotkey", s.hotkey);
     add("list_hotkey", s.list_hotkey, s.list_enabled !== false);
+  } else if (module === "drop_shelf") {
+    add("hotkey", s.hotkey, s.hotkey_enabled !== false);
   } else if (module === "always_on_top") {
     add("hotkey", s.hotkey);
     add("ghost_hotkey", s.ghost_hotkey, s.ghost_enabled === true);

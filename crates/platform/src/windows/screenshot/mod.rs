@@ -11,7 +11,7 @@
 mod capture;
 mod card;
 mod clipboard;
-mod gdi;
+pub(crate) mod gdi;
 mod region;
 
 use std::path::{Path, PathBuf};

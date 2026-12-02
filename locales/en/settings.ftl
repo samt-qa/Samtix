@@ -543,3 +543,36 @@ rc-inactive = The recipe does not run until this is fixed.
 rc-hotkey = Shortcut
 rc-hotkey-none = None
 rc-hotkey-clear = Remove shortcut
+
+## Drop Shelf
+
+ds-group-open = Opening the shelf
+ds-shake = Shake to open
+ds-shake-hint = While dragging files, shake the mouse quickly left and right and the shelf appears next to the cursor.
+ds-sensitivity = Shake sensitivity
+ds-sensitivity-low = Low
+ds-sensitivity-medium = Medium
+ds-sensitivity-high = High
+ds-require-drag = Only while dragging and dropping
+ds-require-drag-hint = Recommended. When off, any quick shake with the left button held opens the shelf, for example while drawing.
+ds-hotkey-enabled = Open with a shortcut
+ds-hotkey-enabled-hint = Opens the shelf next to the cursor without shaking.
+ds-tray-entry = Show in the tray menu
+ds-tray-hint = Adds “Drop Shelf” to the Samtix tray menu.
+ds-group-items = Items
+ds-copy-files = Copy dropped files into the shelf folder
+ds-copy-files-hint = Off: the shelf only remembers where your files are, nothing is copied. On: a copy is kept, useful for files on a drive you are about to remove. Your originals are never moved or deleted either way.
+ds-remove-after = Remove items after dragging them out
+ds-remove-after-hint = Dragging out always copies; the item just leaves the shelf.
+ds-close-empty = Close the shelf when it is empty
+ds-remember = Keep items when Samtix restarts
+ds-group-folder = Shelf folder
+ds-folder = Folder for dropped text, images and links
+ds-folder-default = Default folder
+ds-browse = Browse…
+ds-folder-reset = Use the default folder
+ds-auto-clean = Delete old shelf files automatically
+ds-auto-clean-hint = Only files the shelf created itself. Your own files in the folder are never touched.
+ds-auto-clean-days = Delete after (days)
+ds-clean-on-clear = Delete the shelf’s own files once they leave the shelf
+ds-clean-on-clear-hint = Two minutes after an item is cleared, removed or dragged out, so a copy in progress can finish.

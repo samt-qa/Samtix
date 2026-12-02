@@ -18,6 +18,7 @@ pub(crate) mod clipboard;
 pub(crate) mod closed_windows;
 pub(crate) mod color_picker;
 pub(crate) mod dpapi;
+pub(crate) mod drop_shelf;
 mod event_loop;
 pub(crate) mod fsops;
 mod icon;

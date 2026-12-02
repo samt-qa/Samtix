@@ -52,6 +52,7 @@ pub fn builtin_modules() -> Vec<Box<dyn Module>> {
         Box::new(samtix_module_utilities::PortInspector::new()),
         Box::new(samtix_module_utilities::Timers::new()),
         Box::new(samtix_module_recipes::Recipes::new()),
+        Box::new(samtix_module_drop_shelf::DropShelf::new()),
     ]
 }
 

@@ -19,7 +19,7 @@ use crate::screenshot::Image;
 use crate::{PlatformError, Rect, Result};
 
 /// A memory DC with a selected top-down 32-bpp DIB section.
-pub(super) struct Dib {
+pub(crate) struct Dib {
     pub dc: HDC,
     bitmap: HBITMAP,
     old: HGDIOBJ,
@@ -127,7 +127,7 @@ impl Drop for Dib {
 }
 
 /// An owned GDI font.
-pub(super) struct Font(pub HFONT);
+pub(crate) struct Font(pub HFONT);
 
 impl Font {
     /// Segoe UI at `dip` device-independent pixels for `dpi`.
@@ -165,16 +165,16 @@ impl Drop for Font {
     }
 }
 
-pub(super) fn scale(v: i32, dpi: u32) -> i32 {
+pub(crate) fn scale(v: i32, dpi: u32) -> i32 {
     crate::picker::scale(v, dpi)
 }
 
-pub(super) fn colorref(rgb: u32) -> COLORREF {
+pub(crate) fn colorref(rgb: u32) -> COLORREF {
     let (r, g, b) = brand::rgb_parts(rgb);
     COLORREF(u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16))
 }
 
-pub(super) fn rect(r: Rect) -> RECT {
+pub(crate) fn rect(r: Rect) -> RECT {
     RECT {
         left: r.x,
         top: r.y,
@@ -183,7 +183,7 @@ pub(super) fn rect(r: Rect) -> RECT {
     }
 }
 
-pub(super) fn from_rect(r: RECT) -> Rect {
+pub(crate) fn from_rect(r: RECT) -> Rect {
     Rect {
         x: r.left,
         y: r.top,
@@ -193,7 +193,7 @@ pub(super) fn from_rect(r: RECT) -> Rect {
 }
 
 /// Fill `r` with a solid color.
-pub(super) fn fill(dc: HDC, r: Rect, rgb: u32) {
+pub(crate) fn fill(dc: HDC, r: Rect, rgb: u32) {
     // SAFETY: valid DC; the brush is created and deleted here.
     unsafe {
         let brush = CreateSolidBrush(colorref(rgb));
@@ -203,7 +203,7 @@ pub(super) fn fill(dc: HDC, r: Rect, rgb: u32) {
 }
 
 /// Fill a rounded rectangle (no outline).
-pub(super) fn fill_round(dc: HDC, r: Rect, radius: i32, rgb: u32) {
+pub(crate) fn fill_round(dc: HDC, r: Rect, radius: i32, rgb: u32) {
     // SAFETY: valid DC; the brush is created here and both previous objects
     // are restored before it is deleted.
     unsafe {
@@ -229,7 +229,7 @@ pub(super) fn fill_round(dc: HDC, r: Rect, radius: i32, rgb: u32) {
 
 /// A rounded rectangle with a 1-px-ish border: border color behind, fill
 /// inset by `border`.
-pub(super) fn card(dc: HDC, r: Rect, radius: i32, border: i32, edge: u32, inside: u32) {
+pub(crate) fn card(dc: HDC, r: Rect, radius: i32, border: i32, edge: u32, inside: u32) {
     fill_round(dc, r, radius, edge);
     let inner = Rect {
         x: r.x + border,
@@ -241,7 +241,7 @@ pub(super) fn card(dc: HDC, r: Rect, radius: i32, border: i32, edge: u32, inside
 }
 
 /// Draw `text` inside `r`.
-pub(super) fn text(dc: HDC, font: &Font, r: Rect, s: &str, rgb: u32, flags: DRAW_TEXT_FORMAT) {
+pub(crate) fn text(dc: HDC, font: &Font, r: Rect, s: &str, rgb: u32, flags: DRAW_TEXT_FORMAT) {
     if s.is_empty() {
         return;
     }
@@ -258,7 +258,7 @@ pub(super) fn text(dc: HDC, font: &Font, r: Rect, s: &str, rgb: u32, flags: DRAW
 }
 
 /// Extent of single-line `s` in `font`.
-pub(super) fn measure(dc: HDC, font: &Font, s: &str) -> (i32, i32) {
+pub(crate) fn measure(dc: HDC, font: &Font, s: &str) -> (i32, i32) {
     let mut buf: Vec<u16> = if s.is_empty() {
         vec![u16::from(b' ')]
     } else {
@@ -279,7 +279,7 @@ pub(super) fn measure(dc: HDC, font: &Font, s: &str) -> (i32, i32) {
     (rc.right - rc.left, rc.bottom - rc.top)
 }
 
-pub(super) fn palette() -> Palette {
+pub(crate) fn palette() -> Palette {
     let mut value: u32 = 1;
     let mut size = size_of::<u32>() as u32;
     // SAFETY: reading one DWORD into a u32 of matching size.
@@ -302,7 +302,7 @@ pub(super) fn palette() -> Palette {
 }
 
 /// Monitor rectangle, work area and DPI at `pt` (physical pixels).
-pub(super) fn monitor_at(pt: POINT) -> (Rect, Rect, u32) {
+pub(crate) fn monitor_at(pt: POINT) -> (Rect, Rect, u32) {
     // SAFETY: MonitorFromPoint with DEFAULTTONEAREST always returns a monitor;
     // the info struct carries its size as the API requires.
     unsafe {
@@ -333,7 +333,7 @@ pub(super) fn monitor_at(pt: POINT) -> (Rect, Rect, u32) {
 }
 
 /// Blend two `0xRRGGBB` colors (`t` = 0 → `a`, 1 → `b`).
-pub(super) fn mix(a: u32, b: u32, t: f32) -> u32 {
+pub(crate) fn mix(a: u32, b: u32, t: f32) -> u32 {
     let (ar, ag, ab) = brand::rgb_parts(a);
     let (br, bg, bb) = brand::rgb_parts(b);
     let m = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u32;

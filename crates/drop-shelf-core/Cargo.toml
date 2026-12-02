@@ -1,0 +1,18 @@
+[package]
+name = "samtix-drop-shelf-core"
+description = "Pure logic of the Samtix Drop Shelf: shake detection, settings, the item list, file naming and folder cleanup rules (OS-independent)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+# IMPORTANT: this crate must never depend on an OS-specific crate.
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

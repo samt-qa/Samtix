@@ -9,6 +9,7 @@
 pub mod clipboard;
 pub mod clipboard_tool;
 pub mod closed_windows;
+pub mod drop_shelf;
 pub mod fsops;
 pub mod ipc;
 pub mod menu;

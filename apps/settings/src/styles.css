@@ -398,6 +398,13 @@ p {
   opacity: 0.6;
 }
 
+.row-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .path {
   font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
   font-size: 0.85em;

@@ -134,3 +134,26 @@ rc-stopped = توقفت الوصفة عند الخطوة { $step }.
 rc-image-saved = حُفظت الصورة: { $file }
 rc-image-copied = نُسخت الصورة. الصقها في أي مكان.
 rc-image-ready = التُقطت الشاشة.
+
+## درج الإفلات
+
+ds-tray-open = درج الإفلات
+ds-count =
+    { $n ->
+        [zero] لا عناصر
+        [one] عنصر واحد
+        [two] عنصران
+        [few] { $n } عناصر
+        [many] { $n } عنصرًا
+       *[other] { $n } عنصر
+    }
+ds-empty = أفلت الملفات هنا
+ds-drop-here = أفلِت لإضافتها إلى الدرج
+ds-clear = إفراغ الدرج
+ds-close = إغلاق
+ds-drag-all = اسحب كل العناصر
+ds-remove = إزالة من الدرج
+ds-name-text = نص
+ds-name-link = رابط
+ds-name-image = صورة
+ds-name-file = ملف

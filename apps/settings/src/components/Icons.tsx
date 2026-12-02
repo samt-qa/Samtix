@@ -181,6 +181,17 @@ export function RecipeIcon({ size = 20 }: P) {
   );
 }
 
+/** An open tray with a file dropping in (Drop Shelf). */
+export function ShelfIcon({ size = 20 }: P) {
+  return (
+    <svg {...base(size)}>
+      <path d="M3 13h4.5l1.5 3h6l1.5-3H21" />
+      <path d="M3 13l2.5-5h13L21 13v6a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z" />
+      <path d="M12 2.5v7M9 7l3 3 3-3" />
+    </svg>
+  );
+}
+
 export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
   switch (id) {
     case "color_picker":
@@ -207,6 +218,8 @@ export function ModuleIcon({ id, size }: { id: ModuleId; size?: number }) {
       return <TimerIcon size={size} />;
     case "recipes":
       return <RecipeIcon size={size} />;
+    case "drop_shelf":
+      return <ShelfIcon size={size} />;
   }
 }
 
