@@ -53,6 +53,9 @@ export function StoreProvider(props: {
   const stateRef = useRef(state);
   stateRef.current = state;
   const timers = useRef(new Map<string, number>());
+  // Keys changed per module and not written yet: only these are sent, so
+  // keys another window saved meanwhile are not overwritten.
+  const pending = useRef(new Map<ModuleId, Settings>());
   const runtimeTimer = useRef<number | undefined>(undefined);
   const { onSaveError } = props;
 
@@ -107,7 +110,12 @@ export function StoreProvider(props: {
         ...s,
         modules: s.modules.map((m) => (m.id === id ? { ...m, settings } : m)),
       }));
-      schedule(`module:${id}`, () => api.saveModule(id, settings));
+      pending.current.set(id, { ...pending.current.get(id), ...patch });
+      schedule(`module:${id}`, () => {
+        const changed = pending.current.get(id) ?? {};
+        pending.current.delete(id);
+        return api.saveModule(id, changed);
+      });
     },
     [schedule],
   );

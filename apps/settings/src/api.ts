@@ -130,6 +130,7 @@ interface Bridge {
   loadState(): Promise<AppState>;
   loadRuntime(): Promise<RuntimeState>;
   saveGeneral(general: GeneralSettings): Promise<void>;
+  /** Write the given keys of a module's settings; other keys are kept. */
   saveModule(id: ModuleId, settings: Settings): Promise<void>;
   checkHotkey(hotkey: string): Promise<HotkeyCheck>;
   openConfigDir(): Promise<void>;
@@ -400,7 +401,8 @@ function mockBridge(): Bridge {
       persist();
     },
     saveModule: async (id, s) => {
-      data.modules[id] = structuredClone(s);
+      // Like the backend: only the given keys change.
+      data.modules[id] = { ...data.modules[id], ...structuredClone(s) };
       persist();
     },
     checkHotkey: async (hotkey) => {

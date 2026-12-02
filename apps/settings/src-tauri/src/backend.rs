@@ -234,12 +234,21 @@ impl<R: Runner> Backend<R> {
         Ok(())
     }
 
+    /// Write the given keys of a module's settings. Only these keys change:
+    /// the rest is read back from the file, so keys another window wrote
+    /// meanwhile (e.g. the folder templates saved by Quick Folders) are kept.
     pub fn save_module(&self, id: &str, settings: &Value) -> Result<()> {
         let m = self.module(id)?;
-        if !settings.is_object() {
+        let Some(patch) = settings.as_object() else {
             bail!("settings for `{id}` must be a JSON object");
+        };
+        let mut current = self.module_settings(m);
+        if let Some(obj) = current.as_object_mut() {
+            for (k, v) in patch {
+                obj.insert(k.clone(), v.clone());
+            }
         }
-        let merged = merge_defaults(&m.defaults, settings);
+        let merged = merge_defaults(&m.defaults, &current);
         self.store.save_module(m.id, &merged, MODULE_VERSION)?;
         self.runner.send(&IpcMessage::ModuleSettingsChanged {
             module: m.id.to_owned(),
@@ -392,6 +401,28 @@ mod tests {
         assert!(msgs.contains(&IpcMessage::ModuleSettingsChanged {
             module: "always_on_top".into()
         }));
+    }
+
+    /// The settings window sends only what it changed, so a key written by
+    /// another window in the meantime survives.
+    #[test]
+    fn saving_keeps_keys_written_elsewhere() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let b = backend(dir.path());
+        // Quick Folders saves a template while the settings window is open.
+        let store = SettingsStore::new(dir.path());
+        let mut on_disk = b.module_settings(b.module("rename").expect("rename"));
+        on_disk["folder_templates"] = json!([{"name": "Project", "text": "src
+  docs"}]);
+        store
+            .save_module("rename", &on_disk, MODULE_VERSION)
+            .expect("quick folders save");
+        // The settings window then changes one switch.
+        b.save_module("rename", &json!({"folders_series": false}))
+            .expect("settings save");
+        let after = b.module_settings(b.module("rename").expect("rename"));
+        assert_eq!(after["folders_series"], false);
+        assert_eq!(after["folder_templates"][0]["name"], "Project");
     }
 
     #[test]
