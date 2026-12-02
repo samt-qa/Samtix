@@ -20,11 +20,21 @@
 //!   so they come back without administrator rights (Raymond Chen, "How can
 //!   I launch an unelevated process from my elevated process").
 //!
-//! Cost on the event-loop thread: the folder of an Explorer window (a
-//! cross-process COM call) is read when the window is first seen and when
-//! its title changes (it follows the folder), and cached otherwise. The
-//! windows already open at start are scanned on a worker thread with its own
-//! COM apartment; only plain data comes back, merged by a thread timer.
+//! Threads: nothing runs on the runner's event-loop thread except the
+//! public calls, which only touch shared data. The tracker runs on its own
+//! thread (`samtix-undo-close`) with its own message loop and COM apartment
+//! (STA): the hooks are installed there, so their callbacks — and every
+//! cross-process read they do (window text, process facts, the folder of an
+//! Explorer window through COM) — run there, and the per-window state is
+//! thread-local to it. Closed windows reach the runner through a shared
+//! queue ([`take_closed`]); `stop` posts `WM_QUIT`, the thread unhooks,
+//! uninitialises COM and exits, and `stop` joins it.
+//! The windows already open at start are scanned on a worker thread with its
+//! own COM apartment (so the tracker keeps handling events meanwhile); only
+//! plain data comes back, merged on the tracker by a thread timer.
+//! Reopening launches on a short-lived worker of its own (`ShellExecuteEx`
+//! and the desktop shell can be slow when Explorer is busy) and reports the
+//! outcome through [`take_reopened`].
 //!
 //! Window positions use `GetWindowPlacement` / `SetWindowPlacement`
 //! (restored rectangle + maximized flag), converted between workspace and
@@ -32,7 +42,9 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use ::windows::Wdk::System::Threading::{NtQueryInformationProcess, ProcessCommandLineInformation};
@@ -53,12 +65,15 @@ use ::windows::Win32::System::Com::{
 };
 use ::windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use ::windows::Win32::System::Threading::{
-    CreateProcessW, GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_INFORMATION,
-    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-    STARTUPINFOW,
+    CreateProcessW, GetCurrentProcessId, GetCurrentThreadId, OpenProcess, OpenProcessToken,
+    PROCESS_INFORMATION, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    QueryFullProcessImageNameW, STARTUPINFOW,
 };
 use ::windows::Win32::System::Variant::VARIANT;
 use ::windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use ::windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
+};
 use ::windows::Win32::UI::Shell::{
     IFolderView, IPersistFolder2, IShellBrowser, IShellDispatch2, IShellFolderViewDual,
     IShellWindows, IWebBrowserApp, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
@@ -78,7 +93,10 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     WINEVENT_SKIPOWNPROCESS, WM_NULL, WPF_RESTORETOMAXIMIZED, WS_CAPTION, WS_CHILD,
     WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_POPUP, WS_SYSMENU,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::{DestroyMenu, WINDOW_EX_STYLE};
+use ::windows::Win32::UI::WindowsAndMessaging::{
+    DestroyMenu, DispatchMessageW, GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
+    TranslateMessage, WINDOW_EX_STYLE, WM_QUIT,
+};
 use ::windows::core::{BOOL, BSTR, HSTRING, Interface, PCWSTR, PWSTR, w};
 use samtix_utilities_core::Rect;
 use samtix_utilities_core::closed::{ClosedWindow, EXPLORER_CLASS, LaunchPlan, Placement};
@@ -97,8 +115,17 @@ const MAX_COMMAND_LINE: usize = 32 * 1024;
 /// Explorer windows whose folder could not be read yet are tried again this
 /// many times on focus/move/minimize (name changes always re-read it).
 const FOLDER_RETRIES: u8 = 2;
-/// How often the event-loop thread looks for the startup scan's result.
+/// How often the tracker thread looks for the startup scan's result.
 const SEED_POLL_MS: u32 = 50;
+/// How long `stop` waits for the tracker thread to exit. A thread still
+/// inside a slow cross-process call is left to finish on its own: `WM_QUIT`
+/// is already queued and the thread cleans up after itself.
+const STOP_WAIT: Duration = Duration::from_secs(3);
+/// Most finished reopen requests kept for [`take_reopened`].
+const LAUNCHED_LIMIT: usize = 32;
+/// Asks the tracker thread to run the queued test jobs.
+#[cfg(test)]
+const WM_RUN_JOBS: u32 = ::windows::Win32::UI::WindowsAndMessaging::WM_APP + 73;
 
 #[derive(Debug, Clone, Default)]
 struct ProcFacts {
@@ -133,12 +160,15 @@ type SeedSlot = Arc<Mutex<Option<Vec<Seeded>>>>;
 
 /// The startup scan running on a worker thread.
 struct SeedJob {
-    /// Thread timer polling `result` on the event-loop thread.
+    /// Thread timer polling `result` on the tracker thread.
     timer: usize,
     result: SeedSlot,
 }
 
+/// A reopened program whose new window is moved back in place.
 struct Pending {
+    /// The reopen request (its ticket).
+    ticket: u64,
     pid: Option<u32>,
     exe: Option<String>,
     class_name: String,
@@ -146,9 +176,45 @@ struct Pending {
     deadline: Instant,
 }
 
+/// A closure run on the tracker thread (tests inspect its state this way).
+#[cfg(test)]
+type Job = Box<dyn FnOnce() + Send>;
+
+/// What the tracker thread shares with the other threads. Everything else
+/// is thread-local to the tracker.
+#[derive(Default)]
+struct Shared {
+    /// Closed windows not collected yet, oldest first.
+    closed: Mutex<VecDeque<ClosedWindow>>,
+    /// Reopened programs waiting for their window (written by the launch
+    /// worker, matched by the tracker).
+    pending: Mutex<Vec<Pending>>,
+    /// Finished reopen requests: ticket and error text.
+    launched: Mutex<VecDeque<(u64, std::result::Result<(), String>)>>,
+    /// Hooks installed and windows followed, published after every message.
+    hooks: AtomicUsize,
+    windows: AtomicUsize,
+    #[cfg(test)]
+    jobs: Mutex<Vec<Job>>,
+}
+
+/// The running tracker thread.
+struct Tracker {
+    thread_id: u32,
+    join: JoinHandle<()>,
+    shared: Arc<Shared>,
+}
+
+static TRACKER: Mutex<Option<Tracker>> = Mutex::new(None);
+
+/// Shared data of the running tracker.
+fn current() -> Option<Arc<Shared>> {
+    TRACKER.lock().ok()?.as_ref().map(|t| Arc::clone(&t.shared))
+}
+
+/// Tracker-thread state.
 #[derive(Default)]
 struct State {
-    running: bool,
     com_initialized: bool,
     skip_own: bool,
     hooks: Vec<HWINEVENTHOOK>,
@@ -156,15 +222,15 @@ struct State {
     explorer_hooks: HashMap<u32, HWINEVENTHOOK>,
     windows: HashMap<isize, Tracked>,
     procs: HashMap<u32, ProcFacts>,
-    closed: VecDeque<ClosedWindow>,
-    pending: Vec<Pending>,
     /// Explorer windows whose folder must be read once COM is free again.
     folder_refresh: Vec<isize>,
     /// Startup scan not merged yet.
     seed: Option<SeedJob>,
+    shared: Arc<Shared>,
 }
 
 thread_local! {
+    /// Lives on the tracker thread (empty on every other thread).
     static STATE: RefCell<State> = RefCell::new(State::default());
     /// A cross-process COM call is running; nested hook callbacks must not
     /// start another one.
@@ -187,19 +253,118 @@ fn hwnd(k: isize) -> HWND {
 // Public API (see `crate::closed_windows`)
 // ---------------------------------------------------------------------------
 
-/// Install the hooks and take note of the windows already open.
+/// Start the tracker thread: it installs the hooks and takes note of the
+/// windows already open. Returns once the hooks are in place.
 pub fn start() -> Result<()> {
     start_with(true)
 }
 
 fn start_with(skip_own: bool) -> Result<()> {
-    if is_running() {
+    let mut slot = TRACKER
+        .lock()
+        .map_err(|_| PlatformError::Os("undo-close tracker state poisoned".into()))?;
+    if slot.is_some() {
         return Ok(());
     }
-    // SAFETY: initialising COM on this (the event-loop) thread; balanced by
-    // CoUninitialize in `stop` when this call did the initialisation.
-    let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    let com_initialized = hr.is_ok();
+    let shared = Arc::new(Shared::default());
+    let (tx, rx) = mpsc::channel();
+    let for_thread = Arc::clone(&shared);
+    let join = std::thread::Builder::new()
+        .name("samtix-undo-close".into())
+        .spawn(move || run(skip_own, for_thread, tx))?;
+    let thread_id = match rx.recv() {
+        Ok(Ok(id)) => id,
+        Ok(Err(e)) => {
+            let _ = join.join();
+            return Err(e);
+        }
+        Err(_) => {
+            let _ = join.join();
+            return Err(PlatformError::Os("undo-close tracker did not start".into()));
+        }
+    };
+    *slot = Some(Tracker {
+        thread_id,
+        join,
+        shared,
+    });
+    Ok(())
+}
+
+/// Stop the tracker thread: it removes every hook, uninitialises COM and
+/// forgets everything. Restartable with [`start`].
+pub fn stop() {
+    let old = TRACKER.lock().ok().and_then(|mut t| t.take());
+    let Some(t) = old else { return };
+    // SAFETY: posting WM_QUIT to the tracker thread's queue, created (by
+    // PeekMessage in `run`) before the thread reported its id.
+    let posted = unsafe { PostThreadMessageW(t.thread_id, WM_QUIT, WPARAM(0), LPARAM(0)) }.is_ok();
+    let deadline = Instant::now() + STOP_WAIT;
+    while posted && !t.join.is_finished() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if t.join.is_finished() {
+        let _ = t.join.join();
+    } else {
+        // Its hooks and COM apartment belong to that thread, which exits as
+        // soon as the current call returns; a restart is independent of it.
+        tracing::warn!("undo-close tracker is busy; it stops once its current call returns");
+    }
+}
+
+pub fn is_running() -> bool {
+    TRACKER.lock().is_ok_and(|t| t.is_some())
+}
+
+/// Number of WinEvent hooks installed (0 while stopped).
+pub fn active_hooks() -> usize {
+    current().map_or(0, |s| s.hooks.load(Ordering::Relaxed))
+}
+
+/// Number of open windows being followed.
+pub fn tracked_windows() -> usize {
+    current().map_or(0, |s| s.windows.load(Ordering::Relaxed))
+}
+
+/// Windows closed since the last call, oldest first.
+pub fn take_closed() -> Vec<ClosedWindow> {
+    current()
+        .and_then(|s| s.closed.lock().ok().map(|mut q| q.drain(..).collect()))
+        .unwrap_or_default()
+}
+
+/// Reopen requests finished since the last call: the ticket given to
+/// [`reopen`] and the error, if the program could not be started.
+pub fn take_reopened() -> Vec<(u64, std::result::Result<(), String>)> {
+    current()
+        .and_then(|s| s.launched.lock().ok().map(|mut q| q.drain(..).collect()))
+        .unwrap_or_default()
+}
+
+// ---------------------------------------------------------------------------
+// Tracker thread
+// ---------------------------------------------------------------------------
+
+/// Physical pixels on this thread, whatever the process default is:
+/// placements are read and written in physical pixels.
+fn thread_dpi_aware() {
+    // SAFETY: plain per-thread setting.
+    unsafe {
+        let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+}
+
+fn run(skip_own: bool, shared: Arc<Shared>, ready: mpsc::Sender<Result<u32>>) {
+    thread_dpi_aware();
+    // SAFETY: PeekMessage creates this thread's message queue before its id
+    // is handed out (PostThreadMessage needs it).
+    unsafe {
+        let mut msg = MSG::default();
+        let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+    }
+    // SAFETY: COM (STA) for this thread, which pumps messages; balanced by
+    // CoUninitialize in `shutdown` (or below on failure).
+    let com_initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     let flags = WINEVENT_OUTOFCONTEXT | if skip_own { WINEVENT_SKIPOWNPROCESS } else { 0 };
     let ranges = [
         (EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
@@ -219,26 +384,55 @@ fn start_with(skip_own: bool) -> Result<()> {
                     // SAFETY: balances the successful CoInitializeEx above.
                     unsafe { CoUninitialize() };
                 }
-                return Err(PlatformError::Os("SetWinEventHook failed".into()));
+                let _ = ready.send(Err(PlatformError::Os("SetWinEventHook failed".into())));
+                return;
             }
         }
     }
     with_state(|s| {
-        s.running = true;
         s.com_initialized = com_initialized;
         s.skip_own = skip_own;
         s.hooks = hooks;
+        s.shared = shared;
     });
     seed();
-    tracing::debug!(
-        windows = tracked_windows(),
-        "closed-window tracking started"
-    );
-    Ok(())
+    publish();
+    // SAFETY: plain query.
+    let _ = ready.send(Ok(unsafe { GetCurrentThreadId() }));
+    tracing::debug!("closed-window tracking started");
+    let mut msg = MSG::default();
+    loop {
+        // SAFETY: standard message loop on this thread; 0 is WM_QUIT, -1 an
+        // error, both end it.
+        let r = unsafe { GetMessageW(&mut msg, None, 0, 0) };
+        if r.0 <= 0 {
+            break;
+        }
+        // SAFETY: dispatching this thread's own messages: WinEvent hook
+        // callbacks and the seed timer are delivered through them.
+        unsafe {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        #[cfg(test)]
+        run_jobs();
+        process_folder_refresh();
+        publish();
+    }
+    shutdown();
 }
 
-/// Remove every hook and forget everything.
-pub fn stop() {
+/// Make the counters readable from the other threads.
+fn publish() {
+    with_state(|s| {
+        let hooks = s.hooks.len() + s.explorer_hooks.len();
+        s.shared.hooks.store(hooks, Ordering::Relaxed);
+        s.shared.windows.store(s.windows.len(), Ordering::Relaxed);
+    });
+}
+
+/// End of the tracker thread: remove every hook and forget everything.
+fn shutdown() {
     let taken = with_state(std::mem::take);
     let Some(s) = taken else { return };
     if let Some(job) = s.seed {
@@ -255,28 +449,31 @@ pub fn stop() {
         unhook(h);
     }
     if s.com_initialized {
-        // SAFETY: balances the CoInitializeEx done in `start`.
+        // SAFETY: balances the CoInitializeEx done in `run`.
         unsafe { CoUninitialize() };
     }
+    s.shared.hooks.store(0, Ordering::Relaxed);
+    s.shared.windows.store(0, Ordering::Relaxed);
+    if let Ok(mut p) = s.shared.pending.lock() {
+        p.clear();
+    }
+    tracing::debug!("closed-window tracking stopped");
 }
 
-pub fn is_running() -> bool {
-    with_state(|s| s.running).unwrap_or(false)
-}
-
-/// Number of WinEvent hooks installed (0 while stopped).
-pub fn active_hooks() -> usize {
-    with_state(|s| s.hooks.len() + s.explorer_hooks.len()).unwrap_or(0)
-}
-
-/// Number of open windows being followed.
-pub fn tracked_windows() -> usize {
-    with_state(|s| s.windows.len()).unwrap_or(0)
-}
-
-/// Windows closed since the last call, oldest first.
-pub fn take_closed() -> Vec<ClosedWindow> {
-    with_state(|s| s.closed.drain(..).collect()).unwrap_or_default()
+/// Run the closures queued by tests on this (the tracker) thread.
+#[cfg(test)]
+fn run_jobs() {
+    let jobs: Vec<Job> = with_state(|s| {
+        s.shared
+            .jobs
+            .lock()
+            .map(|mut j| std::mem::take(&mut *j))
+            .unwrap_or_default()
+    })
+    .unwrap_or_default();
+    for job in jobs {
+        job();
+    }
 }
 
 /// Work areas of the connected monitors (physical pixels), primary first.
@@ -308,11 +505,95 @@ pub fn monitors() -> Vec<Rect> {
     found.into_iter().map(|(_, r)| r).collect()
 }
 
-/// Start what `plan` describes. When the new window shows, it is moved to
-/// `placement` (matched by process, executable and `class_name`).
-pub fn reopen(plan: &LaunchPlan, class_name: &str, placement: Option<Placement>) -> Result<()> {
+/// Start what `plan` describes, on a short-lived worker thread (the shell
+/// can be slow when Explorer is busy). When the new window shows, the
+/// tracker moves it to `placement` (matched by process, executable and
+/// `class_name`). The outcome is reported by [`take_reopened`] under
+/// `ticket`; a failure also beeps. Errors here only mean the request could
+/// not be started (tracker not running, no thread).
+pub fn reopen(
+    plan: &LaunchPlan,
+    class_name: &str,
+    placement: Option<Placement>,
+    ticket: u64,
+) -> Result<()> {
+    let shared =
+        current().ok_or_else(|| PlatformError::Os("undo-close tracker is not running".into()))?;
+    let plan = plan.clone();
+    let class_name = class_name.to_owned();
+    std::thread::Builder::new()
+        .name("samtix-undo-close-launch".into())
+        .spawn(move || {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                launch(&shared, &plan, &class_name, placement, ticket)
+            }))
+            .unwrap_or_else(|_| Err(PlatformError::Os("reopen panicked".into())));
+            if let Err(e) = &r {
+                tracing::warn!("cannot reopen: {e}");
+                beep();
+            }
+            if let Ok(mut q) = shared.launched.lock() {
+                q.push_back((ticket, r.map_err(|e| e.to_string())));
+                while q.len() > LAUNCHED_LIMIT {
+                    q.pop_front();
+                }
+            }
+        })?;
+    Ok(())
+}
+
+/// Launch worker: register the expected window, start the program, then
+/// complete (process id) or withdraw the registration.
+fn launch(
+    shared: &Shared,
+    plan: &LaunchPlan,
+    class_name: &str,
+    placement: Option<Placement>,
+    ticket: u64,
+) -> Result<()> {
+    // Registered before starting: the new window can show (and be matched
+    // by executable) before the process id is known here.
+    if let Some(placement) = placement
+        && let Ok(mut p) = shared.pending.lock()
+    {
+        p.push(Pending {
+            ticket,
+            pid: None,
+            exe: match plan {
+                LaunchPlan::Process { exe, .. } => Some(exe.to_lowercase()),
+                _ => None,
+            },
+            class_name: class_name.to_owned(),
+            placement,
+            deadline: Instant::now() + PLACE_TIMEOUT,
+        });
+    }
+    // SAFETY: COM (STA) for this worker thread, as ShellExecuteEx and the
+    // desktop shell expect; balanced below.
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+    let started = start_plan(plan);
+    if com {
+        // SAFETY: balances the successful CoInitializeEx above.
+        unsafe { CoUninitialize() };
+    }
+    if let Ok(mut p) = shared.pending.lock() {
+        match &started {
+            Ok(Some(pid)) => {
+                if let Some(e) = p.iter_mut().find(|e| e.ticket == ticket) {
+                    e.pid = Some(*pid);
+                }
+            }
+            Ok(None) => {}
+            Err(_) => p.retain(|e| e.ticket != ticket),
+        }
+    }
+    started.map(|_| ())
+}
+
+/// Start the program or folder; the new process id when it is known.
+fn start_plan(plan: &LaunchPlan) -> Result<Option<u32>> {
     let elevated_runner = super::is_elevated();
-    let (pid, exe) = match plan {
+    match plan {
         LaunchPlan::OpenFolder { folder } => {
             let args = super::quote_arg(folder);
             if elevated_runner {
@@ -320,7 +601,7 @@ pub fn reopen(plan: &LaunchPlan, class_name: &str, placement: Option<Placement>)
             } else {
                 shell_execute("open", "explorer.exe", &args, None)?;
             }
-            (None, None)
+            Ok(None)
         }
         LaunchPlan::Packaged { app_id } => {
             let args = format!("shell:AppsFolder\\{app_id}");
@@ -329,7 +610,7 @@ pub fn reopen(plan: &LaunchPlan, class_name: &str, placement: Option<Placement>)
             } else {
                 shell_execute("open", "explorer.exe", &args, None)?;
             }
-            (None, None)
+            Ok(None)
         }
         LaunchPlan::Process {
             exe,
@@ -339,31 +620,18 @@ pub fn reopen(plan: &LaunchPlan, class_name: &str, placement: Option<Placement>)
             let dir = std::path::Path::new(exe)
                 .parent()
                 .map(|d| d.display().to_string());
-            let pid = if *elevated {
+            if *elevated {
                 // Only after the user confirmed (the module asks); Windows
                 // shows its UAC prompt unless Samtix is elevated already.
-                shell_execute("runas", exe, args, dir.as_deref())?
+                shell_execute("runas", exe, args, dir.as_deref())
             } else if elevated_runner {
                 shell_execute_unelevated(exe, args)?;
-                None
+                Ok(None)
             } else {
-                Some(create_process(exe, args, dir.as_deref())?)
-            };
-            (pid, Some(exe.to_lowercase()))
+                Ok(Some(create_process(exe, args, dir.as_deref())?))
+            }
         }
-    };
-    if let Some(placement) = placement {
-        with_state(|s| {
-            s.pending.push(Pending {
-                pid,
-                exe,
-                class_name: class_name.to_owned(),
-                placement,
-                deadline: Instant::now() + PLACE_TIMEOUT,
-            });
-        });
     }
-    Ok(())
 }
 
 /// Show `menu` at the mouse pointer and return the chosen item.
@@ -530,21 +798,23 @@ fn on_destroy(h: HWND) {
         } else {
             t.seen_at.elapsed().as_millis() as u64
         };
-        push_bounded(
-            &mut s.closed,
-            ClosedWindow {
-                id: 0,
-                title: t.title,
-                class_name: t.class_name.clone(),
-                exe: facts.exe,
-                command_line: facts.command_line,
-                app_id: facts.app_id,
-                folder: t.folder,
-                placement: t.placement,
-                elevated: facts.elevated,
-                lifetime_ms,
-            },
-        );
+        if let Ok(mut closed) = s.shared.closed.lock() {
+            push_bounded(
+                &mut closed,
+                ClosedWindow {
+                    id: 0,
+                    title: t.title,
+                    class_name: t.class_name.clone(),
+                    exe: facts.exe,
+                    command_line: facts.command_line,
+                    app_id: facts.app_id,
+                    folder: t.folder,
+                    placement: t.placement,
+                    elevated: facts.elevated,
+                    lifetime_ms,
+                },
+            );
+        }
         // Forget processes that have no window left.
         if !s.windows.values().any(|w| w.pid == t.pid) {
             s.procs.remove(&t.pid);
@@ -613,7 +883,7 @@ fn process_folder_refresh() {
 }
 
 /// Take note of the windows that are already open, without blocking the
-/// event loop: a worker thread scans them (its own COM apartment for the
+/// tracker thread: a worker thread scans them (its own COM apartment for the
 /// Explorer folders) and a thread timer merges the plain result here.
 fn seed() {
     let skip_own = with_state(|s| s.skip_own).unwrap_or(true);
@@ -622,6 +892,7 @@ fn seed() {
     let spawned = std::thread::Builder::new()
         .name("samtix-undo-close-seed".into())
         .spawn(move || {
+            thread_dpi_aware();
             let found =
                 std::panic::catch_unwind(|| scan_open_windows(skip_own)).unwrap_or_default();
             if let Ok(mut s) = slot.lock() {
@@ -680,7 +951,7 @@ extern "system" fn seed_timer(_h: HWND, _msg: u32, id: usize, _time: u32) {
             if let Poll::Merged(n) = poll {
                 tracing::debug!(
                     seeded = n,
-                    windows = tracked_windows(),
+                    windows = with_state(|s| s.windows.len()).unwrap_or(0),
                     "open windows noted"
                 );
             }
@@ -721,7 +992,7 @@ fn scan_open_windows(skip_own: bool) -> Vec<Seeded> {
         // SAFETY: plain query into a local.
         unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
         // Skipped before reading the title: that would send a message to
-        // our own (possibly busy) event-loop thread.
+        // a (possibly busy) thread of our own.
         if skip_own && pid == own {
             continue;
         }
@@ -802,20 +1073,26 @@ impl State {
     }
 
     /// Move a reopened window back to where it was.
-    fn place_if_pending(&mut self, h: HWND, pid: u32, exe: &str, class_name: &str) {
+    fn place_if_pending(&self, h: HWND, pid: u32, exe: &str, class_name: &str) {
         let now = Instant::now();
-        self.pending.retain(|p| p.deadline > now);
         let exe = exe.to_lowercase();
-        let Some(i) = self.pending.iter().position(|p| {
-            let same_process = p.pid == Some(pid) || p.exe.as_deref() == Some(exe.as_str());
-            let explorer = p.class_name == EXPLORER_CLASS && class_name == EXPLORER_CLASS;
-            let class_ok = p.class_name.is_empty() || p.class_name == class_name;
-            (same_process && class_ok) || explorer
-        }) else {
-            return;
+        let placement = {
+            let Ok(mut pending) = self.shared.pending.lock() else {
+                return;
+            };
+            pending.retain(|p| p.deadline > now);
+            let Some(i) = pending.iter().position(|p| {
+                let same_process = p.pid == Some(pid) || p.exe.as_deref() == Some(exe.as_str());
+                let explorer = p.class_name == EXPLORER_CLASS && class_name == EXPLORER_CLASS;
+                let class_ok = p.class_name.is_empty() || p.class_name == class_name;
+                (same_process && class_ok) || explorer
+            }) else {
+                return;
+            };
+            pending.remove(i).placement
         };
-        let p = self.pending.remove(i);
-        set_placement(h, &p.placement);
+        // Outside the lock: the launch worker may be waiting for it.
+        set_placement(h, &placement);
     }
 }
 
@@ -1317,6 +1594,34 @@ mod tests {
         }
     }
 
+    /// Run `f` on the tracker thread (where the state lives) and return its
+    /// result, pumping this thread meanwhile: the tracker reads the titles
+    /// of this thread's test windows, which sends messages here.
+    fn on_tracker<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
+        let (shared, thread_id) = {
+            let t = TRACKER.lock().expect("tracker lock");
+            let t = t.as_ref().expect("tracker running");
+            (Arc::clone(&t.shared), t.thread_id)
+        };
+        let (tx, rx) = mpsc::channel();
+        shared.jobs.lock().expect("jobs").push(Box::new(move || {
+            let _ = tx.send(f());
+        }));
+        // SAFETY: posting to the tracker thread's queue (it exists while
+        // the tracker is registered).
+        unsafe {
+            PostThreadMessageW(thread_id, WM_RUN_JOBS, WPARAM(0), LPARAM(0)).expect("post");
+        }
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            if let Ok(r) = rx.try_recv() {
+                return r;
+            }
+            assert!(Instant::now() < end, "tracker thread did not answer");
+            pump(5);
+        }
+    }
+
     fn per_monitor_dpi() {
         // SAFETY: plain per-thread setting, same awareness as the runner.
         unsafe {
@@ -1349,7 +1654,7 @@ mod tests {
     /// Pump until the startup scan is merged.
     fn wait_for_seed() {
         for _ in 0..400 {
-            if !seeding() {
+            if !on_tracker(seeding) {
                 return;
             }
             pump(25);
@@ -1434,18 +1739,26 @@ mod tests {
         start_with(false).expect("start");
         assert!(is_running());
         assert_eq!(active_hooks(), 4);
+        // The state lives on the tracker thread, not here.
+        assert!(with_state(|s| s.hooks.is_empty()).unwrap_or(true));
+        // SAFETY: plain query, on the tracker thread.
+        let tracker_thread = on_tracker(|| unsafe { GetCurrentThreadId() });
+        // SAFETY: plain query.
+        assert_ne!(tracker_thread, unsafe { GetCurrentThreadId() });
         let h = test_window("samtix closed-window test");
+        let k = key(h);
         pump(300);
         assert!(
-            with_state(|s| s.windows.contains_key(&key(h))).unwrap_or(false),
+            on_tracker(move || with_state(|s| s.windows.contains_key(&k)).unwrap_or(false)),
             "new window is tracked"
         );
+        assert!(tracked_windows() > 0, "count published");
         // SAFETY: moving our own test window; MOVESIZEEND is not sent for a
         // programmatic move, so refresh as the foreground hook would.
         unsafe {
             SetWindowPos(h, None, 260, 210, 600, 380, SWP_NOACTIVATE | SWP_NOZORDER).expect("move");
         }
-        refresh(h, true, false);
+        on_tracker(move || refresh(hwnd(k), true, false));
         let expected = placement_of(h).expect("placement");
         // SAFETY: destroying our own test window.
         unsafe { DestroyWindow(h).expect("destroy") };
@@ -1463,6 +1776,15 @@ mod tests {
         assert!(w.lifetime_ms >= 300);
         stop();
         assert_eq!(active_hooks(), 0, "stop removes every hook");
+        assert!(!is_running());
+        assert!(take_closed().is_empty(), "stopped: nothing queued");
+        // Switching the feature on again starts a fresh tracker thread.
+        start_with(false).expect("restart");
+        assert_eq!(active_hooks(), 4);
+        // SAFETY: plain query, on the tracker thread.
+        let again = on_tracker(|| unsafe { GetCurrentThreadId() });
+        assert_ne!(again, tracker_thread, "a new thread");
+        stop();
         assert!(!is_running());
     }
 
@@ -1511,20 +1833,26 @@ mod tests {
                 rect: want,
                 maximized: false,
             }),
+            7,
         )
         .expect("reopen");
-        assert_eq!(with_state(|s| s.pending.len()), Some(1));
+        let shared = current().expect("running");
         let mut found = None;
+        let mut launched = Vec::new();
         for _ in 0..200 {
             pump(50);
-            found = with_state(|s| {
-                s.windows
-                    .iter()
-                    .find(|(_, t)| t.title == "samtix reopen helper")
-                    .map(|(k, _)| *k)
-            })
-            .flatten();
-            if found.is_some() && with_state(|s| s.pending.is_empty()) == Some(true) {
+            launched.extend(take_reopened());
+            found = on_tracker(|| {
+                with_state(|s| {
+                    s.windows
+                        .iter()
+                        .find(|(_, t)| t.title == "samtix reopen helper")
+                        .map(|(k, _)| *k)
+                })
+                .flatten()
+            });
+            let placed = shared.pending.lock().is_ok_and(|p| p.is_empty());
+            if found.is_some() && placed && !launched.is_empty() {
                 break;
             }
         }
@@ -1533,6 +1861,7 @@ mod tests {
         let got = placement_of(hwnd(k)).expect("placement").rect;
         eprintln!("want {want:?} got {got:?}");
         stop();
+        assert_eq!(launched, [(7, Ok(()))], "outcome reported");
         assert_eq!(got, want, "window placed where the closed one was");
     }
 
@@ -1550,8 +1879,9 @@ mod tests {
         wait_for_seed();
         // Windows that existed before: never close these (Explorer may open
         // the folder as a tab of a window the user already has).
-        let before: std::collections::HashSet<isize> =
-            with_state(|s| s.windows.keys().copied().collect()).unwrap_or_default();
+        let before: Arc<HashSet<isize>> = Arc::new(on_tracker(|| {
+            with_state(|s| s.windows.keys().copied().collect()).unwrap_or_default()
+        }));
         let folder = dir.display().to_string();
         reopen(
             &LaunchPlan::OpenFolder {
@@ -1559,37 +1889,42 @@ mod tests {
             },
             EXPLORER_CLASS,
             None,
+            1,
         )
         .expect("open folder");
         let mut found = None;
         for _ in 0..200 {
             pump(50);
-            found = with_state(|s| {
-                s.windows
-                    .iter()
-                    .find(|(k, t)| {
-                        !before.contains(k)
-                            && t.folder
-                                .as_deref()
-                                .is_some_and(|f| f.eq_ignore_ascii_case(&folder))
-                    })
-                    .map(|(k, _)| *k)
-            })
-            .flatten();
+            let (b, f) = (Arc::clone(&before), folder.clone());
+            found = on_tracker(move || {
+                // The folder is known only after Explorer navigated: read
+                // it again for the new Explorer windows still without it.
+                let explorer: Vec<isize> = with_state(|s| {
+                    s.windows
+                        .iter()
+                        .filter(|(k, t)| t.class_name == EXPLORER_CLASS && !b.contains(k))
+                        .map(|(k, _)| *k)
+                        .collect()
+                })
+                .unwrap_or_default();
+                for k in explorer {
+                    refresh(hwnd(k), true, true);
+                }
+                with_state(|s| {
+                    s.windows
+                        .iter()
+                        .find(|(k, t)| {
+                            !b.contains(k)
+                                && t.folder
+                                    .as_deref()
+                                    .is_some_and(|x| x.eq_ignore_ascii_case(&f))
+                        })
+                        .map(|(k, _)| *k)
+                })
+                .flatten()
+            });
             if found.is_some() {
                 break;
-            }
-            // The folder is known only after Explorer navigated.
-            let explorer: Vec<isize> = with_state(|s| {
-                s.windows
-                    .iter()
-                    .filter(|(k, t)| t.class_name == EXPLORER_CLASS && !before.contains(k))
-                    .map(|(k, _)| *k)
-                    .collect()
-            })
-            .unwrap_or_default();
-            for k in explorer {
-                refresh(hwnd(k), true, true);
             }
         }
         let k = found.expect("our Explorer window is tracked with its folder");

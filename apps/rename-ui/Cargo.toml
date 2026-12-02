@@ -30,6 +30,12 @@ tauri = { version = "2.13.0", features = ["custom-protocol"] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-single-instance = "2.5.5"
 
+[target.'cfg(windows)'.dependencies]
+# Same versions Tauri/wry already use (no new packages): the WebView2
+# memory target level while a window is minimized (see `webview_mem.rs`).
+webview2-com = "0.39.1"
+windows-core = "0.62.2"
+
 [dev-dependencies]
 tempfile.workspace = true
 

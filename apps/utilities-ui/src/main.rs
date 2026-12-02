@@ -16,6 +16,7 @@ mod ports;
 mod scan;
 mod sysinfo;
 mod timers;
+mod webview_mem;
 
 use std::time::Duration;
 
@@ -102,7 +103,8 @@ fn create(app: &AppHandle, page: Page) -> tauri::Result<()> {
     let label = page.as_str();
     let b = WebviewWindowBuilder::new(app, label, WebviewUrl::App(html(page).into()))
         .title("Samtix")
-        .visible(false);
+        .visible(false)
+        .additional_browser_args(webview_mem::BROWSER_ARGS);
     let w = match page {
         Page::DiskMap => b
             .inner_size(1180.0, 760.0)
@@ -149,6 +151,7 @@ fn create(app: &AppHandle, page: Page) -> tauri::Result<()> {
             .center()
             .build()?,
     };
+    webview_mem::trim_when_minimized(&w);
     // The window starts hidden and the UI shows it after the first themed
     // paint. Safety net if that never happens.
     std::thread::spawn(move || {

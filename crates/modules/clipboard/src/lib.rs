@@ -4,8 +4,11 @@
 //!
 //! Architecture:
 //! - Everything runs inside the runner. The clipboard listener is a
-//!   message-only window that exists only while history, sync or a paste
-//!   stack needs it (`samtix_platform::clipboard_tool`).
+//!   message-only window on its own thread that exists only while history,
+//!   sync or a paste stack needs it (`samtix_platform::clipboard_tool`).
+//!   Copies are read and recorded on that thread, so a slow clipboard (busy,
+//!   or Excel / Word rendering a big copy) never stalls the runner's UI
+//!   thread; only the paste-stack indicator is updated back on the UI thread.
 //! - The popup is a native Win32 window created on the hotkey and destroyed
 //!   on close (a few milliseconds to show, nothing resident). A WebView popup
 //!   would keep ~100+ MB alive or take hundreds of ms to start, and would
@@ -37,7 +40,9 @@ use samtix_core::hotkey::Hotkey;
 use samtix_core::module::{HotkeyBinding, Module, ModuleContext, ModuleError, Os, Result};
 use samtix_core::settings::SettingsStore;
 use samtix_platform::WindowId;
-use samtix_platform::clipboard_tool::{self as clip, PopupAction, PopupOptions, StackKey};
+use samtix_platform::clipboard_tool::{
+    self as clip, ClipMeta, PopupAction, PopupOptions, StackKey,
+};
 use serde_json::Value;
 
 use capture::Wanted;
@@ -274,6 +279,31 @@ impl State {
 // Clipboard changes
 // ---------------------------------------------------------------------------
 
+/// Whether a clipboard change may be read, from its metadata alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Read,
+    /// Put there by Samtix (history paste, paste stack, sync).
+    Ours,
+    /// Marked private by the copying app.
+    Private,
+    /// Copied from an excluded app.
+    Excluded,
+}
+
+fn screen(meta: &ClipMeta, config: &Config) -> Screen {
+    if meta.ours {
+        Screen::Ours
+    } else if meta.is_private() {
+        Screen::Private
+    } else if config.is_excluded(&meta.owner_path) {
+        Screen::Excluded
+    } else {
+        Screen::Read
+    }
+}
+
+/// Runs on the clipboard watcher thread (not the UI thread).
 fn on_clipboard_change(shared: &Shared) {
     let meta = match clip::clipboard_meta() {
         Ok(m) => m,
@@ -287,13 +317,17 @@ fn on_clipboard_change(shared: &Shared) {
     }
     let (wanted, collecting) = {
         let Ok(s) = shared.lock() else { return };
-        if meta.is_private() {
-            tracing::debug!("{ID}: skipped a copy marked private by its app");
-            return;
-        }
-        if s.config.is_excluded(&meta.owner_path) {
-            tracing::debug!("{ID}: skipped a copy from an excluded app");
-            return;
+        match screen(&meta, &s.config) {
+            Screen::Read => {}
+            Screen::Ours => return,
+            Screen::Private => {
+                tracing::debug!("{ID}: skipped a copy marked private by its app");
+                return;
+            }
+            Screen::Excluded => {
+                tracing::debug!("{ID}: skipped a copy from an excluded app");
+                return;
+            }
         }
         (s.wanted(), s.stack.is_some())
     };
@@ -309,7 +343,8 @@ fn on_clipboard_change(shared: &Shared) {
         }
     };
     if req.image && !collecting {
-        // Converting a big picture takes a moment: keep the UI thread free.
+        // Converting a big picture takes a moment: keep the watcher free
+        // for the next copy.
         let weak = Arc::downgrade(shared);
         let _ = std::thread::Builder::new()
             .name("samtix-clipboard-image".into())
@@ -325,7 +360,16 @@ fn on_clipboard_change(shared: &Shared) {
     if let Some(content) = capture::to_content(data, &wanted) {
         deliver(shared, content);
         if collecting {
-            show_stack(shared);
+            // The indicator is a UI-thread window.
+            let weak = Arc::downgrade(shared);
+            let posted = clip::post_to_ui(Box::new(move || {
+                if let Some(shared) = weak.upgrade() {
+                    show_stack(&shared);
+                }
+            }));
+            if let Err(e) = posted {
+                tracing::debug!("{ID}: indicator: {e}");
+            }
         }
     }
 }

@@ -122,7 +122,7 @@ fn owner_path() -> String {
 }
 
 pub fn clipboard_meta() -> Result<ClipMeta> {
-    let _open = open(super::clip_window::window())?;
+    let _open = open(super::clip_window::clipboard_owner())?;
     let png = format(w!("PNG"));
     let has_text = available(CF_UNICODETEXT);
     let has_html = available(format(w!("HTML Format")));
@@ -175,7 +175,7 @@ fn png_dims(b: &[u8]) -> Option<(u32, u32)> {
 }
 
 pub fn read_clipboard(req: &ReadRequest) -> Result<ClipData> {
-    let _open = open(super::clip_window::window())?;
+    let _open = open(super::clip_window::clipboard_owner())?;
     let max = req.max_bytes.max(1);
     let mut d = ClipData::default();
     if req.text {
@@ -240,7 +240,7 @@ fn set_block(fmt: u32, bytes: &[u8], extra: usize) -> Result<()> {
 /// Replace the clipboard with `data` (every format present), marked as
 /// Samtix's own so the listener ignores it.
 pub fn write_clipboard(data: &ClipData) -> Result<()> {
-    let _open = open(super::clip_window::window())?;
+    let _open = open(super::clip_window::clipboard_owner())?;
     // SAFETY: the clipboard is open on this thread.
     unsafe { EmptyClipboard() }.map_err(os_err)?;
     if let Some(t) = &data.text {

@@ -2,11 +2,15 @@
 //! history popup, the paste-stack keys and indicator, focus and paste.
 //!
 //! Everything here runs on the runner's UI thread (the thread that runs the
-//! event loop): the listener window, popup and indicator get their messages
-//! from that loop, and the callbacks run there too. Nothing exists while the
-//! tool is idle: the message-only listener window is created by
-//! [`start_watching`] / [`grab_stack_keys`] and destroyed when neither is in
-//! use; the popup and the indicator exist only while they are on screen.
+//! event loop) except the clipboard watcher: the UI window, popup and
+//! indicator get their messages from that loop, and their callbacks run
+//! there too. The watcher ([`start_watching`]) has its own thread, window and
+//! message loop, and calls its [`ChangeFn`] there, so reading the clipboard
+//! never blocks the UI thread; [`post_to_ui`] hands work back. Nothing exists
+//! while the tool is idle: the watcher thread and the message-only UI window
+//! are created by [`start_watching`] / [`grab_stack_keys`] and destroyed when
+//! neither is in use; the popup and the indicator exist only while they are
+//! on screen.
 //!
 //! The platform only moves bytes. Parsing (`CF_DIB`, `CF_HDROP`), privacy
 //! policy, the history and its search are in `samtix-clipboard-core` and the
@@ -167,6 +171,8 @@ pub type QueryFn = Box<dyn FnMut(&str) -> Vec<PopupRow>>;
 pub type ActionFn = Box<dyn FnMut(PopupAction)>;
 /// Receives paste-stack keys.
 pub type StackKeyFn = Box<dyn FnMut(StackKey)>;
+/// Called on the clipboard watcher thread after every clipboard change.
+pub type ChangeFn = Box<dyn FnMut() + Send>;
 
 pub struct PopupOptions {
     pub rtl: bool,
@@ -233,8 +239,8 @@ pub use crate::windows::clip_paste::{
 pub use crate::windows::clip_popup::{close_popup, popup_is_open, show_popup};
 #[cfg(windows)]
 pub use crate::windows::clip_window::{
-    grab_stack_keys, is_watching, pump_messages, release_stack_keys, stack_keys_grabbed,
-    start_watching, stop_watching, write_clipboard_later,
+    grab_stack_keys, is_watching, post_to_ui, pump_messages, release_stack_keys,
+    stack_keys_grabbed, start_watching, stop_watching, write_clipboard_later,
 };
 
 #[cfg(not(windows))]
@@ -243,7 +249,7 @@ pub use self::unsupported::*;
 #[cfg(not(windows))]
 mod unsupported {
     //! Not implemented on this OS yet.
-    use super::{ClipData, ClipMeta, PopupOptions, ReadRequest, StackKey};
+    use super::{ChangeFn, ClipData, ClipMeta, PopupOptions, ReadRequest, StackKey};
     use crate::{PlatformError, Point, Result, WindowId};
 
     pub fn clipboard_meta() -> Result<ClipMeta> {
@@ -258,7 +264,10 @@ mod unsupported {
     pub fn write_clipboard_later(_data: ClipData) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
-    pub fn start_watching(_on_change: Box<dyn FnMut()>) -> Result<()> {
+    pub fn start_watching(_on_change: ChangeFn) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+    pub fn post_to_ui(_task: Box<dyn FnOnce() + Send>) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
     pub fn stop_watching() {}

@@ -118,6 +118,76 @@ fn memory_only_history_has_a_smaller_cap() {
 }
 
 #[test]
+fn screen_skips_own_private_and_excluded_copies() {
+    let config = Config::from_settings(&cfg::default_settings());
+    let app = ClipMeta {
+        owner_path: r"C:\Windows\notepad.exe".into(),
+        has_text: true,
+        ..Default::default()
+    };
+    assert_eq!(screen(&app, &config), Screen::Read);
+    let ours = ClipMeta {
+        ours: true,
+        ..app.clone()
+    };
+    assert_eq!(screen(&ours, &config), Screen::Ours);
+    // Our own private writes are still just ours.
+    let ours_private = ClipMeta {
+        exclude_monitor: true,
+        ..ours
+    };
+    assert_eq!(screen(&ours_private, &config), Screen::Ours);
+    for private in [
+        ClipMeta {
+            exclude_monitor: true,
+            ..app.clone()
+        },
+        ClipMeta {
+            no_history: true,
+            ..app.clone()
+        },
+        ClipMeta {
+            no_cloud: true,
+            ..app.clone()
+        },
+    ] {
+        assert_eq!(screen(&private, &config), Screen::Private);
+    }
+    let keepass = ClipMeta {
+        owner_path: r"C:\Program Files\KeePassXC\KeePassXC.exe".into(),
+        ..app.clone()
+    };
+    assert_eq!(screen(&keepass, &config), Screen::Excluded);
+    // Private wins over excluded (no need to look at the app).
+    let both = ClipMeta {
+        no_cloud: true,
+        ..keepass
+    };
+    assert_eq!(screen(&both, &config), Screen::Private);
+    // An unknown owner is not excluded.
+    let unknown = ClipMeta {
+        owner_path: String::new(),
+        ..app
+    };
+    assert_eq!(screen(&unknown, &config), Screen::Read);
+}
+
+#[test]
+fn watcher_callback_is_sendable() {
+    // The change callback runs on the watcher thread: what it captures
+    // must be `Send`.
+    fn assert_send<T: Send>(_: &T) {}
+    let shared: Shared = Arc::new(Mutex::new(state(&cfg::default_settings())));
+    let weak = Arc::downgrade(&shared);
+    let cb: clip::ChangeFn = Box::new(move || {
+        if let Some(shared) = weak.upgrade() {
+            on_clipboard_change(&shared);
+        }
+    });
+    assert_send(&cb);
+}
+
+#[test]
 fn device_name_falls_back_to_the_computer_name() {
     let c = Config::from_settings(&json!({"device_name": "  Office  "}));
     assert_eq!(device_name(&c), "Office");

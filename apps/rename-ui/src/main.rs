@@ -14,6 +14,7 @@
 mod commands;
 mod folders;
 mod session;
+mod webview_mem;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -89,14 +90,16 @@ fn show_main(app: &AppHandle) -> anyhow::Result<()> {
         focus(&w);
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("rename.html".into()))
+    let w = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("rename.html".into()))
         .title("Samtix")
         .inner_size(1180.0, 740.0)
         .min_inner_size(860.0, 560.0)
         .center()
         .visible(false)
+        .additional_browser_args(webview_mem::BROWSER_ARGS)
         .build()
         .context("creating the rename window")?;
+    webview_mem::trim_when_minimized(&w);
     show_later(app, MAIN);
     Ok(())
 }
@@ -116,14 +119,16 @@ pub(crate) fn show_folders(app: &AppHandle, target: Option<PathBuf>) -> anyhow::
         focus(&w);
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, FOLDERS, WebviewUrl::App("folders.html".into()))
+    let w = WebviewWindowBuilder::new(app, FOLDERS, WebviewUrl::App("folders.html".into()))
         .title("Samtix")
         .inner_size(1060.0, 720.0)
         .min_inner_size(780.0, 540.0)
         .center()
         .visible(false)
+        .additional_browser_args(webview_mem::BROWSER_ARGS)
         .build()
         .context("creating the folders window")?;
+    webview_mem::trim_when_minimized(&w);
     show_later(app, FOLDERS);
     Ok(())
 }

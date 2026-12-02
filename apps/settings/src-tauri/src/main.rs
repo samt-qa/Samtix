@@ -11,6 +11,7 @@ mod backend;
 mod clipboard;
 mod color;
 mod commands;
+mod webview_mem;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -83,6 +84,9 @@ fn main() -> anyhow::Result<()> {
         .setup(|app| {
             // The window starts hidden and the UI shows it after the first
             // themed paint (no white flash). Safety net if that never happens.
+            if let Some(w) = app.get_webview_window("main") {
+                webview_mem::trim_when_minimized(&w);
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(2000));

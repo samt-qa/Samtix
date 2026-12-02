@@ -160,6 +160,59 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Every new tool has its own on/off switch and a switch per feature (tray entries,
   context menu, list, auto-refresh, sound, notification, click-through and so on).
 
+- **Recipes** (الوصفات): chain Samtix tools into one shortcut as simple blocks: start
+  from the selected text, the clipboard, a picked color or a screenshot; change it (text
+  tools, keyboard layout fix, find & replace, a template, a color format); then paste,
+  type, copy, save or copy the image, or notify. Every recipe has its own switch and
+  shortcut, and steps that do not fit together are flagged.
+- **Drop Shelf** (درج الإفلات): shake the mouse while dragging files and a small
+  always-on-top shelf appears next to the cursor; park files, text, links and images on
+  it and drag them out elsewhere. Originals are never moved or deleted. `Win+Shift+D`.
+- **System Info** (معلومات الجهاز): a CPU-Z–style window (processor, memory modules,
+  motherboard and firmware with TPM and Secure Boot, graphics and monitors, disks and
+  their health, network). Serial numbers and MAC addresses stay hidden until shown; Copy
+  report copies everything as text. `Win+Ctrl+Shift+I`.
+- **Performance bar**: a small always-on-top strip with live CPU, memory, network
+  (download and upload), GPU and optional disk load, the same counters as Task Manager.
+  Drag it anywhere (it remembers where), choose the readings, refresh rate and labels,
+  optional click-through and show at startup. Drawn as a native window inside the
+  background process: about 7 MB while shown, nothing while hidden. `Win+Ctrl+Shift+M`.
+- **Home page** in Settings: what's new, a shortcut-conflicts card, tools on, quick
+  access buttons, every shortcut, and every tool with its switch.
+- **Shortcut conflicts window**: conflicts with other programs and between Samtix tools,
+  grouped by shortcut; change the shortcut in place or tick "Ignore conflict".
+- Icons on the settings rows.
+- Samtix entries in the Windows 11 compact right-click menu.
+
+### Security
+
+- When Samtix runs as administrator, the windows it opens (Settings, Color Picker
+  editor, the tool windows) start as the normal user, so a replaced file in the install
+  folder never gets administrator rights.
+- The background process's internal pipe is named after the user's account and session
+  and only that user (and the system) may open it; a client that connects and stays
+  silent no longer blocks it.
+- The log records only the type of each internal message, never text from the
+  clipboard or recipes.
+- Settings backup and restore accept only `.json` files; folders on network shares are
+  refused for screenshots, recipes and the drop shelf; before restoring, Samtix lists
+  changes that affect privacy (fewer excluded apps, sync or history saving turned on,
+  new recipes or snippets) and asks to confirm. An invalid excluded-apps list falls back
+  to the default password-manager exclusions.
+
+### Changed
+
+- Faster and lighter in the background: Always on Top and Undo Close listen only to the
+  window events they use, Explorer folders are looked up only when a window's title
+  changes, start-up work (open windows, parked shelf files) runs in the background,
+  clipboard history reads and window tracking run on their own threads, the in-memory
+  clipboard history is capped at 24 MB when not saved to disk, Word and Excel no longer
+  render RTF or images for every text copy, a screenshot on the clipboard is kept
+  compressed, and the Timers window sleeps while no timer runs.
+- Tool windows (Settings, Bulk Rename, System Info, Disk Map, Ports, Timers) use about
+  half the memory: WebView2 renders without the GPU process (about 115–130 MB per open
+  window instead of 230–440 MB), and a minimized window releases most of its memory.
+
 ## [0.1.0] - 2026-12-01
 
 First version of Samtix: three tools, a tray app that stays around 11 MB in memory, and a

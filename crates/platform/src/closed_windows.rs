@@ -7,9 +7,14 @@
 //! [`ClosedWindow`] is queued when it is destroyed. The module collects them
 //! with [`take_closed`] and decides what to keep (`samtix_utilities_core::closed`).
 //!
-//! Like `pin`, everything runs on the event-loop thread: the hooks deliver
-//! through its message loop and the state is thread-local. [`stop`] removes
-//! every hook; nothing is installed before [`start`].
+//! The tracking runs on a thread of its own (hooks, message loop, COM
+//! apartment and per-window state all live there), so slow or hung apps and
+//! a busy Explorer never hold up the runner's event loop. The functions here
+//! are safe to call from the event-loop thread: they read shared data or
+//! hand work to other threads. [`reopen`] starts programs on a worker and
+//! reports the outcome through [`take_reopened`]. [`stop`] removes every
+//! hook and ends the thread; nothing is installed before [`start`], and a
+//! stopped tracker can be started again.
 
 use samtix_utilities_core::Rect;
 pub use samtix_utilities_core::closed::{ClosedWindow, LaunchPlan, Placement};
@@ -17,7 +22,7 @@ pub use samtix_utilities_core::closed::{ClosedWindow, LaunchPlan, Placement};
 #[cfg(windows)]
 pub use crate::windows::closed_windows::{
     active_hooks, beep, confirm, is_running, monitors, popup_menu, reopen, start, stop,
-    take_closed, tracked_windows,
+    take_closed, take_reopened, tracked_windows,
 };
 
 #[cfg(not(windows))]
@@ -58,8 +63,16 @@ mod unsupported {
     pub fn take_closed() -> Vec<ClosedWindow> {
         Vec::new()
     }
-    pub fn reopen(_plan: &LaunchPlan, _class: &str, _placement: Option<Placement>) -> Result<()> {
+    pub fn reopen(
+        _plan: &LaunchPlan,
+        _class: &str,
+        _placement: Option<Placement>,
+        _ticket: u64,
+    ) -> Result<()> {
         Err(PlatformError::Unsupported)
+    }
+    pub fn take_reopened() -> Vec<(u64, std::result::Result<(), String>)> {
+        Vec::new()
     }
     pub fn monitors() -> Monitors {
         Vec::new()

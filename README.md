@@ -6,8 +6,7 @@
 
 **Lightweight, bilingual power tools for Windows, written in Rust.**
 
-Color Picker · Always on Top · Bulk Rename · Text Tools · Snippets. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
-Color Picker · Always on Top · Bulk Rename · Clipboard. Arabic and English, right-to-left done properly, and an always-on process that stays around 11 MB.
+Clipboard · Color Picker · Always on Top · Bulk Rename · Text Tools · Snippets, and more: 14 tools in all. Arabic and English, right-to-left done properly, and an always-on process that stays around 17 MB.
 
 [![CI](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml/badge.svg)](https://github.com/samt-qa/Samtix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8A1538.svg)](LICENSE)
@@ -26,7 +25,7 @@ Color Picker · Always on Top · Bulk Rename · Clipboard. Arabic and English, r
 
 [Microsoft PowerToys](https://github.com/microsoft/PowerToys) is great, but it is big. It keeps several .NET processes in memory, and Arabic support stops at translation. Samtix takes the tools people use most and rebuilds them small and fast, with Arabic treated as a first-class language:
 
-- **Tiny when idle.** The background process is native Rust with no WebView and no .NET: **11 MB** working set and **0% CPU** at idle. On the same machine the PowerToys runner uses 54 MB.
+- **Tiny when idle.** The background process is native Rust with no WebView and no .NET: about **17 MB** working set (3.5 MB private memory) with all 14 tools on, and **0% CPU** at idle. On the same machine the PowerToys runner uses 54 MB.
 - **Zero cost when closed.** The settings window and the rename window start only when you open them and exit completely when you close them. The color picker overlay exists only while it is on screen.
 - **Disabled means gone.** A tool you turn off loads nothing and holds no shortcut.
 - **Bilingual by design.** Arabic and English, with a mirrored RTL layout. Every visible string comes from [Fluent](https://projectfluent.org) files that the Rust code and the UI share.
@@ -52,6 +51,7 @@ Measured numbers and the method are in [docs/benchmarks.md](docs/benchmarks.md).
 | **Timers & Pomodoro** | A small always-on-top window you can drag anywhere: countdown presets or any duration (`25`, `1:30`, `1h30m`, `٤٥`), stopwatch, and a configurable Pomodoro cycle. Sound and a Windows notification at the end. Compact mode with optional click-through, remembers its position, Arabic-Indic or Latin digits. | `Win+Ctrl+Shift+K` |
 | **Recipes** | Chain Samtix tools into one shortcut, as simple blocks rather than code: start from the selected text, the clipboard, a picked color or a screenshot; change it (any text tool, keyboard layout fix, find & replace, a template, a color format); then paste, type, copy, save or copy the image, or notify. Every recipe has its own switch and shortcut, and steps that do not fit together are flagged in settings. | per recipe |
 | **Drop Shelf** | Shake the mouse while dragging files and a small always-on-top shelf appears next to the cursor; drop the files on it, go to another folder or app, then drag them out one by one or all together. Also takes text, links and images dragged from browsers or apps. Files stay where they are: the shelf only remembers them (copying them into the shelf folder is optional), and dragging out always copies, so your originals are never moved or deleted. Shelf folder, automatic clean-up of its own files, tray entry and shake sensitivity are configurable. | `Win+Shift+D` or shake while dragging |
+| **System Info** | A CPU-Z–style window with the device's details: processor, memory modules, motherboard and firmware (TPM, Secure Boot), graphics and monitors, disks with their health, and network. Serial numbers and MAC addresses stay hidden until you show them; one button copies a text report. Plus a small always-on-top performance bar (CPU, memory, network, GPU, optional disk) that you can drag anywhere; it is drawn natively, so it costs a few MB. Each part has its own switch, shortcut and tray entry. | `Win+Ctrl+Shift+I` (window) · `Win+Ctrl+Shift+M` (bar) |
 
 The settings window also has: start when you sign in, run as administrator, shortcut conflict detection (against other Samtix tools and other programs), settings backup and restore, and an update check. Progress is tracked in the [roadmap](docs/roadmap.md).
 
@@ -136,7 +136,7 @@ To produce the installer and the portable zip, run [`scripts/package.ps1`](scrip
 
 ```mermaid
 flowchart LR
-    subgraph always["Always running (native Rust, ~11 MB)"]
+    subgraph always["Always running (native Rust, ~17 MB)"]
         R["samtix<br/>tray · hotkeys · IPC server"] --> M["Modules<br/>Color Picker · Always on Top · Rename<br/>Text Tools · Snippets"]
         M --> P["samtix-platform<br/>Win32 today · Linux/macOS stubs"]
     end
@@ -212,7 +212,7 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 **Samtix** مجموعة أدوات خفيفة ومفتوحة المصدر لويندوز، مكتوبة بلغة Rust، ومستوحاة من Microsoft PowerToys، مع دعم كامل للعربية من اليمين لليسار.
 
 ### لماذا Samtix؟
-- **خفيفة جدًا:** العملية الدائمة تستهلك نحو **11 ميجابايت** وهي خاملة، و**0%** من المعالج. للمقارنة، يستهلك PowerToys نحو 54 ميجابايت على نفس الجهاز.
+- **خفيفة جدًا:** العملية الدائمة تستهلك نحو **17 ميجابايت** وهي خاملة (منها 3.5 ميجابايت ذاكرة خاصة) مع تشغيل الأدوات الأربع عشرة كلها، و**0%** من المعالج. للمقارنة، يستهلك PowerToys نحو 54 ميجابايت على نفس الجهاز.
 - **لا تكلفة وهي مغلقة:** نافذة الإعدادات ونافذة إعادة التسمية تعملان عند فتحهما فقط، وتُغلقان نهائيًا عند إغلاقهما. ومنتقي الألوان لا يوجد إلا وهو ظاهر على الشاشة.
 - **الأداة المعطّلة لا تستهلك شيئًا:** لا تُحمَّل ولا تحجز أي اختصار.
 - **عربية أصيلة:** الواجهة كاملة بالعربية والإنجليزية، باتجاه صحيح من اليمين لليسار، وكل النصوص من ملفات ترجمة واحدة يشترك فيها Rust والواجهة.
@@ -236,6 +236,7 @@ Parts of the behavior are ported from [Microsoft PowerToys](https://github.com/m
 | المؤقتات | نافذة صغيرة فوق الكل تسحبها حيث تشاء: مؤقتات جاهزة أو أي مدة (`25` أو `1:30` أو `1h30m` أو `٤٥`)، وساعة إيقاف، ودورة بومودورو قابلة للضبط. صوت وإشعار من Windows عند الانتهاء. وضع مصغّر مع تمرير النقرات اختياريًا، وتتذكّر مكانها، وتعرض الأرقام عربية أو لاتينية حسب اللغة. | `Win+Ctrl+Shift+K` |
 | الوصفات | اربط أدوات Samtix في اختصار واحد بكتل بسيطة لا برمجة: ابدأ من النص المحدد أو الحافظة أو لون تلتقطه أو لقطة شاشة، ثم غيّره (أي أداة نص، إصلاح لغة الكتابة، بحث واستبدال، قالب، صيغة لون)، ثم الصق أو اكتب أو انسخ أو احفظ الصورة أو انسخها أو أظهر إشعارًا. لكل وصفة مفتاح تشغيل واختصار خاص، والخطوات غير المتوافقة تظهر في الإعدادات. | لكل وصفة |
 | درج الإفلات | هزّ الفأرة أثناء سحب الملفات فيظهر درج صغير فوق النوافذ بجوار المؤشر؛ أفلت الملفات فيه، وانتقل إلى مجلد أو برنامج آخر، ثم اسحبها منه واحدًا واحدًا أو كلها معًا. ويقبل أيضًا النصوص والروابط والصور المسحوبة من المتصفح أو البرامج. تبقى ملفاتك في مكانها: الدرج يتذكرها فقط (ونسخها إلى مجلد الدرج اختياري)، والسحب منه ينسخ دائمًا، فلا تُنقل ملفاتك الأصلية ولا تُحذف. مجلد الدرج والتنظيف التلقائي لملفاته وظهوره في قائمة Samtix وحساسية الهزّ كلها قابلة للضبط. | <span dir="ltr">`Win+Shift+D`</span> أو الهزّ أثناء السحب |
+| معلومات الجهاز | نافذة على طريقة CPU-Z بتفاصيل جهازك: المعالج، وشرائح الذاكرة، واللوحة الأم والبرنامج الثابت (TPM والتمهيد الآمن)، وكرت الشاشة والشاشات، والأقراص وحالتها الصحية، والشبكة. الأرقام التسلسلية وعناوين MAC مخفية حتى تُظهرها، وزر واحد ينسخ تقريرًا نصيًا. ومعها شريط أداء صغير فوق النوافذ (المعالج والذاكرة والشبكة وكرت الشاشة، والقرص اختياريًا) تسحبه حيث تشاء، مرسوم بواجهة ويندوز الأصلية فلا يكلّف إلا بضعة ميجابايت. لكل جزء مفتاحه واختصاره ومدخله في شريط المهام. | `Win+Ctrl+Shift+I` (النافذة) · `Win+Ctrl+Shift+M` (الشريط) |
 
 وفي نافذة الإعدادات أيضًا: التشغيل عند تسجيل الدخول، والتشغيل كمسؤول، وكشف تعارض الاختصارات، والنسخ الاحتياطي والاستعادة، والبحث عن تحديثات.
 

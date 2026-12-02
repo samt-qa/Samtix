@@ -13,6 +13,12 @@
 //!
 //! What is remembered and how to reopen it is pure logic in
 //! `samtix_utilities_core::closed`.
+//!
+//! Threads: the platform tracks windows on a thread of its own and starts
+//! reopened programs on a worker, so this module (on the event-loop thread)
+//! only moves plain data: it collects closed windows and reopen outcomes
+//! when a hotkey or tray action needs them. The confirmation box and the
+//! list menu stay here, on the event-loop thread.
 
 use samtix_core::i18n::{Direction, Localizer};
 use samtix_core::module::{
@@ -33,6 +39,9 @@ const DEFAULT_LIST_HOTKEY: &str = "Win+Ctrl+Shift+H";
 
 /// Longest entry text in the list menu.
 const LABEL_MAX: usize = 60;
+/// Reopen requests waiting for their outcome (a failed one goes back into
+/// the history); more than this are forgotten.
+const IN_FLIGHT_MAX: usize = 16;
 /// Menu ids of the list: entries are `LIST_BASE + index`.
 const LIST_BASE: u32 = 1;
 const LIST_CLEAR: MenuId = MenuId(900);
@@ -110,6 +119,8 @@ fn hotkey_or(settings: &Value, key: &str, default: &str) -> Option<samtix_core::
 /// What a reopen request did (for logs and tests).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
+    /// The launch was handed to the platform; a failure reported later puts
+    /// the entry back into the history.
     Reopened,
     /// Nothing to reopen.
     Empty,
@@ -123,6 +134,8 @@ pub struct UndoClose {
     enabled: bool,
     config: Config,
     history: History,
+    /// Entries being reopened, until the platform reports the outcome.
+    in_flight: Vec<ClosedWindow>,
     language: String,
 }
 
@@ -139,11 +152,36 @@ impl UndoClose {
         self.loc().direction() == Direction::Rtl
     }
 
-    /// Move newly closed windows from the platform queue into the history.
+    /// Move newly closed windows from the platform queue into the history,
+    /// and put back the entries whose reopening failed.
     fn collect(&mut self) {
         for w in cw::take_closed() {
             self.remember(w);
         }
+        for (ticket, outcome) in cw::take_reopened() {
+            self.finish_reopen(ticket, outcome);
+        }
+    }
+
+    /// The platform finished reopening the entry with id `ticket`.
+    pub fn finish_reopen(&mut self, ticket: u64, outcome: std::result::Result<(), String>) {
+        let Some(i) = self.in_flight.iter().position(|w| w.id == ticket) else {
+            return;
+        };
+        let w = self.in_flight.remove(i);
+        match outcome {
+            Ok(()) => tracing::debug!(module = ID, ticket, "reopen finished"),
+            Err(e) => {
+                tracing::debug!(module = ID, ticket, "reopen failed ({e}); kept in the list");
+                // Keep it so the user can try again.
+                self.history.restore(w, &self.config.policy);
+            }
+        }
+    }
+
+    /// Entries handed to the platform and not finished yet.
+    pub fn in_flight(&self) -> usize {
+        self.in_flight.len()
     }
 
     /// Add one closed window if the settings allow it.
@@ -208,14 +246,18 @@ impl UndoClose {
         };
         let placement =
             (placement.rect.width > 0 && placement.rect.height > 0).then_some(placement);
-        match cw::reopen(&launch, &w.class_name, placement) {
+        match cw::reopen(&launch, &w.class_name, placement, w.id) {
             Ok(()) => {
                 tracing::info!(
                     module = ID,
                     explorer = w.is_explorer_folder(),
                     left = self.history.len(),
-                    "reopened"
+                    "reopening"
                 );
+                self.in_flight.push(w);
+                if self.in_flight.len() > IN_FLIGHT_MAX {
+                    self.in_flight.remove(0);
+                }
                 Outcome::Reopened
             }
             Err(e) => {
@@ -273,6 +315,7 @@ impl Module for UndoClose {
         // Removes every hook and forgets the cached window facts.
         cw::stop();
         self.history.clear();
+        self.in_flight.clear();
         self.enabled = false;
         Ok(())
     }
@@ -468,6 +511,25 @@ mod tests {
         m.on_hotkey(ACTION_REOPEN).expect("hotkey");
         assert_eq!(m.history().len(), 1, "a disabled module never reopens");
         assert_eq!(cw::active_hooks(), 0);
+    }
+
+    #[test]
+    fn failed_reopen_goes_back_into_the_history() {
+        let mut m = UndoClose::new();
+        let a = m.remember(app(1, "C:\\Apps\\a.exe")).expect("a");
+        let b = m.remember(app(2, "C:\\Apps\\b.exe")).expect("b");
+        // As if both were handed to the platform.
+        for id in [a, b] {
+            let w = m.history.take(id).expect("entry");
+            m.in_flight.push(w);
+        }
+        assert!(m.history().is_empty());
+        m.finish_reopen(a, Ok(()));
+        m.finish_reopen(b, Err("not found".into()));
+        m.finish_reopen(99, Err("unknown ticket".into()));
+        assert_eq!(m.in_flight(), 0);
+        let ids: Vec<u64> = m.history().entries().map(|w| w.id).collect();
+        assert_eq!(ids, [b], "only the failed one is back");
     }
 
     #[test]

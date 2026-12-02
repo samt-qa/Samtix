@@ -262,3 +262,23 @@ Their windows live in `samtix-utilities.exe` (release: 4.2 MB), which runs only 
 of them is open: about 26–28 MB working set for the exe plus one WebView2 process tree,
 and **0** once the last window is closed.
 
+## All 14 tools on, plus the native performance bar (2026-12-02)
+
+Release build, every tool enabled with default settings, runner (`samtix.exe`) measured
+with `Get-Process` after about 25 minutes of normal desktop use.
+
+| Metric | Value | Notes |
+|---|---|---|
+| Working set, idle | **16.7 MB** | up from 11 MB in Phase 0: 14 tools instead of 5 |
+| Private bytes, idle | **3.5 MB** | |
+| CPU over 60 s | 0.05 s (about 0.08 % of one core) | user active on the desktop; 0.000 s over 20 s when untouched |
+| Threads | 4 | |
+| Binary size (`samtix.exe`, release) | 1.9 MB | |
+
+Performance bar (System Info), now a native layered window inside the runner instead of
+a WebView2 window:
+
+| | WebView2 bar (before) | Native bar |
+|---|---|---|
+| Private memory | about 184 MB (exe + WebView2 processes) | about 7 MB more in the runner while shown, nothing while hidden |
+| CPU, 1 s refresh | about 1.2 % of one core | about 0.2–0.36 % of one core |
