@@ -9,6 +9,7 @@ use tauri::State;
 use crate::common::{CmdResult, Common, Config};
 use samtix_module_utilities::system_info;
 
+#[cfg(windows)]
 const SCRIPT: &str = include_str!("sysinfo.ps1");
 
 #[derive(Debug, Serialize)]
