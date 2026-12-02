@@ -12,6 +12,7 @@ import { direction, localization, normalizeLang } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ClipboardPage } from "./pages/ClipboardPage";
 import { ColorEditorPage } from "./pages/ColorEditorPage";
+import { DropShelfPage } from "./pages/DropShelfPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { ScreenshotPage } from "./pages/ScreenshotPage";
@@ -35,6 +36,7 @@ const PAGES = [
   "port_inspector",
   "timers",
   "recipes",
+  "drop_shelf",
   "about",
 ] as const;
 type Page = (typeof PAGES)[number];
@@ -133,6 +135,7 @@ function Shell() {
         {page === "port_inspector" && <PortInspectorPage />}
         {page === "timers" && <TimersPage />}
         {page === "recipes" && <RecipesPage />}
+        {page === "drop_shelf" && <DropShelfPage />}
         {page === "about" && <AboutPage />}
       </main>
       <div className="toasts" aria-live="polite">

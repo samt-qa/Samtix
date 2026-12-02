@@ -3379,6 +3379,7 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-clipboard",
  "samtix-module-color-picker",
+ "samtix-module-drop-shelf",
  "samtix-module-recipes",
  "samtix-module-rename",
  "samtix-module-screenshot",
@@ -3423,6 +3424,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "samtix-drop-shelf-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "samtix-module-always-on-top"
 version = "0.1.0"
 dependencies = [
@@ -3457,6 +3466,18 @@ dependencies = [
  "samtix-core",
  "samtix-platform",
  "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "samtix-module-drop-shelf"
+version = "0.1.0"
+dependencies = [
+ "samtix-core",
+ "samtix-drop-shelf-core",
+ "samtix-platform",
  "serde_json",
  "tempfile",
  "tracing",
@@ -3554,10 +3575,12 @@ dependencies = [
  "directories",
  "interprocess",
  "samtix-core",
+ "samtix-drop-shelf-core",
  "samtix-utilities-core",
  "thiserror 2.0.21",
  "tracing",
  "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -3601,6 +3624,7 @@ dependencies = [
  "samtix-module-always-on-top",
  "samtix-module-clipboard",
  "samtix-module-color-picker",
+ "samtix-module-drop-shelf",
  "samtix-module-recipes",
  "samtix-module-rename",
  "samtix-module-screenshot",

@@ -15,9 +15,11 @@ members = [
     "crates/modules/screenshot",
     "crates/modules/clipboard",
     "crates/utilities-core",
+    "crates/drop-shelf-core",
     "crates/modules/undo-close",
     "crates/modules/utilities",
     "crates/modules/recipes",
+    "crates/modules/drop-shelf",
     "apps/runner",
     "apps/settings/src-tauri",
     "apps/rename-ui",
@@ -50,6 +52,8 @@ samtix-utilities-core = { path = "crates/utilities-core" }
 samtix-module-undo-close = { path = "crates/modules/undo-close" }
 samtix-module-utilities = { path = "crates/modules/utilities" }
 samtix-module-recipes = { path = "crates/modules/recipes" }
+samtix-drop-shelf-core = { path = "crates/drop-shelf-core" }
+samtix-module-drop-shelf = { path = "crates/modules/drop-shelf" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -64,6 +68,7 @@ interprocess = "2.4.11"
 directories = "6.0.0"
 tempfile = "3.27.0"
 windows = "0.101.0"
+windows-core = "0.101.0"
 png = "0.18.1"
 jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
 

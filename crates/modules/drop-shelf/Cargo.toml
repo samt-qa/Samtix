@@ -1,0 +1,22 @@
+[package]
+name = "samtix-module-drop-shelf"
+description = "Samtix Drop Shelf: shake the mouse while dragging to park files on a small floating shelf, then drag them out anywhere."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+samtix-core.workspace = true
+samtix-platform.workspace = true
+samtix-drop-shelf-core.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

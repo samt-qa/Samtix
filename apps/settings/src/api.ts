@@ -25,7 +25,8 @@ export type ModuleId =
   | "snippets"
   | "screenshot"
   | "clipboard"
-  | "recipes";
+  | "recipes"
+  | "drop_shelf";
 export type Settings = Record<string, unknown>;
 
 export interface GeneralSettings {
@@ -338,6 +339,22 @@ function mockBridge(): Bridge {
       digits: "auto",
     },
     recipes: recipesDefaults(),
+    drop_shelf: {
+      hotkey_enabled: true,
+      hotkey: "Win+Shift+D",
+      shake_enabled: true,
+      shake_sensitivity: "medium",
+      shake_require_drag: true,
+      tray_entry: true,
+      folder: "",
+      copy_files: false,
+      remove_after_drag_out: true,
+      close_when_empty: true,
+      remember_items: true,
+      auto_clean: true,
+      auto_clean_days: 7,
+      clean_on_clear: true,
+    },
   };
   const key = "samtix-settings-mock";
   const stored = localStorage.getItem(key);

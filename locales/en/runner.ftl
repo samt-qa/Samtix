@@ -113,3 +113,22 @@ rc-stopped = The recipe stopped at step { $step }.
 rc-image-saved = Image saved: { $file }
 rc-image-copied = Image copied. Paste it anywhere.
 rc-image-ready = Screenshot taken.
+
+## Drop Shelf
+
+ds-tray-open = Drop Shelf
+ds-count =
+    { $n ->
+        [one] 1 item
+       *[other] { $n } items
+    }
+ds-empty = Drop files here
+ds-drop-here = Release to add to the shelf
+ds-clear = Clear the shelf
+ds-close = Close
+ds-drag-all = Drag all items
+ds-remove = Remove from the shelf
+ds-name-text = Text
+ds-name-link = Link
+ds-name-image = Image
+ds-name-file = File

@@ -27,6 +27,8 @@ module-timers = Timers
 module-timers-desc = Floating countdowns, a stopwatch and Pomodoro sessions that stay on top.
 module-recipes = Recipes
 module-recipes-desc = Chain Samtix tools into one shortcut: pick a color and paste it as HSL, clean up selected text, or capture, save and copy a screenshot in one go.
+module-drop_shelf = Drop Shelf
+module-drop_shelf-desc = Shake the mouse while dragging files and a small shelf appears next to the cursor. Drop them on it, go to another folder or app, then drag them out anywhere.
 
 unsupported-os = Not supported on this system yet
 

@@ -522,6 +522,44 @@ function RecipesArt() {
   );
 }
 
+/** Two folder windows, files parked on a small floating shelf between them. */
+function DropShelfArt() {
+  const arrow = { stroke: "var(--primary)", strokeWidth: 2.5, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const file = (x: number, y: number, fill: string) => (
+    <g>
+      <path d={`M${x} ${y}h11l5 5v15h-16z`} fill="var(--surface-2)" stroke="var(--border)" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x={x + 3} y={y + 10} width="10" height="3" rx="1.5" fill={fill} />
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 220 130" aria-hidden focusable={false}>
+      {/* Source folder */}
+      <rect x="6" y="30" width="62" height="82" rx="8" {...frame} />
+      <rect x="6" y="30" width="62" height="13" rx="8" {...bar} />
+      {file(16, 54, "var(--border)")}
+      {file(40, 54, "var(--border)")}
+      {/* Target folder */}
+      <rect x="152" y="30" width="62" height="82" rx="8" {...frame} />
+      <rect x="152" y="30" width="62" height="13" rx="8" {...bar} />
+      <rect x="164" y="56" width="38" height="5" rx="2.5" fill="var(--border)" />
+      <rect x="164" y="68" width="28" height="5" rx="2.5" fill="var(--border)" />
+      {/* The shelf */}
+      <rect x="80" y="12" width="60" height="70" rx="10" fill="var(--surface-2)" stroke="var(--primary)" strokeWidth="2" />
+      <circle cx="132" cy="14" r="7" fill="var(--primary)" />
+      <text x="132" y="17.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff">
+        2
+      </text>
+      {file(88, 30, "var(--primary)")}
+      {file(112, 30, "var(--accent)")}
+      <rect x="90" y="62" width="40" height="5" rx="2.5" fill="var(--border)" />
+      {/* Shake, then drop in; drag out later */}
+      <path d="M40 96c6-6 10 6 16 0s10 6 16 0" {...arrow} stroke="var(--accent)" />
+      <path d="M70 48l8-4M74 41l4 3-3 4" {...arrow} />
+      <path d="M142 48l8 4M146 56l4-4-4-3" {...arrow} />
+    </svg>
+  );
+}
+
 export function Illustration({ id }: { id: ModuleId }) {
   switch (id) {
     case "color_picker":
@@ -548,5 +586,7 @@ export function Illustration({ id }: { id: ModuleId }) {
       return <TimersArt />;
     case "recipes":
       return <RecipesArt />;
+    case "drop_shelf":
+      return <DropShelfArt />;
   }
 }
