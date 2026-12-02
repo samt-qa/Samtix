@@ -410,6 +410,7 @@ mod tests {
         ParseOptions::default()
     }
 
+    #[cfg(windows)] // Windows path rules: '\' separator, '?' invalid.
     #[test]
     fn preview_marks_existing_and_invalid() {
         let t = tempfile::tempdir().expect("tempdir");
@@ -442,6 +443,7 @@ mod tests {
         assert_eq!(p.rows[2].depth, 2);
     }
 
+    #[cfg(windows)] // Windows path rules: '\' separator, '?' invalid.
     #[test]
     fn create_and_undo_only_empty_folders() {
         let t = tempfile::tempdir().expect("tempdir");
@@ -484,6 +486,7 @@ mod tests {
         assert_eq!(p.create, 2);
     }
 
+    #[cfg(windows)] // Windows path rules: '\' separator, '?' invalid.
     #[test]
     fn deep_nesting_is_created() {
         let t = tempfile::tempdir().expect("tempdir");
@@ -496,6 +499,7 @@ mod tests {
         assert!(t.path().join(deepest).is_dir());
     }
 
+    #[cfg(windows)] // Windows path rules: '\' separator, '?' invalid.
     #[test]
     fn structure_copies_folders_only() {
         let t = tempfile::tempdir().expect("tempdir");
