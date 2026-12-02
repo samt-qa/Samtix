@@ -96,6 +96,28 @@ fn limits_and_listener_needs() {
 }
 
 #[test]
+fn memory_only_history_has_a_smaller_cap() {
+    let mem = Config::from_settings(&json!({"max_image_mb": 8}));
+    assert!(!mem.persist);
+    assert_eq!(limits(&mem).max_bytes, MAX_MEMORY_BYTES);
+    let disk = Config::from_settings(&json!({"persist": true}));
+    assert_eq!(limits(&disk).max_bytes, MAX_TOTAL_BYTES);
+    // One picture of the largest allowed size always fits.
+    let big = Config::from_settings(&json!({"max_image_mb": 32}));
+    assert!(limits(&big).max_bytes > big.max_image_bytes());
+    // Oldest items go first once the cap is reached.
+    let mut s = state(&json!({"max_items": 500}));
+    let chunk = "x".repeat(1 << 20);
+    for i in 0..30 {
+        s.remember(Content::text(format!("{i}{chunk}")), Origin::Local);
+    }
+    assert!(s.history.total_bytes() <= MAX_MEMORY_BYTES);
+    assert!(s.history.len() < 30);
+    let newest = s.history.entries().first().map(|e| e.content.clone());
+    assert_eq!(newest, Some(Content::text(format!("29{chunk}"))));
+}
+
+#[test]
 fn device_name_falls_back_to_the_computer_name() {
     let c = Config::from_settings(&json!({"device_name": "  Office  "}));
     assert_eq!(device_name(&c), "Office");

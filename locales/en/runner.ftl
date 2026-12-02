@@ -137,3 +137,19 @@ ds-name-file = File
 
 si-tray-open = Device info
 si-tray-bar = Performance bar
+
+## Performance bar (native window inside the runner)
+
+pb-cpu = CPU
+pb-memory = Memory
+pb-memory-detail = Memory: { $used } of { $total } GB
+pb-gpu = GPU
+pb-disk = Disk
+pb-download = Download
+pb-upload = ↑ { $value }
+pb-upload-title = Upload
+pb-kbps = { $value } Kbps
+pb-mbps = { $value } Mbps
+pb-gbps = { $value } Gbps
+pb-nothing = Choose readings in Settings
+pb-close = Close the performance bar

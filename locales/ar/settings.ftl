@@ -49,6 +49,28 @@ import-button = استيراد…
 export-done = صُدِّرت الإعدادات.
 import-done = استُوردت الإعدادات.
 file-filter = إعدادات Samtix
+import-warn-title = راجع ملف الإعدادات هذا
+import-warn-desc = استيراده سيغيّر إعدادات الخصوصية هذه. لا تستورد إلا ملفات تثق بها.
+import-warn-excluded = ستُسجَّل النسخ من هذه البرامج من جديد: { $apps }
+import-warn-sync = ستعمل مزامنة الحافظة مع الأجهزة المقترنة.
+import-warn-sync-files = ستُرسَل الملفات المنسوخة إلى الأجهزة المقترنة.
+import-warn-history = سيعمل سجل الحافظة.
+import-warn-persist = سيُحفظ سجل الحافظة على القرص بعد إعادة التشغيل.
+import-warn-recipes = { $count ->
+    [one] يضيف وصفة واحدة.
+    [two] يضيف وصفتين.
+    [few] يضيف { $count } وصفات.
+   *[other] يضيف { $count } وصفة.
+}
+import-warn-snippets = { $count ->
+    [one] يضيف نصًا جاهزًا واحدًا.
+    [two] يضيف نصين جاهزين.
+    [few] يضيف { $count } نصوص جاهزة.
+   *[other] يضيف { $count } نصًا جاهزًا.
+}
+import-warn-network = تُتجاهَل مجلدات الشبكة في الملف وتعود إلى الافتراضي: { $folders }
+import-warn-cancel = إلغاء
+import-warn-confirm = استيراد على أي حال
 
 group-updates = التحديثات
 current-version = الإصدار { $version }

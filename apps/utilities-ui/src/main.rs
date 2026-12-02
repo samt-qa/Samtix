@@ -1,9 +1,9 @@
 //! Samtix utility windows (Tauri 2 + React + TypeScript): Disk space map,
-//! Port Inspector, Timers, System Info and the performance bar.
+//! Port Inspector, Timers and System Info. (The performance bar is a native
+//! window inside the runner: `samtix_platform::perf_bar`.)
 //!
 //! Started on demand by the runner (shortcut or tray entry) as
-//! `samtix-utilities --page <disk-map|ports|timers|system-info|perf-bar>`
-//! (`--close` closes that page's window), and by the Explorer
+//! `samtix-utilities --page <disk-map|ports|timers|system-info>`, and by the Explorer
 //! entry as `samtix-utilities --page disk-map "<folder>"`. One process holds
 //! every open utility window; later launches are forwarded to it (single
 //! instance) and open or focus their page. The process exits when its last
@@ -12,7 +12,6 @@
 
 mod common;
 mod diskmap;
-mod perfbar;
 mod ports;
 mod scan;
 mod sysinfo;
@@ -21,7 +20,7 @@ mod timers;
 use std::time::Duration;
 
 use anyhow::Context;
-use samtix_module_utilities::{CLOSE_FLAG, Page};
+use samtix_module_utilities::Page;
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder,
     WindowEvent,
@@ -29,7 +28,6 @@ use tauri::{
 
 use crate::common::Config;
 use crate::diskmap::DiskState;
-use crate::perfbar::BarState;
 use crate::timers::TimerState;
 
 /// Marks the elevated copy started by "Run as administrator" in the Port
@@ -41,19 +39,15 @@ pub const ELEVATED_RESTART: &str = "--elevated-restart";
 struct Request {
     page: Page,
     path: Option<String>,
-    /// Close the page's window instead of opening it.
-    close: bool,
 }
 
 fn parse_args(args: &[String]) -> Request {
     let mut page = None;
     let mut path = None;
-    let mut close = false;
     let mut it = args.iter().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--page" => page = it.next().and_then(|p| Page::parse(p)),
-            s if s == CLOSE_FLAG => close = true,
             s if s.starts_with("--") => {}
             s if !s.trim().is_empty() => path = Some(s.trim().to_owned()),
             _ => {}
@@ -63,7 +57,6 @@ fn parse_args(args: &[String]) -> Request {
         // A bare folder (e.g. from an older menu entry) opens the map.
         page: page.unwrap_or(Page::DiskMap),
         path,
-        close,
     }
 }
 
@@ -73,31 +66,14 @@ fn html(page: Page) -> &'static str {
         Page::Ports => "ports.html",
         Page::Timers => "timers.html",
         Page::SystemInfo => "sysinfo.html",
-        Page::PerfBar => "perfbar.html",
     }
 }
 
 /// Open `req.page`, or bring it forward when it is already open.
 fn open(app: &AppHandle, req: Request) {
     let label = req.page.as_str();
-    if req.close {
-        match app.get_webview_window(label) {
-            Some(w) => {
-                let _ = w.close();
-            }
-            // Started only to close a window that is not open.
-            None if app.webview_windows().is_empty() => app.exit(0),
-            None => {}
-        }
-        return;
-    }
     if let Some(w) = app.get_webview_window(label) {
         match req.page {
-            // The bar's shortcut toggles it.
-            Page::PerfBar => {
-                let _ = w.close();
-                return;
-            }
             Page::Timers => timers::on_forward(app),
             Page::DiskMap => {
                 if let Some(p) = req.path {
@@ -172,37 +148,6 @@ fn create(app: &AppHandle, page: Page) -> tauri::Result<()> {
             .min_inner_size(720.0, 500.0)
             .center()
             .build()?,
-        Page::PerfBar => {
-            let (width, height) = perfbar::INITIAL_SIZE;
-            let w = b
-                .inner_size(width, height)
-                .resizable(false)
-                .maximizable(false)
-                .minimizable(false)
-                .decorations(false)
-                .transparent(true)
-                .shadow(false)
-                .skip_taskbar(true)
-                .always_on_top(true)
-                .focused(false)
-                .build()?;
-            let state = app.state::<BarState>();
-            match state.position().filter(|p| on_screen(app, *p)) {
-                Some((x, y)) => w.set_position(PhysicalPosition::new(x, y))?,
-                None => top_center(&w)?,
-            }
-            let handle = app.clone();
-            w.on_window_event(move |e| {
-                let st = handle.state::<BarState>();
-                match e {
-                    WindowEvent::Moved(p) => st.set_position(p.x, p.y),
-                    WindowEvent::Destroyed => st.save_position(&handle.state::<Config>().dir),
-                    _ => {}
-                }
-            });
-            perfbar::spawn_sampler(app.clone());
-            w
-        }
     };
     // The window starts hidden and the UI shows it after the first themed
     // paint. Safety net if that never happens.
@@ -213,18 +158,6 @@ fn create(app: &AppHandle, page: Page) -> tauri::Result<()> {
         }
     });
     Ok(())
-}
-
-/// Near the top edge of the screen the cursor is on, centered.
-fn top_center(w: &tauri::WebviewWindow) -> tauri::Result<()> {
-    let Some(m) = w.current_monitor()?.or(w.primary_monitor()?) else {
-        return Ok(());
-    };
-    let area = m.work_area();
-    let size = w.outer_size()?;
-    let x = area.position.x + (area.size.width as i32 - size.width as i32) / 2;
-    let y = area.position.y + (12.0 * m.scale_factor()) as i32;
-    w.set_position(PhysicalPosition::new(x, y))
 }
 
 /// Whether a saved window position is still on a connected monitor.
@@ -245,7 +178,6 @@ fn main() -> anyhow::Result<()> {
     let dir = samtix_platform::config_dir().context("no settings folder")?;
     let args: Vec<String> = std::env::args().collect();
     let first = parse_args(&args);
-    let bar = BarState::load(&dir);
     let cfg = Config { dir };
 
     let mut builder = tauri::Builder::default();
@@ -261,7 +193,6 @@ fn main() -> anyhow::Result<()> {
         .manage(TimerState::new(&cfg))
         .manage(cfg)
         .manage(DiskState::default())
-        .manage(bar)
         .invoke_handler(tauri::generate_handler![
             show_window,
             diskmap::dm_startup,
@@ -284,8 +215,6 @@ fn main() -> anyhow::Result<()> {
             timers::tm_set_click_through,
             sysinfo::si_startup,
             sysinfo::si_collect,
-            perfbar::pb_startup,
-            perfbar::pb_resize,
         ])
         .setup(move |app| {
             open(app.handle(), first);
@@ -295,14 +224,11 @@ fn main() -> anyhow::Result<()> {
         .context("utilities window failed")
 }
 
-/// Show the calling window once it has painted. The performance bar does
-/// not take the focus from the app the user is in.
+/// Show the calling window once it has painted.
 #[tauri::command]
 fn show_window(window: tauri::WebviewWindow) {
     let _ = window.show();
-    if window.label() != perfbar::LABEL {
-        let _ = window.set_focus();
-    }
+    let _ = window.set_focus();
 }
 
 #[cfg(test)]
@@ -320,7 +246,6 @@ mod tests {
             Request {
                 page: Page::Ports,
                 path: None,
-                close: false
             }
         );
         assert_eq!(
@@ -328,7 +253,6 @@ mod tests {
             Request {
                 page: Page::DiskMap,
                 path: Some("D:\\Media".into()),
-                close: false
             }
         );
         assert_eq!(
@@ -339,8 +263,6 @@ mod tests {
         assert_eq!(parse_args(&a(&["exe", "--page", "x"])).page, Page::DiskMap);
         assert_eq!(parse_args(&a(&["exe"])).page, Page::DiskMap);
         assert_eq!(html(Page::Timers), "timers.html");
-        let r = parse_args(&a(&["exe", "--page", "perf-bar", CLOSE_FLAG]));
-        assert_eq!((r.page, r.close), (Page::PerfBar, true));
         assert_eq!(html(Page::SystemInfo), "sysinfo.html");
     }
 }

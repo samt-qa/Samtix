@@ -40,6 +40,23 @@ pub enum IpcMessage {
     Ping,
 }
 
+impl IpcMessage {
+    /// The message's variant name (its wire `type`), without any payload.
+    /// Safe to log: never contains user data such as notification text.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::GeneralSettingsChanged => "general_settings_changed",
+            Self::ModuleSettingsChanged { .. } => "module_settings_changed",
+            Self::SetModuleEnabled { .. } => "set_module_enabled",
+            Self::OpenSettings { .. } => "open_settings",
+            Self::Quit => "quit",
+            Self::Notify { .. } => "notify",
+            Self::RunAction { .. } => "run_action",
+            Self::Ping => "ping",
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum IpcError {
     #[error("message too long ({0} bytes)")]
@@ -106,6 +123,35 @@ mod tests {
             line,
             "{\"type\":\"module_settings_changed\",\"module\":\"rename\"}\n"
         );
+    }
+
+    #[test]
+    fn kind_matches_wire_type_and_hides_payload() {
+        let msgs = [
+            IpcMessage::GeneralSettingsChanged,
+            IpcMessage::ModuleSettingsChanged { module: "m".into() },
+            IpcMessage::SetModuleEnabled {
+                module: "m".into(),
+                enabled: true,
+            },
+            IpcMessage::OpenSettings { page: None },
+            IpcMessage::Quit,
+            IpcMessage::Notify {
+                title: "secret-title".into(),
+                body: "secret-body".into(),
+            },
+            IpcMessage::RunAction {
+                module: "m".into(),
+                action: "a".into(),
+            },
+            IpcMessage::Ping,
+        ];
+        for m in msgs {
+            let v: serde_json::Value =
+                serde_json::from_str(&encode(&m).expect("encode")).expect("json");
+            assert_eq!(v["type"], m.kind());
+            assert!(!m.kind().contains("secret"));
+        }
     }
 
     #[test]

@@ -256,20 +256,3 @@ si-ipv6 = IPv6
 si-gateway = البوابة
 si-dns = خوادم DNS
 si-dhcp = DHCP
-
-## Performance bar
-
-pb-window-title = شريط الأداء
-pb-cpu = المعالج
-pb-memory = الذاكرة
-pb-memory-detail = الذاكرة: { $used } من { $total } GB
-pb-gpu = كرت الشاشة
-pb-disk = القرص
-pb-download = التنزيل
-pb-upload = ↑ { $value }
-pb-upload-title = الرفع
-pb-kbps = { $value } Kbps
-pb-mbps = { $value } Mbps
-pb-gbps = { $value } Gbps
-pb-nothing = اختر القراءات من الإعدادات
-pb-close = إغلاق شريط الأداء

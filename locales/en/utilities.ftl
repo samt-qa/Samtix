@@ -253,20 +253,3 @@ si-ipv6 = IPv6
 si-gateway = Gateway
 si-dns = DNS servers
 si-dhcp = DHCP
-
-## Performance bar
-
-pb-window-title = Performance bar
-pb-cpu = CPU
-pb-memory = Memory
-pb-memory-detail = Memory: { $used } of { $total } GB
-pb-gpu = GPU
-pb-disk = Disk
-pb-download = Download
-pb-upload = ↑ { $value }
-pb-upload-title = Upload
-pb-kbps = { $value } Kbps
-pb-mbps = { $value } Mbps
-pb-gbps = { $value } Gbps
-pb-nothing = Choose readings in Settings
-pb-close = Close the performance bar

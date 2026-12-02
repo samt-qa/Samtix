@@ -34,7 +34,10 @@ pub fn request(meta: &ClipMeta, w: &Wanted) -> Option<ReadRequest> {
         return Some(ReadRequest {
             text: true,
             html: w.rich || !meta.has_text,
-            rtf: w.rich,
+            // HTML carries the formatting for nearly every app. Asking for
+            // RTF as well makes Word and Excel render it on every copy, so
+            // it is read only when it is the sole rich format.
+            rtf: w.rich && !meta.has_html,
             max_bytes: MAX_TEXT_BYTES,
             ..Default::default()
         });
@@ -67,15 +70,14 @@ fn text_content(data: &mut ClipData, rich: bool) -> Option<Content> {
     if t.trim().is_empty() || t.len() > MAX_TEXT_BYTES {
         return None;
     }
-    Some(Content::Text(TextContent {
-        text: t,
-        html: if rich { html } else { None },
-        rtf: if rich {
-            data.rtf.take().map(|r| formats::c_string(&r).to_vec())
-        } else {
-            None
-        },
-    }))
+    let html = if rich { html } else { None };
+    // RTF is kept only when there is no HTML (see `request`).
+    let rtf = if rich && html.is_none() {
+        data.rtf.take().map(|r| formats::c_string(&r).to_vec())
+    } else {
+        None
+    };
+    Some(Content::Text(TextContent { text: t, html, rtf }))
 }
 
 /// Image content from PNG bytes (validated and thumbnailed).
@@ -278,6 +280,11 @@ mod tests {
         m.has_files = false;
         let r = request(&m, &ALL).expect("text");
         assert!(r.text && r.html && r.rtf && !r.image);
+        m.has_html = true;
+        m.has_rtf = true;
+        let r = request(&m, &ALL).expect("text");
+        assert!(r.html && !r.rtf, "RTF skipped when HTML is there");
+        m.has_html = false;
         let r = request(&m, &Wanted { rich: false, ..ALL }).expect("plain");
         assert!(r.text && !r.html && !r.rtf);
         m.has_text = false;
@@ -309,7 +316,17 @@ mod tests {
         };
         assert_eq!(t.text, "Samtix سمت");
         assert_eq!(t.html.as_deref(), Some(&b"<b>Samtix</b>"[..]));
-        assert_eq!(t.rtf.as_deref(), Some(&b"{\\rtf1}"[..]));
+        assert!(t.rtf.is_none(), "HTML is enough; RTF is not kept");
+        let rtf_only = ClipData {
+            text: Some("Samtix".into()),
+            rtf: Some(b"{\\rtf1}\0".to_vec()),
+            ..Default::default()
+        };
+        let Some(Content::Text(r)) = to_content(rtf_only, &ALL) else {
+            panic!("text");
+        };
+        assert_eq!(r.rtf.as_deref(), Some(&b"{\\rtf1}"[..]));
+        assert!(to_clip(&Content::Text(r), false).rtf.is_some());
         let Some(Content::Text(p)) = to_content(d, &Wanted { rich: false, ..ALL }) else {
             panic!("text");
         };

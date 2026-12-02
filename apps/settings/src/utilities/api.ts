@@ -185,26 +185,12 @@ export type TimerEvent =
   | { kind: "finished" }
   | { kind: "phase_changed"; from: Phase; to: Phase; auto_started: boolean };
 
-// ----- system info and performance bar ---------------------------------------
+// ----- system info -------------------------------------------------------------
 
 /** What `sysinfo.ps1` returns; every part may be missing on odd hardware. */
 export type DeviceInfo = Record<string, unknown>;
 
 export interface SiStartup extends Common {
-  settings: Record<string, unknown>;
-}
-
-export interface BarSample {
-  cpu: number | null;
-  mem_used: number;
-  mem_total: number;
-  net_rx: number | null;
-  net_tx: number | null;
-  gpu: number | null;
-  disk: number | null;
-}
-
-export interface PbStartup extends Common {
   settings: Record<string, unknown>;
 }
 
@@ -247,11 +233,6 @@ interface Bridge {
   siStartup(): Promise<SiStartup>;
   siCollect(): Promise<DeviceInfo>;
   copyText(text: string): Promise<void>;
-
-  pbStartup(): Promise<PbStartup>;
-  pbResize(width: number, height: number): Promise<void>;
-  onPbSample(cb: (s: BarSample) => void): Promise<() => void>;
-  onPbSettings(cb: (s: Record<string, unknown>) => void): Promise<() => void>;
 }
 
 const on =
@@ -299,11 +280,6 @@ const tauriBridge: Bridge = {
   siStartup: () => invoke("si_startup"),
   siCollect: () => invoke("si_collect"),
   copyText: (text) => navigator.clipboard.writeText(text),
-
-  pbStartup: () => invoke("pb_startup"),
-  pbResize: (width, height) => invoke("pb_resize", { width, height }),
-  onPbSample: on<BarSample>("pb-sample"),
-  onPbSettings: on<Record<string, unknown>>("pb-settings"),
 };
 
 // ---------------------------------------------------------------------------
@@ -547,36 +523,6 @@ function mockBridge(): Bridge {
       return MOCK_DEVICE;
     },
     copyText: async (text) => navigator.clipboard?.writeText(text),
-
-    pbStartup: async () => ({
-      ...common(),
-      settings: {
-        bar_cpu: true,
-        bar_memory: true,
-        bar_network: true,
-        bar_gpu: true,
-        bar_disk: query.get("disk") === "1",
-        bar_labels: true,
-      },
-    }),
-    pbResize: noop,
-    onPbSample: async (cb) => {
-      const GBm = 1024 ** 3;
-      const tick = () =>
-        cb({
-          cpu: 5 + Math.random() * 40,
-          mem_used: 20 * GBm + Math.random() * GBm,
-          mem_total: 64 * GBm,
-          net_rx: Math.random() * 3_000_000,
-          net_tx: Math.random() * 400_000,
-          gpu: Math.random() * 20,
-          disk: Math.random() * 10,
-        });
-      tick();
-      const id = window.setInterval(tick, 1000);
-      return () => window.clearInterval(id);
-    },
-    onPbSettings: unlisten,
   };
 }
 

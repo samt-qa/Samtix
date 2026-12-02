@@ -162,3 +162,19 @@ ds-name-file = ملف
 
 si-tray-open = معلومات الجهاز
 si-tray-bar = شريط الأداء
+
+## Performance bar (native window inside the runner)
+
+pb-cpu = المعالج
+pb-memory = الذاكرة
+pb-memory-detail = الذاكرة: { $used } من { $total } GB
+pb-gpu = كرت الشاشة
+pb-disk = القرص
+pb-download = التنزيل
+pb-upload = ↑ { $value }
+pb-upload-title = الرفع
+pb-kbps = { $value } Kbps
+pb-mbps = { $value } Mbps
+pb-gbps = { $value } Gbps
+pb-nothing = اختر القراءات من الإعدادات
+pb-close = إغلاق شريط الأداء

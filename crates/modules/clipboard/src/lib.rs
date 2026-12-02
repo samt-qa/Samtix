@@ -113,10 +113,22 @@ pub(crate) fn now_ms() -> Millis {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
+/// Total size of a history that lives only in memory (`persist` off). The
+/// oldest unpinned items go first once it is reached.
+pub(crate) const MAX_MEMORY_BYTES: usize = 24 * 1024 * 1024;
+
 fn limits(c: &Config) -> Limits {
+    let max_bytes = if c.persist {
+        MAX_TOTAL_BYTES
+    } else {
+        // Never below one item of the largest allowed size, so a big
+        // picture is not evicted the moment it is added.
+        // (plus room for its thumbnail).
+        MAX_MEMORY_BYTES.max(c.max_image_bytes() + 64 * 1024)
+    };
     Limits {
         max_items: c.max_items,
-        max_bytes: MAX_TOTAL_BYTES,
+        max_bytes,
         keep_days: c.keep_days,
     }
 }

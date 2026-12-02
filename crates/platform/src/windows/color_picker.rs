@@ -285,9 +285,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 // GDI helpers
 // ---------------------------------------------------------------------------
 
-/// A memory DC with a selected top-down 32-bpp DIB section.
-struct Surface {
-    dc: HDC,
+/// A memory DC with a selected top-down 32-bpp DIB section (also used by
+/// the performance bar).
+pub(crate) struct Surface {
+    pub(crate) dc: HDC,
     bitmap: HBITMAP,
     old: HGDIOBJ,
     bits: *mut u32,
@@ -296,7 +297,7 @@ struct Surface {
 }
 
 impl Surface {
-    fn new(width: i32, height: i32) -> Result<Self> {
+    pub(crate) fn new(width: i32, height: i32) -> Result<Self> {
         let bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -344,7 +345,7 @@ impl Surface {
         }
     }
 
-    fn pixels(&mut self) -> &mut [u32] {
+    pub(crate) fn pixels(&mut self) -> &mut [u32] {
         // SAFETY: `bits` points to width*height u32 owned by `bitmap`, which
         // lives as long as `self`; `&mut self` makes the slice exclusive. GDI
         // writes to it only during calls made through `&mut self` methods,

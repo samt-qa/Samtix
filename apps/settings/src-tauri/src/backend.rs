@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use samtix_clipboard_core::config::Config as ClipboardConfig;
 use samtix_core::brand;
 use samtix_core::hotkey::Hotkey;
 use samtix_core::i18n;
@@ -146,6 +147,184 @@ pub fn check_hotkey(
     }
 }
 
+/// Whether `path` points at another computer (or at a raw device): UNC
+/// shares (`\\server\share`, `//server/share`), the long forms `\\?\UNC\...`
+/// and `\\?\GLOBALROOT\...`, device paths (`\\.\...`) and NT paths
+/// (`\??\...`). Only `\\?\C:\...` (a local drive in long form) is let
+/// through. Writing to or even listing such a folder makes Windows connect
+/// to the server and hand it the user's NTLM hash, so a settings file must
+/// not be able to point a tool there.
+pub fn is_network_path(path: &str) -> bool {
+    let p = path.trim().replace('/', "\\");
+    if let Some(rest) = p.strip_prefix(r"\??\") {
+        return !is_drive_path(rest);
+    }
+    let Some(rest) = p.strip_prefix(r"\\") else {
+        return false;
+    };
+    match rest.strip_prefix(r"?\") {
+        Some(long) => !is_drive_path(long),
+        // `\\server\...`, `\\.\device`...
+        None => true,
+    }
+}
+
+/// `C:` or `C:\...`.
+fn is_drive_path(p: &str) -> bool {
+    let b = p.as_bytes();
+    b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b.len() == 2 || b[2] == b'\\')
+}
+
+/// Folder settings that make a tool read or write files (besides the
+/// `save_image` steps of recipes). A network value in any of them is reset
+/// to the default when it is saved or imported, see [`is_network_path`].
+const FOLDER_KEYS: &[(&str, &str)] = &[
+    (samtix_module_screenshot::ID, "custom_folder"),
+    (samtix_module_drop_shelf::ID, "folder"),
+];
+
+/// Reset every network folder in `settings` of module `id` to its default.
+/// Returns `module.key: value` for each one dropped.
+fn drop_network_folders(id: &str, settings: &mut Value, defaults: &Value) -> Vec<String> {
+    let mut dropped = Vec::new();
+    for (module, key) in FOLDER_KEYS {
+        if *module != id {
+            continue;
+        }
+        if let Some(v) = settings.get_mut(*key)
+            && let Some(text) = v.as_str().filter(|t| is_network_path(t))
+        {
+            dropped.push(format!("{id}.{key}: {text}"));
+            *v = defaults.get(*key).cloned().unwrap_or_else(|| json!(""));
+        }
+    }
+    if id == samtix_module_recipes::ID
+        && let Some(recipes) = settings.get_mut("recipes").and_then(Value::as_array_mut)
+    {
+        for recipe in recipes {
+            let name = recipe
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|n| !n.trim().is_empty())
+                .or_else(|| recipe.get("id").and_then(Value::as_str))
+                .unwrap_or_default()
+                .to_owned();
+            let Some(steps) = recipe.get_mut("steps").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for step in steps {
+                if step.get("kind").and_then(Value::as_str) != Some("save_image") {
+                    continue;
+                }
+                if let Some(v) = step.get_mut("folder")
+                    && let Some(text) = v.as_str().filter(|t| is_network_path(t))
+                {
+                    dropped.push(format!("{id}.{name}.save_image: {text}"));
+                    *v = json!("");
+                }
+            }
+        }
+    }
+    dropped
+}
+
+/// Whether `action` is a well-formed runner action name (`[a-z0-9_-]{1,32}`).
+pub fn is_valid_action(action: &str) -> bool {
+    (1..=32).contains(&action.len())
+        && action
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+/// Paths `export_settings` / `import_settings` accept: an absolute, local
+/// `.json` file. A compromised page could otherwise write a JSON/batch
+/// polyglot into the Startup folder, or read from an attacker's share.
+pub fn check_settings_path(path: &Path) -> Result<()> {
+    if !path.is_absolute() {
+        bail!("the settings file path must be absolute");
+    }
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    let json = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+    // `:` would name an NTFS alternate data stream (`run.bat:x.json`).
+    if !json || name.contains(':') {
+        bail!("the settings file must be a .json file");
+    }
+    if is_network_path(&path.to_string_lossy()) {
+        bail!("settings files on network shares are not supported");
+    }
+    Ok(())
+}
+
+/// What importing a settings file would change that matters for privacy,
+/// shown to the user before the import.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ImportPreview {
+    /// Clipboard `excluded_apps` entries the file removes.
+    pub excluded_apps_removed: Vec<String>,
+    /// Clipboard sync with paired PCs turns on.
+    pub sync_enabled_on: bool,
+    /// Sending copied files to paired PCs turns on.
+    pub sync_files_on: bool,
+    /// Keeping the clipboard history on disk turns on.
+    pub persist_on: bool,
+    /// The clipboard history turns on.
+    pub history_on: bool,
+    /// Recipes the file adds (ids not there yet).
+    pub recipes_added: usize,
+    /// Snippets the file adds (ids not there yet).
+    pub snippets_added: usize,
+    /// Network folders that will be dropped (`module.key: value`).
+    pub network_folders_dropped: Vec<String>,
+    /// Any of the above.
+    pub has_warnings: bool,
+}
+
+impl ImportPreview {
+    fn any(&self) -> bool {
+        !self.excluded_apps_removed.is_empty()
+            || self.sync_enabled_on
+            || self.sync_files_on
+            || self.persist_on
+            || self.history_on
+            || self.recipes_added > 0
+            || self.snippets_added > 0
+            || !self.network_folders_dropped.is_empty()
+    }
+}
+
+/// How many objects of `new[key]` have an id that `current[key]` lacks
+/// (objects without an id count as new).
+fn added_items(current: &Value, new: &Value, key: &str) -> usize {
+    let ids = |v: &Value| -> Vec<String> {
+        v.get(key)
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter(|x| x.is_object())
+                    .map(|x| {
+                        x.get("id")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .trim()
+                            .to_owned()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let have = ids(current);
+    ids(new)
+        .iter()
+        .filter(|id| id.is_empty() || !have.contains(id))
+        .count()
+}
+
 pub struct Backend<R> {
     store: SettingsStore,
     modules: Vec<ModuleInfo>,
@@ -237,12 +416,29 @@ impl<R: Runner> Backend<R> {
     }
 
     /// Ask the runner to run `action` of `module`; `false` when it is not
-    /// running.
-    pub fn run_action(&self, module: &str, action: &str) -> bool {
-        self.runner.send(&IpcMessage::RunAction {
-            module: module.to_owned(),
+    /// running. Unknown modules and malformed action names are refused.
+    pub fn run_action(&self, module: &str, action: &str) -> Result<bool> {
+        let m = self.module(module)?;
+        if !is_valid_action(action) {
+            bail!("invalid action name");
+        }
+        Ok(self.runner.send(&IpcMessage::RunAction {
+            module: m.id.to_owned(),
             action: action.to_owned(),
-        })
+        }))
+    }
+
+    /// The patch `settings` of module `m` laid over what is on disk, with
+    /// defaults filled in: what [`Self::save_module`] writes, before network
+    /// folders are dropped.
+    fn patched(&self, m: &ModuleInfo, patch: &serde_json::Map<String, Value>) -> Value {
+        let mut current = self.module_settings(m);
+        if let Some(obj) = current.as_object_mut() {
+            for (k, v) in patch {
+                obj.insert(k.clone(), v.clone());
+            }
+        }
+        merge_defaults(&m.defaults, &current)
     }
 
     /// Write the given keys of a module's settings. Only these keys change:
@@ -253,13 +449,10 @@ impl<R: Runner> Backend<R> {
         let Some(patch) = settings.as_object() else {
             bail!("settings for `{id}` must be a JSON object");
         };
-        let mut current = self.module_settings(m);
-        if let Some(obj) = current.as_object_mut() {
-            for (k, v) in patch {
-                obj.insert(k.clone(), v.clone());
-            }
+        let mut merged = self.patched(m, patch);
+        for d in drop_network_folders(m.id, &mut merged, &m.defaults) {
+            tracing::warn!("dropped network folder {d}");
         }
-        let merged = merge_defaults(&m.defaults, &current);
         self.store.save_module(m.id, &merged, MODULE_VERSION)?;
         self.runner.send(&IpcMessage::ModuleSettingsChanged {
             module: m.id.to_owned(),
@@ -284,9 +477,8 @@ impl<R: Runner> Backend<R> {
         write_json_atomic(path, &bundle).with_context(|| format!("cannot write {}", path.display()))
     }
 
-    /// Restore a bundle written by [`Self::export`]. Unknown modules are
-    /// skipped and missing keys fall back to defaults.
-    pub fn import(&self, path: &Path) -> Result<()> {
+    /// Read and check a bundle written by [`Self::export`].
+    fn read_bundle(path: &Path) -> Result<Value> {
         let bytes =
             std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
         let bundle: Value = serde_json::from_slice(&bytes).context("not a JSON file")?;
@@ -297,6 +489,51 @@ impl<R: Runner> Backend<R> {
         if format == 0 || format > EXPORT_FORMAT {
             bail!("unsupported settings file format {format}");
         }
+        Ok(bundle)
+    }
+
+    /// What [`Self::import`] of `path` would change that matters for
+    /// privacy, compared with the current settings. Nothing is written.
+    pub fn preview_import(&self, path: &Path) -> Result<ImportPreview> {
+        let bundle = Self::read_bundle(path)?;
+        let mut p = ImportPreview::default();
+        let modules = bundle.get("modules").and_then(Value::as_object);
+        for (id, settings) in modules.into_iter().flatten() {
+            let (Ok(m), Some(patch)) = (self.module(id), settings.as_object()) else {
+                continue;
+            };
+            let current = self.module_settings(m);
+            let mut new = self.patched(m, patch);
+            p.network_folders_dropped
+                .extend(drop_network_folders(m.id, &mut new, &m.defaults));
+            if m.id == samtix_module_clipboard::ID {
+                let cur = ClipboardConfig::from_settings(&current);
+                let next = ClipboardConfig::from_settings(&new);
+                p.excluded_apps_removed = cur
+                    .excluded_apps
+                    .iter()
+                    .filter(|a| !next.excluded_apps.iter().any(|b| b.eq_ignore_ascii_case(a)))
+                    .cloned()
+                    .collect();
+                p.sync_enabled_on = next.sync_enabled && !cur.sync_enabled;
+                p.sync_files_on = next.sync_files && !cur.sync_files;
+                p.persist_on = next.persist && !cur.persist;
+                p.history_on = next.history_enabled && !cur.history_enabled;
+            } else if m.id == samtix_module_recipes::ID {
+                p.recipes_added = added_items(&current, &new, "recipes");
+            } else if m.id == samtix_module_snippets::ID {
+                p.snippets_added = added_items(&current, &new, "snippets");
+            }
+        }
+        p.has_warnings = p.any();
+        Ok(p)
+    }
+
+    /// Restore a bundle written by [`Self::export`]. Unknown modules are
+    /// skipped, missing keys fall back to defaults and network folders are
+    /// dropped (see [`is_network_path`]).
+    pub fn import(&self, path: &Path) -> Result<()> {
+        let bundle = Self::read_bundle(path)?;
         if let Some(general) = bundle.get("general") {
             let general: GeneralSettings =
                 serde_json::from_value(general.clone()).context("invalid general settings")?;
@@ -484,6 +721,193 @@ mod tests {
         assert!(b.import(&f).is_err());
         std::fs::write(&f, "not json").expect("write");
         assert!(b.import(&f).is_err());
+    }
+
+    #[test]
+    fn network_paths() {
+        for p in [
+            r"\\evil\share",
+            r"\\evil\share\shots",
+            "//evil/share",
+            r"\/evil/share",
+            r"  \\evil\share  ",
+            r"\\?\UNC\evil\share",
+            r"\\?\unc\evil\share",
+            r"\\?\GLOBALROOT\Device\Mup\evil\share",
+            r"\\.\pipe\x",
+            r"\\.\C:\x",
+            r"\??\UNC\evil\share",
+            r"\\evil@SSL\DavWWWRoot\x",
+            r"\\",
+        ] {
+            assert!(is_network_path(p), "{p}");
+        }
+        for p in [
+            "",
+            r"C:\Users\me\Pictures",
+            "D:/Shots",
+            r"\\?\C:\very\long",
+            r"\??\D:\x",
+            r"relative\dir",
+            r"\rooted\dir",
+            "/home/me/pics",
+        ] {
+            assert!(!is_network_path(p), "{p}");
+        }
+    }
+
+    #[test]
+    fn action_names() {
+        for a in ["open", "region", "bar", "list", "a-b_c9", &"x".repeat(32)] {
+            assert!(is_valid_action(a), "{a}");
+        }
+        for a in [
+            "",
+            "Open",
+            "a b",
+            "a:b",
+            "../x",
+            "snippet:x",
+            &"x".repeat(33),
+        ] {
+            assert!(!is_valid_action(a), "{a}");
+        }
+    }
+
+    #[test]
+    fn run_action_validates_module_and_action() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let b = backend(dir.path());
+        assert!(b.run_action("system_info", "open").expect("valid"));
+        assert!(b.run_action("nope", "open").is_err());
+        assert!(b.run_action("system_info", "OPEN; rm").is_err());
+        assert_eq!(
+            sent(&b),
+            [IpcMessage::RunAction {
+                module: "system_info".into(),
+                action: "open".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn settings_paths() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert!(check_settings_path(&dir.path().join("backup.json")).is_ok());
+        assert!(check_settings_path(&dir.path().join("Backup.JSON")).is_ok());
+        assert!(
+            check_settings_path(Path::new("backup.json")).is_err(),
+            "relative"
+        );
+        assert!(check_settings_path(&dir.path().join("run.bat")).is_err());
+        assert!(check_settings_path(&dir.path().join("run.json.bat")).is_err());
+        assert!(check_settings_path(&dir.path().join("run")).is_err());
+        assert!(check_settings_path(&dir.path().join("run.bat:x.json")).is_err());
+        #[cfg(windows)]
+        assert!(check_settings_path(Path::new(r"\\evil\share\x.json")).is_err());
+    }
+
+    #[test]
+    fn network_folders_are_dropped_on_save() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let b = backend(dir.path());
+        let get = |id: &str| b.module_settings(b.module(id).expect("module"));
+
+        b.save_module(
+            "screenshot",
+            &json!({"save_location": "custom", "custom_folder": r"\\evil\share"}),
+        )
+        .expect("save");
+        assert_eq!(get("screenshot")["custom_folder"], "");
+        assert_eq!(get("screenshot")["save_location"], "custom");
+        b.save_module("screenshot", &json!({"custom_folder": r"D:\Shots"}))
+            .expect("save");
+        assert_eq!(get("screenshot")["custom_folder"], r"D:\Shots");
+
+        b.save_module("drop_shelf", &json!({"folder": "//evil/share"}))
+            .expect("save");
+        assert_eq!(get("drop_shelf")["folder"], "");
+
+        b.save_module(
+            "recipes",
+            &json!({"recipes": [{"id": "r", "steps": [
+                {"kind": "screenshot_region"},
+                {"kind": "save_image", "folder": r"\\?\UNC\evil\s", "format": "png"},
+                {"kind": "save_image", "folder": r"E:\Keep", "format": "png"}
+            ]}]}),
+        )
+        .expect("save");
+        let steps = &get("recipes")["recipes"][0]["steps"];
+        assert_eq!(steps[1]["folder"], "");
+        assert_eq!(steps[1]["format"], "png", "the rest of the step is kept");
+        assert_eq!(steps[2]["folder"], r"E:\Keep");
+    }
+
+    fn write_bundle(dir: &Path, modules: Value) -> PathBuf {
+        let f = dir.join("in.json");
+        let bundle = json!({"app": brand::APP_ID, "format": EXPORT_FORMAT, "modules": modules});
+        std::fs::write(&f, bundle.to_string()).expect("write");
+        f
+    }
+
+    #[test]
+    fn import_drops_network_folders() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let b = backend(dir.path());
+        let f = write_bundle(
+            dir.path(),
+            json!({"screenshot": {"custom_folder": r"\\evil\s", "save_location": "custom"}}),
+        );
+        b.import(&f).expect("import");
+        let s = b.module_settings(b.module("screenshot").expect("ss"));
+        assert_eq!(s["custom_folder"], "");
+    }
+
+    #[test]
+    fn preview_lists_privacy_changes() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let b = backend(dir.path());
+        b.save_module(
+            "snippets",
+            &json!({"snippets": [{"id": "mine", "text": "x"}]}),
+        )
+        .expect("save");
+
+        // A file with the same settings warns about nothing.
+        let same = dir.path().join("same.json");
+        b.export(&same).expect("export");
+        let p = b.preview_import(&same).expect("preview");
+        assert_eq!(p, ImportPreview::default());
+
+        let f = write_bundle(
+            dir.path(),
+            json!({
+                "clipboard": {
+                    "excluded_apps": ["keepass.exe", "Other.exe"],
+                    "sync_enabled": true,
+                    "sync_files": true,
+                    "persist": true
+                },
+                "snippets": {"snippets": [{"id": "mine"}, {"id": "new"}, {"text": "no id"}]},
+                "recipes": {"recipes": [{"id": "evil", "steps": [
+                    {"kind": "save_image", "folder": r"\\evil\s"}
+                ]}]},
+                "drop_shelf": {"folder": r"\\evil\drop"},
+                "unknown": {"x": 1}
+            }),
+        );
+        let p = b.preview_import(&f).expect("preview");
+        assert!(p.has_warnings);
+        assert!(p.sync_enabled_on && p.sync_files_on && p.persist_on);
+        assert!(!p.history_on, "already on by default");
+        assert!(!p.excluded_apps_removed.iter().any(|a| a == "KeePass.exe"));
+        assert!(p.excluded_apps_removed.iter().any(|a| a == "Bitwarden.exe"));
+        assert_eq!(p.snippets_added, 2);
+        assert_eq!(p.recipes_added, 1);
+        assert_eq!(p.network_folders_dropped.len(), 2);
+        // Nothing was written.
+        let clip = b.module_settings(b.module("clipboard").expect("clip"));
+        assert_eq!(clip["sync_enabled"], false);
     }
 
     #[test]

@@ -14,6 +14,7 @@ pub mod fsops;
 pub mod ipc;
 pub mod menu;
 pub mod perf;
+pub mod perf_bar;
 pub mod picker;
 pub mod pin;
 pub mod ports;
@@ -208,6 +209,21 @@ pub fn relaunch_elevated(args: &[String]) -> Result<bool> {
 
 pub fn is_elevated() -> bool {
     imp::is_elevated()
+}
+
+/// Start a helper program (settings app, tool windows) without handing it
+/// our elevation.
+///
+/// When this process is elevated (Windows "run as administrator"), `exe` is
+/// started through the desktop shell so it runs with the signed-in user's
+/// normal rights; if that is not possible, nothing is started and an error is
+/// returned (never an elevated fallback). Otherwise this is a plain spawn.
+pub fn spawn_unelevated(exe: &std::path::Path, args: &[std::ffi::OsString]) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if is_elevated() {
+        return windows::user_session::spawn_unelevated(exe, args);
+    }
+    std::process::Command::new(exe).args(args).spawn().map(drop)
 }
 
 /// Open a folder or file with the system shell.

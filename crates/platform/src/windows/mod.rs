@@ -26,6 +26,7 @@ mod instance;
 mod keys;
 pub(crate) mod modern_menu;
 pub(crate) mod perf;
+pub(crate) mod perf_bar;
 pub(crate) mod ports;
 pub(crate) mod screenshot;
 pub(crate) mod shell_ext;
@@ -33,6 +34,7 @@ pub(crate) mod shell_menu;
 pub(crate) mod sound;
 pub(crate) mod test_edit;
 pub(crate) mod text_io;
+pub(crate) mod user_session;
 
 use std::path::{Path, PathBuf};
 

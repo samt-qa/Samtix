@@ -39,7 +39,7 @@ fn run() -> anyhow::Result<()> {
     let Some(instance) = samtix_platform::acquire_single_instance()? else {
         // Another runner owns this session: hand it our request and leave.
         let msg = cli.forward_message();
-        tracing::info!(?msg, "runner already running; forwarding");
+        tracing::info!(kind = msg.kind(), "runner already running; forwarding");
         if let Err(e) = ipc::send(&msg) {
             tracing::warn!("could not reach the running instance: {e}");
         }

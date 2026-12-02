@@ -23,7 +23,8 @@
 //!   (no Direct2D, no window-sized surface). On Windows 11 the window's own
 //!   border is recoloured as well, so the ring joins it without a seam.
 //! - WinEvent hooks exist only while at least one window is pinned, and the
-//!   noisy ones (location changes) are scoped to the pinned windows' processes.
+//!   per-window ones are scoped to the pinned windows' processes and to the
+//!   exact events handled (location changes only for overlay frames).
 //! - Ghost mode (new in Samtix): a pinned window made semi-transparent
 //!   (`WS_EX_LAYERED` + `SetLayeredWindowAttributes(LWA_ALPHA)`) and
 //!   click-through (`WS_EX_TRANSPARENT`). The original extended style and
@@ -92,12 +93,39 @@ const FRAME_CLASS: PCWSTR = w!("SamtixPinFrame");
 /// thin native line, so thicker frames need the overlay window.
 const DWM_MAX_THICKNESS: u32 = 2;
 
-/// Event ranges hooked per pinned process (cheap: only that process's
-/// events reach us).
-const PROCESS_EVENT_RANGES: [(u32, u32); 2] = [
-    (EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MINIMIZEEND),
-    (EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE),
+/// Event ranges hooked per pinned process (only that process's events reach
+/// us). Each range covers exactly events [`State::on_event`] handles: a wide
+/// range such as `DESTROY..LOCATIONCHANGE` would also deliver REORDER, FOCUS,
+/// SELECTION and STATECHANGE, which apps like browsers raise constantly.
+const PROCESS_EVENT_RANGES: [(u32, u32); 3] = [
+    (EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
+    (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
+    (EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
 ];
+
+/// Hooked only for processes with a window drawn by an overlay frame (the
+/// only thing that follows live moves). Location changes are the noisiest
+/// event of all: many apps raise one for every caret move while typing.
+const LOCATION_EVENT_RANGE: (u32, u32) = (EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE);
+
+/// Hooks of one pinned process.
+#[derive(Default)]
+struct ProcessHooks {
+    base: Vec<HWINEVENTHOOK>,
+    location: Option<HWINEVENTHOOK>,
+}
+
+impl ProcessHooks {
+    fn len(&self) -> usize {
+        self.base.len() + usize::from(self.location.is_some())
+    }
+
+    fn unhook_all(&mut self) {
+        for h in self.base.drain(..).chain(self.location.take()) {
+            unhook(h);
+        }
+    }
+}
 
 fn hwnd(w: WindowId) -> HWND {
     HWND(w.0 as isize as *mut _)
@@ -148,7 +176,7 @@ struct State {
     windows: HashMap<isize, Pinned>,
     style: Option<FrameStyle>,
     global_hooks: Vec<HWINEVENTHOOK>,
-    process_hooks: HashMap<u32, Vec<HWINEVENTHOOK>>,
+    process_hooks: HashMap<u32, ProcessHooks>,
 }
 
 thread_local! {
@@ -163,13 +191,25 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
 
 impl State {
     fn hook_count(&self) -> usize {
-        self.global_hooks.len() + self.process_hooks.values().map(Vec::len).sum::<usize>()
+        self.global_hooks.len()
+            + self
+                .process_hooks
+                .values()
+                .map(ProcessHooks::len)
+                .sum::<usize>()
     }
 
     /// Hooks exist only while something is pinned: one global hook for
-    /// foreground changes plus per-process hooks for the pinned windows.
+    /// foreground changes plus per-process hooks for the pinned windows
+    /// (location changes only where an overlay frame has to follow them).
     fn sync_hooks(&mut self) {
         let pids: BTreeSet<u32> = self.windows.values().map(|p| p.pid).collect();
+        let overlay_pids: BTreeSet<u32> = self
+            .windows
+            .values()
+            .filter(|p| matches!(p.frame, Frame::Overlay(_)))
+            .map(|p| p.pid)
+            .collect();
         if pids.is_empty() {
             for h in self.global_hooks.drain(..) {
                 unhook(h);
@@ -181,19 +221,28 @@ impl State {
         self.process_hooks.retain(|pid, hooks| {
             let keep = pids.contains(pid);
             if !keep {
-                for h in hooks.drain(..) {
-                    unhook(h);
-                }
+                hooks.unhook_all();
             }
             keep
         });
         for pid in pids {
-            self.process_hooks.entry(pid).or_insert_with(|| {
-                PROCESS_EVENT_RANGES
-                    .iter()
-                    .filter_map(|&(min, max)| hook(min, max, pid))
-                    .collect()
-            });
+            let hooks = self
+                .process_hooks
+                .entry(pid)
+                .or_insert_with(|| ProcessHooks {
+                    base: PROCESS_EVENT_RANGES
+                        .iter()
+                        .filter_map(|&(min, max)| hook(min, max, pid))
+                        .collect(),
+                    location: None,
+                });
+            let want_location = overlay_pids.contains(&pid);
+            if want_location && hooks.location.is_none() {
+                let (min, max) = LOCATION_EVENT_RANGE;
+                hooks.location = hook(min, max, pid);
+            } else if !want_location && let Some(h) = hooks.location.take() {
+                unhook(h);
+            }
         }
     }
 
@@ -320,10 +369,8 @@ impl Drop for State {
         for h in self.global_hooks.drain(..) {
             unhook(h);
         }
-        for (_, hooks) in self.process_hooks.drain() {
-            for h in hooks {
-                unhook(h);
-            }
+        for (_, mut hooks) in self.process_hooks.drain() {
+            hooks.unhook_all();
         }
     }
 }
@@ -1310,6 +1357,8 @@ pub fn set_frame(frame: Option<FrameStyle>) {
                 p.frame = create_frame(h, &f);
             }
         }
+        // Overlay frames appeared or went away: location hooks follow.
+        s.sync_hooks();
         tracing::debug!(?old, ?frame, "frame style updated");
     });
 }
@@ -1633,6 +1682,14 @@ mod tests {
         ));
         set_frame(None);
         assert_eq!(frame_kind(w), Some(FrameKind::None));
+        assert_eq!(
+            active_hooks(),
+            1 + PROCESS_EVENT_RANGES.len(),
+            "no location hook without an overlay frame"
+        );
+        set_frame(Some(STYLE));
+        assert_eq!(frame_kind(w), Some(FrameKind::Overlay));
+        assert_eq!(active_hooks(), 1 + PROCESS_EVENT_RANGES.len() + 1);
 
         unpin(w).expect("unpin");
         assert!(!is_topmost(w).expect("topmost"));
@@ -1646,6 +1703,38 @@ mod tests {
         pump(100);
         assert!(pinned_windows().is_empty());
         assert_eq!(active_hooks(), 0);
+    }
+
+    /// The per-process hooks deliver exactly the events `on_event` handles,
+    /// nothing in between (REORDER, FOCUS, STATECHANGE... would wake the
+    /// runner for every keystroke in some apps).
+    #[test]
+    fn hook_ranges_cover_only_handled_events() {
+        let handled = [
+            EVENT_SYSTEM_MOVESIZEEND,
+            EVENT_SYSTEM_MINIMIZESTART,
+            EVENT_SYSTEM_MINIMIZEEND,
+            EVENT_OBJECT_DESTROY,
+            EVENT_OBJECT_SHOW,
+            EVENT_OBJECT_HIDE,
+            EVENT_OBJECT_LOCATIONCHANGE,
+        ];
+        let ranges: Vec<(u32, u32)> = PROCESS_EVENT_RANGES
+            .iter()
+            .copied()
+            .chain([LOCATION_EVENT_RANGE])
+            .collect();
+        let delivered: Vec<u32> = ranges.iter().flat_map(|&(a, b)| a..=b).collect();
+        for e in handled {
+            assert_eq!(
+                delivered.iter().filter(|&&d| d == e).count(),
+                1,
+                "{e:#x} delivered once"
+            );
+        }
+        for d in &delivered {
+            assert!(handled.contains(d), "{d:#x} hooked but never handled");
+        }
     }
 
     const RING: Ring = Ring {
@@ -2015,7 +2104,11 @@ mod tests {
         assert_eq!(active_hooks(), 0);
         pin(w, Some(STYLE)).expect("pin");
         assert!(is_topmost(w).expect("topmost"), "WS_EX_TOPMOST set");
-        assert_eq!(active_hooks(), 3, "1 global + 2 for the window's process");
+        assert_eq!(
+            active_hooks(),
+            1 + PROCESS_EVENT_RANGES.len() + 1,
+            "1 global + the process ranges + location (overlay frame)"
+        );
         assert_eq!(frame_kind(w), Some(FrameKind::Overlay));
         pump(100);
         let a = overlay_rect(w).expect("overlay");

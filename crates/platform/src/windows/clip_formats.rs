@@ -74,7 +74,11 @@ fn read_block(fmt: u32, max: usize) -> Option<Vec<u8>> {
     with_block(fmt, max, <[u8]>::to_vec)
 }
 
-/// Run `f` on a locked clipboard block of at most `max` bytes.
+/// Run `f` on a locked clipboard block of at most `max` bytes. A larger
+/// block is skipped before anything is copied: its size comes from
+/// `GlobalSize` on the handle. Windows has no way to learn a format's size
+/// without `GetClipboardData` (which renders a delayed format), so callers
+/// avoid asking for formats they do not need at all.
 fn with_block<R>(fmt: u32, max: usize, f: impl FnOnce(&[u8]) -> R) -> Option<R> {
     if !available(fmt) {
         return None;
@@ -120,15 +124,15 @@ fn owner_path() -> String {
 pub fn clipboard_meta() -> Result<ClipMeta> {
     let _open = open(super::clip_window::window())?;
     let png = format(w!("PNG"));
-    let image_size = with_block(png, usize::MAX, png_dims).flatten().or_else(|| {
-        with_block(CF_DIB, usize::MAX, |b| {
-            let w = i32::from_le_bytes(b.get(4..8)?.try_into().ok()?);
-            let h = i32::from_le_bytes(b.get(8..12)?.try_into().ok()?);
-            (w > 0 && h != 0).then(|| (w as u32, h.unsigned_abs()))
-        })
-        .flatten()
-    });
-    Ok(ClipMeta {
+    let has_text = available(CF_UNICODETEXT);
+    let has_html = available(format(w!("HTML Format")));
+    let has_files = available(CF_HDROP);
+    // The picture's size is only needed when the copy is just a picture:
+    // a text or file copy is never stored as an image. Asking for it makes
+    // the source app render the image (Excel and Word offer one with every
+    // copy), so it is skipped otherwise.
+    let image_only = !(has_text || has_html || has_files);
+    let mut meta = ClipMeta {
         // SAFETY: plain query.
         sequence: unsafe { GetClipboardSequenceNumber() },
         owner_path: owner_path(),
@@ -137,13 +141,27 @@ pub fn clipboard_meta() -> Result<ClipMeta> {
         no_history: dword_is_zero(format(w!("CanIncludeInClipboardHistory"))),
         no_cloud: dword_is_zero(format(w!("CanUploadToCloudClipboard"))),
         ours: available(format(MARKER)),
-        has_text: available(CF_UNICODETEXT),
-        has_html: available(format(w!("HTML Format"))),
+        has_text,
+        has_html,
         has_rtf: available(format(w!("Rich Text Format"))),
         has_image: available(png) || available(CF_DIB),
-        has_files: available(CF_HDROP),
-        image_size,
-    })
+        has_files,
+        image_size: None,
+    };
+    // Private or Samtix's own copies are never read, not even a header.
+    meta.image_size = if image_only && meta.has_image && !meta.ours && !meta.is_private() {
+        with_block(png, usize::MAX, png_dims).flatten().or_else(|| {
+            with_block(CF_DIB, usize::MAX, |b| {
+                let w = i32::from_le_bytes(b.get(4..8)?.try_into().ok()?);
+                let h = i32::from_le_bytes(b.get(8..12)?.try_into().ok()?);
+                (w > 0 && h != 0).then(|| (w as u32, h.unsigned_abs()))
+            })
+            .flatten()
+        })
+    } else {
+        None
+    };
+    Ok(meta)
 }
 
 /// Width and height from a PNG header.
@@ -171,6 +189,11 @@ pub fn read_clipboard(req: &ReadRequest) -> Result<ClipData> {
                 .collect();
             String::from_utf16_lossy(&units)
         });
+        if d.text.is_none() && available(CF_UNICODETEXT) {
+            // The text is over the limit: the copy is not kept, so its
+            // other formats are not rendered or copied either.
+            return Ok(ClipData::default());
+        }
     }
     if req.html {
         d.html = read_block(format(w!("HTML Format")), max);

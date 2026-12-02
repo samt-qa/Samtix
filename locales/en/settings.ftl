@@ -49,6 +49,24 @@ import-button = Import…
 export-done = Settings exported.
 import-done = Settings imported.
 file-filter = Samtix settings
+import-warn-title = Check this settings file
+import-warn-desc = Importing it would change these privacy settings. Import only files you trust.
+import-warn-excluded = Copies from these programs would be recorded again: { $apps }
+import-warn-sync = Clipboard sync with paired PCs would turn on.
+import-warn-sync-files = Copied files would be sent to paired PCs.
+import-warn-history = Clipboard history would turn on.
+import-warn-persist = Clipboard history would be kept on disk after restart.
+import-warn-recipes = { $count ->
+    [one] Adds 1 recipe.
+   *[other] Adds { $count } recipes.
+}
+import-warn-snippets = { $count ->
+    [one] Adds 1 snippet.
+   *[other] Adds { $count } snippets.
+}
+import-warn-network = Network folders in the file are ignored and reset to the default: { $folders }
+import-warn-cancel = Cancel
+import-warn-confirm = Import anyway
 
 group-updates = Updates
 current-version = Version { $version }

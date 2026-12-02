@@ -1613,6 +1613,23 @@ button.home-item:hover,
   overflow-y: auto;
 }
 
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 20px;
+  border-block-start: 1px solid var(--border);
+}
+
+.import-warnings-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
 .conflicts-none {
   margin: 0;
   color: var(--text-muted);

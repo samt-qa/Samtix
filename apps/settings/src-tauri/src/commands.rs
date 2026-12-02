@@ -8,7 +8,9 @@ use samtix_core::settings::GeneralSettings;
 use serde_json::Value;
 use tauri::State;
 
-use crate::backend::{self, AppState, Backend, HotkeyCheck, IpcRunner, RuntimeState};
+use crate::backend::{
+    self, AppState, Backend, HotkeyCheck, ImportPreview, IpcRunner, RuntimeState,
+};
 
 pub struct Shared {
     pub backend: Backend<IpcRunner>,
@@ -86,20 +88,34 @@ pub fn open_config_dir(s: State<'_, Shared>) -> CmdResult<()> {
 
 #[tauri::command(async)]
 pub fn export_settings(s: State<'_, Shared>, path: PathBuf) -> CmdResult<()> {
+    backend::check_settings_path(&path).map_err(err_chain)?;
     s.backend.export(&path).map_err(err_chain)
+}
+
+/// Privacy-relevant changes an import of `path` would make, asked before
+/// [`import_settings`].
+#[tauri::command(async)]
+pub fn preview_import(s: State<'_, Shared>, path: PathBuf) -> CmdResult<ImportPreview> {
+    backend::check_settings_path(&path).map_err(err_chain)?;
+    s.backend.preview_import(&path).map_err(err_chain)
 }
 
 #[tauri::command(async)]
 pub fn import_settings(s: State<'_, Shared>, path: PathBuf) -> CmdResult<AppState> {
+    backend::check_settings_path(&path).map_err(err_chain)?;
     s.backend.import(&path).map_err(err_chain)?;
+    // The import may have changed the context-menu switches too.
+    sync_rename_menu(&s);
+    sync_disk_map_menu(&s);
     Ok(s.backend.state(None))
 }
 
 /// Run a tool action in the runner (Home page, quick access). `false` when
-/// the runner is not running.
+/// the runner is not running; an error for an unknown module or a malformed
+/// action name.
 #[tauri::command(async)]
-pub fn run_action(s: State<'_, Shared>, module: String, action: String) -> bool {
-    s.backend.run_action(&module, &action)
+pub fn run_action(s: State<'_, Shared>, module: String, action: String) -> CmdResult<bool> {
+    s.backend.run_action(&module, &action).map_err(err_chain)
 }
 
 /// Open the Bulk Rename window (it is not a runner action: the window works

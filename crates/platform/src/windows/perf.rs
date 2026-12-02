@@ -9,7 +9,9 @@ use ::windows::Win32::System::Performance::{
 use ::windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use ::windows::core::{HSTRING, PCWSTR};
 
-use crate::perf::Sample;
+use std::time::{Duration, Instant};
+
+use crate::perf::{Counters, GPU_EVERY, Sample};
 
 const CPU: [&str; 2] = [
     // Matches Task Manager (frequency-aware); not on older Windows.
@@ -21,13 +23,54 @@ const NET_TX: &str = "\\Network Interface(*)\\Bytes Sent/sec";
 const GPU: &str = "\\GPU Engine(*)\\Utilization Percentage";
 const DISK_IDLE: &str = "\\PhysicalDisk(_Total)\\% Idle Time";
 
+/// One PDH query (counters in one query are collected together).
+struct Query(PDH_HQUERY);
+
+impl Query {
+    fn open() -> crate::Result<Self> {
+        let mut query = PDH_HQUERY::default();
+        // SAFETY: no data source (live counters); out pointer to a local.
+        let status = unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) };
+        if status != 0 {
+            return Err(crate::PlatformError::Os(format!(
+                "PdhOpenQuery failed ({status:#x})"
+            )));
+        }
+        Ok(Self(query))
+    }
+
+    fn collect(&self) {
+        // SAFETY: open query handle.
+        unsafe { PdhCollectQueryData(self.0) };
+    }
+}
+
+impl Drop for Query {
+    fn drop(&mut self) {
+        // SAFETY: the query was opened in `open` and is closed once.
+        unsafe { PdhCloseQuery(self.0) };
+    }
+}
+
+/// The GPU counter lives in its own query so it can be collected less
+/// often than the others (see [`GPU_EVERY`]).
+struct Gpu {
+    query: Query,
+    counter: PDH_HCOUNTER,
+    collected: Instant,
+    /// Whether a value has been read since the priming collection.
+    read_once: bool,
+    last: Option<f64>,
+}
+
 pub struct Sampler {
-    query: PDH_HQUERY,
+    /// CPU, network and disk; `None` when none of them is wanted.
+    query: Option<Query>,
     cpu: Option<PDH_HCOUNTER>,
     net_rx: Option<PDH_HCOUNTER>,
     net_tx: Option<PDH_HCOUNTER>,
-    gpu: Option<PDH_HCOUNTER>,
     disk_idle: Option<PDH_HCOUNTER>,
+    gpu: Option<Gpu>,
 }
 
 // SAFETY: PDH handles are plain process-wide handles; the sampler is used
@@ -122,31 +165,63 @@ fn memory() -> (u64, u64) {
 
 impl Sampler {
     pub fn new() -> crate::Result<Self> {
-        let mut query = PDH_HQUERY::default();
-        // SAFETY: no data source (live counters); out pointer to a local.
-        let status = unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) };
-        if status != 0 {
-            return Err(crate::PlatformError::Os(format!(
-                "PdhOpenQuery failed ({status:#x})"
-            )));
-        }
+        Self::with(Counters::ALL)
+    }
+
+    /// A sampler that adds only the counters in `want`.
+    pub fn with(want: Counters) -> crate::Result<Self> {
+        let query = if want.cpu || want.network || want.disk {
+            Some(Query::open()?)
+        } else {
+            None
+        };
+        let on = |wanted: bool, path: &str| {
+            query
+                .as_ref()
+                .filter(|_| wanted)
+                .and_then(|q| add(q.0, path))
+        };
+        let cpu = if want.cpu {
+            query
+                .as_ref()
+                .and_then(|q| CPU.iter().find_map(|p| add(q.0, p)))
+        } else {
+            None
+        };
+        let gpu = if want.gpu {
+            let q = Query::open()?;
+            add(q.0, GPU).map(|counter| {
+                q.collect();
+                Gpu {
+                    query: q,
+                    counter,
+                    collected: Instant::now(),
+                    read_once: false,
+                    last: None,
+                }
+            })
+        } else {
+            None
+        };
         let s = Self {
+            cpu,
+            net_rx: on(want.network, NET_RX),
+            net_tx: on(want.network, NET_TX),
+            disk_idle: on(want.disk, DISK_IDLE),
+            gpu,
             query,
-            cpu: CPU.iter().find_map(|p| add(query, p)),
-            net_rx: add(query, NET_RX),
-            net_tx: add(query, NET_TX),
-            gpu: add(query, GPU),
-            disk_idle: add(query, DISK_IDLE),
         };
         // Rate counters need two collections; the first one primes them.
-        // SAFETY: open query handle.
-        unsafe { PdhCollectQueryData(query) };
+        if let Some(q) = &s.query {
+            q.collect();
+        }
         Ok(s)
     }
 
     pub fn sample(&mut self) -> Sample {
-        // SAFETY: open query handle.
-        unsafe { PdhCollectQueryData(self.query) };
+        if let Some(q) = &self.query {
+            q.collect();
+        }
         let (mem_used, mem_total) = memory();
         let sum = |c: Option<PDH_HCOUNTER>| {
             c.and_then(values)
@@ -158,7 +233,7 @@ impl Sampler {
             mem_total,
             net_rx: sum(self.net_rx),
             net_tx: sum(self.net_tx),
-            gpu: self.gpu.and_then(values).map(|v| crate::perf::gpu_busy(&v)),
+            gpu: self.gpu.as_mut().and_then(Gpu::sample),
             disk: self
                 .disk_idle
                 .and_then(value)
@@ -167,9 +242,21 @@ impl Sampler {
     }
 }
 
-impl Drop for Sampler {
-    fn drop(&mut self) {
-        // SAFETY: the query was opened in `new` and is closed once.
-        unsafe { PdhCloseQuery(self.query) };
+impl Gpu {
+    /// The last reading, refreshed when [`GPU_EVERY`] has passed (the very
+    /// first one a second after priming, so the bar does not wait long).
+    fn sample(&mut self) -> Option<f64> {
+        let due = if self.read_once {
+            GPU_EVERY
+        } else {
+            Duration::from_millis(900)
+        };
+        if self.collected.elapsed() >= due {
+            self.query.collect();
+            self.collected = Instant::now();
+            self.read_once = true;
+            self.last = values(self.counter).map(|v| crate::perf::gpu_busy(&v));
+        }
+        self.last
     }
 }

@@ -128,8 +128,12 @@ impl Config {
                 .map(str::to_owned)
                 .collect(),
             Some(Value::String(t)) => t.lines().map(str::to_owned).collect(),
-            Some(_) => Vec::new(),
-            None => DEFAULT_EXCLUDED.iter().map(|s| (*s).to_owned()).collect(),
+            // Anything else (null, a number, an object...) is a broken value,
+            // not a wish to drop the password-manager exclusions.
+            Some(_) | None => DEFAULT_EXCLUDED
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect::<Vec<String>>(),
         }
         .into_iter()
         .map(|a: String| a.trim().to_owned())
@@ -241,13 +245,24 @@ mod tests {
         let c = Config::from_settings(&json!({"excluded_apps": "x.exe\ny\n", "max_items": 7.9}));
         assert_eq!(c.excluded_apps, ["x.exe", "y"]);
         assert_eq!(c.max_items, 7);
-        let c = Config::from_settings(&json!({"excluded_apps": 5}));
+        let c = Config::from_settings(&json!({"excluded_apps": []}));
         assert!(
             c.excluded_apps.is_empty(),
-            "an explicit bad value clears the list"
+            "an empty list is the user's choice"
         );
         let c = Config::from_settings(&json!({"history_enabled": false, "sync_enabled": false}));
         assert!(!c.needs_listener());
+    }
+
+    /// A value of the wrong type must not silently turn the password-manager
+    /// exclusions off.
+    #[test]
+    fn invalid_excluded_apps_fall_back_to_defaults() {
+        for bad in [json!(5), json!(null), json!({"a": 1}), json!(true)] {
+            let c = Config::from_settings(&json!({ "excluded_apps": bad }));
+            assert_eq!(c.excluded_apps, DEFAULT_EXCLUDED, "value {bad}");
+            assert!(c.is_excluded(r"C:\Program Files\KeePass\KeePass.exe"));
+        }
     }
 
     #[test]

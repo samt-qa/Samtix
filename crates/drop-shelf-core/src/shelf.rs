@@ -115,6 +115,23 @@ impl Shelf {
         gone
     }
 
+    /// `(id, path)` of every item, for checking the files without holding
+    /// whatever guards the shelf (see [`Shelf::remove_missing`]).
+    pub fn snapshot(&self) -> Vec<(u64, PathBuf)> {
+        self.items.iter().map(|i| (i.id, i.path.clone())).collect()
+    }
+
+    /// Drop the items found missing in a [`Shelf::snapshot`], unless they
+    /// changed since (removed, or pointed at a copy meanwhile). Returns what
+    /// was removed.
+    pub fn remove_missing(&mut self, missing: &[(u64, PathBuf)]) -> Vec<Item> {
+        let (gone, keep) = std::mem::take(&mut self.items)
+            .into_iter()
+            .partition(|i| missing.iter().any(|(id, p)| *id == i.id && *p == i.path));
+        self.items = keep;
+        gone
+    }
+
     /// Ids of all items, in shelf order.
     pub fn ids(&self) -> Vec<u64> {
         self.items.iter().map(|i| i.id).collect()
@@ -174,6 +191,28 @@ mod tests {
         let gone = s.retain_existing(|p| p == Path::new("keep"));
         assert_eq!(gone.len(), 1);
         assert_eq!(s.len(), 1);
+    }
+
+    #[test]
+    fn missing_from_a_snapshot_leave_unless_changed() {
+        let mut s = Shelf::new();
+        let keep = s.add(PathBuf::from("keep"), false, 0).expect("keep");
+        let gone = s.add(PathBuf::from("gone"), false, 0).expect("gone");
+        let copied = s.add(PathBuf::from("copied"), false, 0).expect("copied");
+        let snap = s.snapshot();
+        assert_eq!(snap.len(), 3);
+        // Checked without the lock; meanwhile one item got its copy.
+        let missing: Vec<(u64, PathBuf)> = snap
+            .into_iter()
+            .filter(|(_, p)| p != Path::new("keep"))
+            .collect();
+        assert!(s.replace_path(copied, PathBuf::from("store\\copied"), true));
+        let removed = s.remove_missing(&missing);
+        assert_eq!(removed.len(), 1);
+        assert_eq!(removed[0].id, gone);
+        assert_eq!(s.ids(), [keep, copied]);
+        // Already removed items are simply not found.
+        assert!(s.remove_missing(&missing).is_empty());
     }
 
     #[test]

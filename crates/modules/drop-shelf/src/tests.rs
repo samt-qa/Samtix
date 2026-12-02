@@ -134,9 +134,14 @@ fn items_are_remembered_only_when_asked() {
     }
     let again = Controller::new(cfg.clone(), "en".into(), t.path());
     assert_eq!(again.items().len(), 1, "remembered");
-    // An original that disappeared leaves the shelf on start.
+    // An original that disappeared leaves the shelf on start (checked on a
+    // worker thread, so start itself never waits for the file system).
     std::fs::remove_file(&a).expect("rm");
     again.start();
+    let end = Instant::now() + Duration::from_secs(5);
+    while !again.items().is_empty() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
     assert!(again.items().is_empty());
 
     let off = DropShelfConfig {

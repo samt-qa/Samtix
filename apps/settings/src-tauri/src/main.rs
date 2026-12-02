@@ -62,6 +62,7 @@ fn main() -> anyhow::Result<()> {
             commands::open_config_dir,
             commands::export_settings,
             commands::import_settings,
+            commands::preview_import,
             commands::start_runner,
             commands::run_action,
             commands::open_rename,

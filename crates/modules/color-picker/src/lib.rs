@@ -179,9 +179,9 @@ fn open_editor() -> Result<()> {
         .and_then(|e| e.parent().map(|d| d.join(SETTINGS_EXE)))
         .filter(|p| p.is_file())
         .ok_or_else(|| ModuleError::Other(format!("{SETTINGS_EXE} not found")))?;
-    std::process::Command::new(&exe)
-        .args(["--page", EDITOR_PAGE])
-        .spawn()
+    // Unelevated even when the runner is elevated (the exe sits in a folder
+    // the user may be able to write to).
+    samtix_platform::spawn_unelevated(&exe, &["--page".into(), EDITOR_PAGE.into()])
         .map_err(|e| ModuleError::Other(format!("cannot start {}: {e}", exe.display())))?;
     Ok(())
 }

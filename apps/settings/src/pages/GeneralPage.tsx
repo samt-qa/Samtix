@@ -3,8 +3,8 @@
 // "run as administrator", backup/restore, manual update check).
 
 import { useLocalization } from "@fluent/react";
-import { useState } from "react";
-import { api, type Lang, type Theme } from "../api";
+import { useEffect, useId, useRef, useState } from "react";
+import { api, type ImportPreview, type Lang, type Theme } from "../api";
 import { Button, Group, Row, Segmented, SwitchRow } from "../components/Controls";
 import {
   ContextMenuIcon,
@@ -29,6 +29,71 @@ type UpdateState =
   | { kind: "available"; version: string; url: string }
   | { kind: "failed" };
 
+/** Lines of the import warning, one per privacy-relevant change. */
+function warningLines(p: ImportPreview, t: (id: string, args?: Record<string, string | number>) => string): string[] {
+  const lines: string[] = [];
+  if (p.excluded_apps_removed.length > 0)
+    lines.push(t("import-warn-excluded", { apps: p.excluded_apps_removed.join(", ") }));
+  if (p.sync_enabled_on) lines.push(t("import-warn-sync"));
+  if (p.sync_files_on) lines.push(t("import-warn-sync-files"));
+  if (p.history_on) lines.push(t("import-warn-history"));
+  if (p.persist_on) lines.push(t("import-warn-persist"));
+  if (p.recipes_added > 0) lines.push(t("import-warn-recipes", { count: p.recipes_added }));
+  if (p.snippets_added > 0) lines.push(t("import-warn-snippets", { count: p.snippets_added }));
+  if (p.network_folders_dropped.length > 0)
+    lines.push(t("import-warn-network", { folders: p.network_folders_dropped.join(", ") }));
+  return lines;
+}
+
+/** Native modal (same pattern as `ConflictsDialog`) asking before a risky import. */
+function ImportWarningsDialog(props: { preview: ImportPreview; onCancel: () => void; onConfirm: () => void }) {
+  const { l10n } = useLocalization();
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const t = (id: string, args?: Record<string, string | number>) => l10n.getString(id, args);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="dialog import-warnings"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        props.onCancel();
+      }}
+    >
+      <header className="dialog-header">
+        <div>
+          <h2 id={titleId} className="dialog-title">
+            {t("import-warn-title")}
+          </h2>
+          <p className="dialog-desc">{t("import-warn-desc")}</p>
+        </div>
+      </header>
+      <div className="dialog-body">
+        <ul className="import-warnings-list">
+          {warningLines(props.preview, t).map((line) => (
+            <li key={line}>
+              <bdi>{line}</bdi>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <footer className="dialog-actions">
+        <Button onClick={props.onCancel}>{t("import-warn-cancel")}</Button>
+        <Button variant="primary" onClick={props.onConfirm}>
+          {t("import-warn-confirm")}
+        </Button>
+      </footer>
+    </dialog>
+  );
+}
+
 export function GeneralPage() {
   const { l10n } = useLocalization();
   const { state, updateGeneral, replaceState, toast } = useStore();
@@ -47,12 +112,26 @@ export function GeneralPage() {
     }
   };
 
+  // A file that weakens privacy (removes clipboard exclusions, turns sync on,
+  // adds recipes...) is only imported after the user saw the list.
+  const [pending, setPending] = useState<{ path: string; preview: ImportPreview } | null>(null);
+
+  const runImport = async (path: string) => {
+    try {
+      replaceState(await api.importSettings(path));
+      toast("info", l10n.getString("import-done"));
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  };
+
   const doImport = async () => {
     try {
       const path = await api.pickOpenPath(l10n.getString("file-filter"));
       if (!path) return;
-      replaceState(await api.importSettings(path));
-      toast("info", l10n.getString("import-done"));
+      const preview = await api.previewImport(path);
+      if (preview.has_warnings) setPending({ path, preview });
+      else await runImport(path);
     } catch (e) {
       toast("error", errorText(e));
     }
@@ -186,6 +265,17 @@ export function GeneralPage() {
           <Button onClick={doImport}>{l10n.getString("import-button")}</Button>
         </Row>
       </Group>
+      {pending && (
+        <ImportWarningsDialog
+          preview={pending.preview}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            const { path } = pending;
+            setPending(null);
+            void runImport(path);
+          }}
+        />
+      )}
 
       <Group title={l10n.getString("group-updates")}>
         <Row

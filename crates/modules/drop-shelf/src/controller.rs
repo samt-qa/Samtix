@@ -89,13 +89,43 @@ impl Controller {
 
     /// Module enabled: prune, clean up old entries, start the watcher.
     pub fn start(&self) {
-        {
-            let mut i = self.lock();
-            i.shelf.retain_existing(Path::exists);
-            Self::persist(&i);
-        }
+        self.prune_in_background();
         self.cleanup_in_background(false);
         self.sync_watcher();
+    }
+
+    /// Take items whose file is gone off the shelf. The existence checks run
+    /// without the lock: an item on an offline network share can take many
+    /// seconds to answer. Returns whether anything was removed.
+    fn prune_missing(&self) -> bool {
+        let snapshot = self.lock().shelf.snapshot();
+        let missing: Vec<(u64, PathBuf)> =
+            snapshot.into_iter().filter(|(_, p)| !p.exists()).collect();
+        if missing.is_empty() {
+            return false;
+        }
+        let i = &mut *self.lock();
+        if i.shelf.remove_missing(&missing).is_empty() {
+            return false;
+        }
+        Self::persist(i);
+        self.refresh(i);
+        true
+    }
+
+    /// [`Self::prune_missing`] on a worker thread (never on the runner's).
+    fn prune_in_background(&self) {
+        let me = self.me.clone();
+        let spawned = std::thread::Builder::new()
+            .name("samtix-shelf-prune".into())
+            .spawn(move || {
+                if let Some(c) = me.upgrade() {
+                    c.prune_missing();
+                }
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(module = ID, "cannot check the shelf items: {e}");
+        }
     }
 
     /// Module disabled (or the runner exits).
@@ -199,9 +229,10 @@ impl Controller {
     /// Show the shelf near `at` (a shake) or near the cursor (shortcut,
     /// tray).
     pub fn open(&self, at: Option<Point>) {
+        // Shown right away; items whose file is gone leave a moment later.
+        self.prune_in_background();
         let (options, view) = {
-            let mut i = self.lock();
-            i.shelf.retain_existing(Path::exists);
+            let i = self.lock();
             let loc = Localizer::new(&i.language);
             let options = ShelfOptions {
                 rtl: loc.direction() == Direction::Rtl,
@@ -390,11 +421,7 @@ impl Controller {
             }
         }
         if !doomed.is_empty() {
-            let mut i = self.lock();
-            if !i.shelf.retain_existing(Path::exists).is_empty() {
-                Self::persist(&i);
-                self.refresh(&i);
-            }
+            self.prune_missing();
         }
         doomed
     }

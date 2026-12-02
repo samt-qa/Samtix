@@ -313,7 +313,9 @@ impl App {
     }
 
     fn on_ipc<P: RunnerPlatform>(&mut self, p: &mut P, msg: IpcMessage) -> Flow {
-        tracing::info!(?msg, "ipc");
+        // Only the kind: payloads may carry user data (a `Notify` body can be
+        // clipboard text) and must not end up in the log files.
+        tracing::info!(kind = msg.kind(), "ipc");
         match msg {
             IpcMessage::GeneralSettingsChanged => self.reload_general(p),
             IpcMessage::ModuleSettingsChanged { module } => self.reload_module(p, &module),
@@ -548,11 +550,14 @@ impl App {
             .and_then(|e| e.parent().map(|d| d.join(SETTINGS_EXE)));
         match exe.filter(|e| e.is_file()) {
             Some(exe) => {
-                let mut cmd = std::process::Command::new(&exe);
+                let mut args: Vec<std::ffi::OsString> = Vec::new();
                 if let Some(page) = page {
-                    cmd.arg("--page").arg(page);
+                    args.push("--page".into());
+                    args.push(page.into());
                 }
-                if let Err(e) = cmd.spawn() {
+                // Never hand an elevated runner's rights to the settings app:
+                // the install folder may be writable by the user.
+                if let Err(e) = samtix_platform::spawn_unelevated(&exe, &args) {
                     tracing::error!("cannot start {}: {e}", exe.display());
                 }
             }

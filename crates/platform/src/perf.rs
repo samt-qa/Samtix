@@ -2,6 +2,32 @@
 //! disk. Windows reads the PDH counters (`windows/perf.rs`); elsewhere every
 //! value is missing and the bar shows dashes.
 
+use std::time::Duration;
+
+/// The GPU counter (`GPU Engine(*)`, one instance per engine and process)
+/// is by far the most expensive one to collect, so it is read at most this
+/// often, whatever the refresh interval.
+pub const GPU_EVERY: Duration = Duration::from_secs(3);
+
+/// Which counters a [`Sampler`] reads. Memory is always read (one cheap
+/// call); a counter that is off costs nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Counters {
+    pub cpu: bool,
+    pub network: bool,
+    pub gpu: bool,
+    pub disk: bool,
+}
+
+impl Counters {
+    pub const ALL: Counters = Counters {
+        cpu: true,
+        network: true,
+        gpu: true,
+        disk: true,
+    };
+}
+
 /// One reading. `None` means the counter is not available (or, right after
 /// start, has no rate yet).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -31,6 +57,10 @@ pub struct Sampler;
 #[cfg(not(windows))]
 impl Sampler {
     pub fn new() -> crate::Result<Self> {
+        Ok(Self)
+    }
+
+    pub fn with(_counters: Counters) -> crate::Result<Self> {
         Ok(Self)
     }
 
@@ -91,6 +121,23 @@ mod tests {
         for _ in 0..2 {
             std::thread::sleep(std::time::Duration::from_secs(1));
             println!("{:?}", s.sample());
+        }
+    }
+
+    #[test]
+    fn sampler_reads_only_what_it_was_asked_for() {
+        let none = Counters {
+            cpu: false,
+            network: false,
+            gpu: false,
+            disk: false,
+        };
+        let mut s = Sampler::with(none).expect("sampler");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let v = s.sample();
+        assert_eq!((v.cpu, v.net_rx, v.gpu, v.disk), (None, None, None, None));
+        if cfg!(windows) {
+            assert!(v.mem_total > 0, "{v:?}");
         }
     }
 

@@ -77,6 +77,19 @@ export interface AppState {
   initial_page: string | null;
 }
 
+/** Privacy-relevant changes a settings import would make (`backend.rs`, `ImportPreview`). */
+export interface ImportPreview {
+  excluded_apps_removed: string[];
+  sync_enabled_on: boolean;
+  sync_files_on: boolean;
+  persist_on: boolean;
+  history_on: boolean;
+  recipes_added: number;
+  snippets_added: number;
+  network_folders_dropped: string[];
+  has_warnings: boolean;
+}
+
 /** One remembered color (`crates/modules/color-picker/src/history.rs`). */
 export interface HistoryEntry {
   color: string;
@@ -143,6 +156,8 @@ interface Bridge {
   checkHotkey(hotkey: string): Promise<HotkeyCheck>;
   openConfigDir(): Promise<void>;
   exportSettings(path: string): Promise<void>;
+  /** What importing `path` would change that matters for privacy; writes nothing. */
+  previewImport(path: string): Promise<ImportPreview>;
   importSettings(path: string): Promise<AppState>;
   startRunner(): Promise<void>;
   /** Run a tool action in the runner; `false` when it is not running. */
@@ -181,6 +196,7 @@ const tauriBridge: Bridge = {
   checkHotkey: (hotkey) => invoke("check_hotkey", { hotkey }),
   openConfigDir: () => invoke("open_config_dir"),
   exportSettings: (path) => invoke("export_settings", { path }),
+  previewImport: (path) => invoke("preview_import", { path }),
   importSettings: (path) => invoke("import_settings", { path }),
   startRunner: () => invoke("start_runner"),
   runAction: (module, action) => invoke("run_action", { module, action }),
@@ -463,6 +479,17 @@ function mockBridge(): Bridge {
     },
     openConfigDir: ok,
     exportSettings: ok,
+    previewImport: async () => ({
+      excluded_apps_removed: [],
+      sync_enabled_on: false,
+      sync_files_on: false,
+      persist_on: false,
+      history_on: false,
+      recipes_added: 0,
+      snippets_added: 0,
+      network_folders_dropped: [],
+      has_warnings: false,
+    }),
     importSettings: async () => state(),
     startRunner: ok,
     runAction: async () => true,

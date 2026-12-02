@@ -20,12 +20,19 @@
 //!   so they come back without administrator rights (Raymond Chen, "How can
 //!   I launch an unelevated process from my elevated process").
 //!
+//! Cost on the event-loop thread: the folder of an Explorer window (a
+//! cross-process COM call) is read when the window is first seen and when
+//! its title changes (it follows the folder), and cached otherwise. The
+//! windows already open at start are scanned on a worker thread with its own
+//! COM apartment; only plain data comes back, merged by a thread timer.
+//!
 //! Window positions use `GetWindowPlacement` / `SetWindowPlacement`
 //! (restored rectangle + maximized flag), converted between workspace and
 //! screen coordinates.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ::windows::Wdk::System::Threading::{NtQueryInformationProcess, ProcessCommandLineInformation};
@@ -63,11 +70,11 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
     EVENT_SYSTEM_MOVESIZEEND, EnumWindows, GA_ROOT, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor,
     GetClassNameW, GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowTextW,
-    GetWindowThreadProcessId, IDYES, IsIconic, IsWindow, IsWindowVisible, IsZoomed, MB_ICONWARNING,
-    MB_OK, MB_RIGHT, MB_RTLREADING, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, MessageBoxW,
-    OBJID_WINDOW, PostMessageW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SetForegroundWindow,
-    SetWindowPlacement, TPM_LAYOUTRTL, TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTALIGN,
-    TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
+    GetWindowThreadProcessId, IDYES, IsIconic, IsWindow, IsWindowVisible, IsZoomed, KillTimer,
+    MB_ICONWARNING, MB_OK, MB_RIGHT, MB_RTLREADING, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO,
+    MessageBoxW, OBJID_WINDOW, PostMessageW, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SetForegroundWindow,
+    SetTimer, SetWindowPlacement, TPM_LAYOUTRTL, TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
     WINEVENT_SKIPOWNPROCESS, WM_NULL, WPF_RESTORETOMAXIMIZED, WS_CAPTION, WS_CHILD,
     WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_POPUP, WS_SYSMENU,
 };
@@ -87,6 +94,11 @@ const PLACE_TIMEOUT: Duration = Duration::from_secs(20);
 const SEEDED_LIFETIME_MS: u64 = 3_600_000;
 /// Command lines longer than this are not kept.
 const MAX_COMMAND_LINE: usize = 32 * 1024;
+/// Explorer windows whose folder could not be read yet are tried again this
+/// many times on focus/move/minimize (name changes always re-read it).
+const FOLDER_RETRIES: u8 = 2;
+/// How often the event-loop thread looks for the startup scan's result.
+const SEED_POLL_MS: u32 = 50;
 
 #[derive(Debug, Clone, Default)]
 struct ProcFacts {
@@ -105,6 +117,25 @@ struct Tracked {
     folder: Option<String>,
     seen_at: Instant,
     seeded: bool,
+    /// Failed folder reads since the last successful one (Explorer only).
+    folder_misses: u8,
+}
+
+/// One window found by the startup scan (plain data, built on the worker).
+struct Seeded {
+    key: isize,
+    tracked: Tracked,
+    /// Facts of its process, for the first window of each process.
+    facts: Option<ProcFacts>,
+}
+
+type SeedSlot = Arc<Mutex<Option<Vec<Seeded>>>>;
+
+/// The startup scan running on a worker thread.
+struct SeedJob {
+    /// Thread timer polling `result` on the event-loop thread.
+    timer: usize,
+    result: SeedSlot,
 }
 
 struct Pending {
@@ -129,6 +160,8 @@ struct State {
     pending: Vec<Pending>,
     /// Explorer windows whose folder must be read once COM is free again.
     folder_refresh: Vec<isize>,
+    /// Startup scan not merged yet.
+    seed: Option<SeedJob>,
 }
 
 thread_local! {
@@ -208,6 +241,13 @@ fn start_with(skip_own: bool) -> Result<()> {
 pub fn stop() {
     let taken = with_state(std::mem::take);
     let Some(s) = taken else { return };
+    if let Some(job) = s.seed {
+        // SAFETY: our own thread timer from `seed`; a late worker result
+        // goes into a slot nobody reads any more.
+        unsafe {
+            let _ = KillTimer(None, job.timer);
+        }
+    }
     for h in s.hooks {
         unhook(h);
     }
@@ -431,7 +471,7 @@ extern "system" fn win_event(
         EVENT_OBJECT_SHOW => on_show(h),
         EVENT_OBJECT_NAMECHANGE => {
             if is_explorer_window(h) {
-                refresh(h, true);
+                refresh(h, true, true);
             }
         }
         EVENT_OBJECT_HIDE
@@ -440,7 +480,7 @@ extern "system" fn win_event(
         | EVENT_SYSTEM_MINIMIZEEND => {
             let tracked = with_state(|s| s.windows.contains_key(&key(h))).unwrap_or(false);
             if tracked {
-                refresh(h, event != EVENT_OBJECT_HIDE);
+                refresh(h, event != EVENT_OBJECT_HIDE, false);
             } else if event == EVENT_SYSTEM_FOREGROUND {
                 on_show(h);
             }
@@ -456,12 +496,16 @@ fn on_show(h: HWND) {
     }
     let known = with_state(|s| s.windows.contains_key(&key(h))).unwrap_or(true);
     if known {
-        refresh(h, true);
+        refresh(h, true, false);
         return;
     }
-    let tracked = inspect(h, false);
+    let mut tracked = inspect(h, false);
     let pid = tracked.pid;
     let explorer = tracked.class_name == EXPLORER_CLASS;
+    if explorer {
+        // First sight: read the folder once; later only on name changes.
+        tracked.folder = folder_of(h);
+    }
     let facts = with_state(|s| s.procs.get(&pid).cloned()).flatten();
     let facts = facts.unwrap_or_else(|| process_facts(pid));
     let class_name = tracked.class_name.clone();
@@ -511,8 +555,10 @@ fn on_destroy(h: HWND) {
     });
 }
 
-/// Re-read title, placement and (for Explorer) folder of a tracked window.
-fn refresh(h: HWND, alive_check: bool) {
+/// Re-read title and placement of a tracked window. The folder of an
+/// Explorer window (cross-process COM) is read again only when `read_folder`
+/// (its title changed), or while it is still unknown (a few tries).
+fn refresh(h: HWND, alive_check: bool, read_folder: bool) {
     // SAFETY: IsWindow accepts any value.
     if alive_check && !unsafe { IsWindow(Some(h)) }.as_bool() {
         return;
@@ -520,7 +566,15 @@ fn refresh(h: HWND, alive_check: bool) {
     let explorer = is_explorer_window(h);
     let title = window_text(h);
     let placement = placement_of(h);
-    let folder = if explorer { folder_of(h) } else { None };
+    let want_folder = explorer
+        && (read_folder
+            || with_state(|s| {
+                s.windows
+                    .get(&key(h))
+                    .is_some_and(|t| folder_retry_due(t.folder.as_deref(), t.folder_misses))
+            })
+            .unwrap_or(false));
+    let folder = if want_folder { folder_of(h) } else { None };
     with_state(|s| {
         if let Some(t) = s.windows.get_mut(&key(h)) {
             if !title.is_empty() {
@@ -529,11 +583,22 @@ fn refresh(h: HWND, alive_check: bool) {
             if let Some(p) = placement {
                 t.placement = p;
             }
-            if folder.is_some() {
-                t.folder = folder;
+            if want_folder {
+                if folder.is_some() {
+                    t.folder = folder;
+                    t.folder_misses = 0;
+                } else {
+                    t.folder_misses = t.folder_misses.saturating_add(1);
+                }
             }
         }
     });
+}
+
+/// Whether an event other than a name change should read the folder again:
+/// only while it is unknown, and only a few times.
+fn folder_retry_due(folder: Option<&str>, misses: u8) -> bool {
+    folder.is_none() && misses < FOLDER_RETRIES
 }
 
 /// Explorer windows that changed while a COM call was running.
@@ -543,12 +608,89 @@ fn process_folder_refresh() {
     }
     let todo = with_state(|s| std::mem::take(&mut s.folder_refresh)).unwrap_or_default();
     for k in todo {
-        refresh(hwnd(k), true);
+        refresh(hwnd(k), true, true);
     }
 }
 
-/// Take note of the windows that are already open.
+/// Take note of the windows that are already open, without blocking the
+/// event loop: a worker thread scans them (its own COM apartment for the
+/// Explorer folders) and a thread timer merges the plain result here.
 fn seed() {
+    let skip_own = with_state(|s| s.skip_own).unwrap_or(true);
+    let result: SeedSlot = Arc::new(Mutex::new(None));
+    let slot = Arc::clone(&result);
+    let spawned = std::thread::Builder::new()
+        .name("samtix-undo-close-seed".into())
+        .spawn(move || {
+            let found =
+                std::panic::catch_unwind(|| scan_open_windows(skip_own)).unwrap_or_default();
+            if let Ok(mut s) = slot.lock() {
+                *s = Some(found);
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::warn!("cannot scan the open windows: {e}");
+        return;
+    }
+    // SAFETY: a thread timer (no window) whose callback is dispatched by this
+    // thread's message loop; killed once the result is merged, or in `stop`.
+    let timer = unsafe { SetTimer(None, 0, SEED_POLL_MS, Some(seed_timer)) };
+    if timer == 0 {
+        tracing::warn!("SetTimer failed; windows open before start are not tracked");
+        return;
+    }
+    with_state(|s| s.seed = Some(SeedJob { timer, result }));
+}
+
+/// Whether the startup scan has not been merged yet.
+#[cfg(test)]
+fn seeding() -> bool {
+    with_state(|s| s.seed.is_some()).unwrap_or(true)
+}
+
+extern "system" fn seed_timer(_h: HWND, _msg: u32, id: usize, _time: u32) {
+    enum Poll {
+        Busy,
+        Waiting,
+        Stale,
+        Merged(usize),
+    }
+    let poll = with_state(|s| {
+        let Some(job) = s.seed.as_ref().filter(|j| j.timer == id) else {
+            return Poll::Stale;
+        };
+        let found = match job.result.lock() {
+            Ok(mut slot) => slot.take(),
+            Err(_) => Some(Vec::new()),
+        };
+        let Some(found) = found else {
+            return Poll::Waiting;
+        };
+        s.seed = None;
+        Poll::Merged(s.merge_seed(found))
+    })
+    .unwrap_or(Poll::Busy);
+    match poll {
+        Poll::Busy | Poll::Waiting => {}
+        Poll::Stale | Poll::Merged(_) => {
+            // SAFETY: the thread timer that called us, killed once.
+            unsafe {
+                let _ = KillTimer(None, id);
+            }
+            if let Poll::Merged(n) = poll {
+                tracing::debug!(
+                    seeded = n,
+                    windows = tracked_windows(),
+                    "open windows noted"
+                );
+            }
+        }
+    }
+}
+
+/// Worker thread: the app windows open now, with their process facts and
+/// Explorer folders. Plain data only; no COM object leaves this thread.
+fn scan_open_windows(skip_own: bool) -> Vec<Seeded> {
     extern "system" fn collect(h: HWND, lparam: LPARAM) -> BOOL {
         // SAFETY: `lparam` is the `&mut Vec<isize>` passed to EnumWindows
         // below, alive for the whole enumeration.
@@ -564,32 +706,69 @@ fn seed() {
             LPARAM(std::ptr::from_mut(&mut found) as isize),
         )
     };
-    let skip_own = with_state(|s| s.skip_own).unwrap_or(true);
+    // SAFETY: COM for this worker thread only; balanced below.
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     // SAFETY: plain query.
     let own = unsafe { GetCurrentProcessId() };
+    let mut pids = HashSet::new();
+    let mut out = Vec::new();
     for k in found {
         let h = hwnd(k);
         if !is_app_window(h) {
             continue;
         }
-        let t = inspect(h, true);
-        if skip_own && t.pid == own {
+        let mut pid = 0u32;
+        // SAFETY: plain query into a local.
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        // Skipped before reading the title: that would send a message to
+        // our own (possibly busy) event-loop thread.
+        if skip_own && pid == own {
             continue;
         }
-        let pid = t.pid;
-        let has = with_state(|s| s.procs.contains_key(&pid)).unwrap_or(true);
-        let facts = (!has).then(|| process_facts(pid));
-        with_state(|s| {
-            if let Some(f) = facts {
-                s.procs.insert(pid, f);
-            }
-            s.windows.insert(k, t);
+        let mut tracked = inspect(h, true);
+        if com && tracked.class_name == EXPLORER_CLASS {
+            tracked.folder = explorer_folder(h);
+        }
+        let facts = pids.insert(tracked.pid).then(|| process_facts(tracked.pid));
+        out.push(Seeded {
+            key: k,
+            tracked,
+            facts,
         });
     }
-    with_state(State::sync_explorer_hooks);
+    if com {
+        // SAFETY: balances the successful CoInitializeEx above.
+        unsafe { CoUninitialize() };
+    }
+    out
 }
 
 impl State {
+    /// Add the windows found by the startup scan; windows seen meanwhile
+    /// (their own events) and windows already gone are left alone. Returns
+    /// how many were added.
+    fn merge_seed(&mut self, found: Vec<Seeded>) -> usize {
+        let mut added = 0;
+        for Seeded {
+            key: k,
+            tracked,
+            facts,
+        } in found
+        {
+            // SAFETY: IsWindow accepts any value.
+            if self.windows.contains_key(&k) || !unsafe { IsWindow(Some(hwnd(k))) }.as_bool() {
+                continue;
+            }
+            if let Some(f) = facts {
+                self.procs.entry(tracked.pid).or_insert(f);
+            }
+            self.windows.insert(k, tracked);
+            added += 1;
+        }
+        self.sync_explorer_hooks();
+        added
+    }
+
     /// One NAMECHANGE hook per process that owns Explorer folder windows.
     fn sync_explorer_hooks(&mut self) {
         let mut pids: Vec<u32> = self
@@ -770,24 +949,21 @@ fn set_placement(h: HWND, p: &Placement) {
     }
 }
 
+/// Plain window facts; the folder of an Explorer window is left to the
+/// caller (it is a COM call, made on the right thread).
 fn inspect(h: HWND, seeded: bool) -> Tracked {
     let mut pid = 0u32;
     // SAFETY: plain query into a local.
     unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-    let class_name = class_of(h);
-    let folder = if class_name == EXPLORER_CLASS {
-        folder_of(h)
-    } else {
-        None
-    };
     Tracked {
         pid,
         title: window_text(h),
         placement: placement_of(h).unwrap_or_default(),
-        folder,
-        class_name,
+        folder: None,
+        class_name: class_of(h),
         seen_at: Instant::now(),
         seeded,
+        folder_misses: 0,
     }
 }
 
@@ -1170,6 +1346,66 @@ mod tests {
         }
     }
 
+    /// Pump until the startup scan is merged.
+    fn wait_for_seed() {
+        for _ in 0..400 {
+            if !seeding() {
+                return;
+            }
+            pump(25);
+        }
+        panic!("startup scan not merged");
+    }
+
+    #[test]
+    fn folder_is_retried_only_while_unknown() {
+        assert!(folder_retry_due(None, 0));
+        assert!(folder_retry_due(None, FOLDER_RETRIES - 1));
+        assert!(!folder_retry_due(None, FOLDER_RETRIES), "gives up");
+        assert!(!folder_retry_due(Some(r"C:\Windows"), 0), "cached");
+    }
+
+    /// The startup scan runs off this thread and finds a window of this
+    /// process (title read through this thread's pump), with plain data.
+    #[test]
+    fn startup_scan_runs_on_a_worker() {
+        let h = test_window("samtix seed scan test");
+        let worker = std::thread::spawn(|| scan_open_windows(false));
+        while !worker.is_finished() {
+            pump(10);
+        }
+        let found = worker.join().expect("scan");
+        // SAFETY: destroying our own test window.
+        unsafe {
+            let _ = DestroyWindow(h);
+        }
+        let ours = found
+            .iter()
+            .find(|s| s.key == key(h))
+            .expect("our window was scanned");
+        assert_eq!(ours.tracked.title, "samtix seed scan test");
+        assert!(ours.tracked.seeded);
+        // SAFETY: plain query.
+        assert_eq!(ours.tracked.pid, unsafe { GetCurrentProcessId() });
+        // Facts once per process.
+        let pid = ours.tracked.pid;
+        assert_eq!(
+            found
+                .iter()
+                .filter(|s| s.tracked.pid == pid && s.facts.is_some())
+                .count(),
+            1
+        );
+        // Merging skips windows that are gone (ours is destroyed by now).
+        // Only this process's windows: no Explorer hook gets installed.
+        let mut state = State::default();
+        let own: Vec<Seeded> = found.into_iter().filter(|s| s.tracked.pid == pid).collect();
+        let n = state.merge_seed(own);
+        assert_eq!(n, state.windows.len());
+        assert!(!state.windows.contains_key(&key(h)));
+        assert!(state.explorer_hooks.is_empty());
+    }
+
     #[test]
     fn monitors_and_helpers() {
         let m = monitors();
@@ -1209,7 +1445,7 @@ mod tests {
         unsafe {
             SetWindowPos(h, None, 260, 210, 600, 380, SWP_NOACTIVATE | SWP_NOZORDER).expect("move");
         }
-        refresh(h, true);
+        refresh(h, true, false);
         let expected = placement_of(h).expect("placement");
         // SAFETY: destroying our own test window.
         unsafe { DestroyWindow(h).expect("destroy") };
@@ -1311,6 +1547,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("samtix-undo-close-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
         start_with(false).expect("start");
+        wait_for_seed();
         // Windows that existed before: never close these (Explorer may open
         // the folder as a tab of a window the user already has).
         let before: std::collections::HashSet<isize> =
@@ -1352,7 +1589,7 @@ mod tests {
             })
             .unwrap_or_default();
             for k in explorer {
-                refresh(hwnd(k), true);
+                refresh(hwnd(k), true, true);
             }
         }
         let k = found.expect("our Explorer window is tracked with its folder");

@@ -4,7 +4,7 @@
 //! Windows notification and remembers where the window was.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use samtix_core::i18n::Localizer;
@@ -16,11 +16,13 @@ use samtix_utilities_core::timer::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, WebviewWindow, WindowEvent};
 
 use crate::common::{Common, Config};
 
 pub const LABEL: &str = "timers";
+/// Display refresh while a timer runs. While none runs the ticker thread
+/// sleeps until one is started (no wake-ups at all).
 const TICK: Duration = Duration::from_millis(200);
 /// Window sizes (logical pixels).
 pub const NORMAL_SIZE: (f64, f64) = (340.0, 236.0);
@@ -78,10 +80,15 @@ struct Inner {
     compact: bool,
     click_through: bool,
     position: Option<(i32, i32)>,
+    /// Id of the ticker thread that should be running; a thread whose id
+    /// no longer matches ends.
+    ticker: u64,
 }
 
 pub struct TimerState {
     inner: Mutex<Inner>,
+    /// Signalled when a timer starts or the ticker should end.
+    wake: Condvar,
     base: Instant,
     config_dir: PathBuf,
 }
@@ -101,7 +108,9 @@ impl TimerState {
                 compact: false,
                 click_through: false,
                 position: load_position(&cfg.dir),
+                ticker: 0,
             }),
+            wake: Condvar::new(),
             base: Instant::now(),
             config_dir: cfg.dir.clone(),
         }
@@ -150,6 +159,34 @@ impl TimerState {
         }
     }
 
+    /// A new ticker takes over; an older one still waiting ends.
+    fn new_ticker(&self) -> u64 {
+        let mut i = self.lock();
+        i.ticker += 1;
+        self.wake.notify_all();
+        i.ticker
+    }
+
+    /// End the ticker (its window is gone).
+    fn stop_ticker(&self) {
+        self.lock().ticker += 1;
+        self.wake.notify_all();
+    }
+
+    /// Block until a timer runs. `false` when ticker `id` should end.
+    fn wait_running(&self, id: u64) -> bool {
+        let mut i = self.lock();
+        loop {
+            if i.ticker != id {
+                return false;
+            }
+            if i.timer.is_running() {
+                return true;
+            }
+            i = self.wake.wait(i).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
     pub fn compact(&self) -> bool {
         self.lock().compact
     }
@@ -194,6 +231,9 @@ impl TimerState {
                 let _ = i.timer.skip(now);
             }
             Command::Add(ms) => i.timer.add(ms),
+        }
+        if i.timer.is_running() {
+            self.wake.notify_all();
         }
         let digits = Self::digits(&i);
         i.timer.snapshot(now, digits)
@@ -250,9 +290,23 @@ fn load_position(dir: &Path) -> Option<(i32, i32)> {
 }
 
 /// Keep the timer running while the window exists; the thread ends with it.
+/// It ticks only while a timer runs and otherwise waits for one to start.
 pub fn spawn_ticker(app: AppHandle) {
+    let Some(w) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let id = app.state::<TimerState>().new_ticker();
+    let handle = app.clone();
+    w.on_window_event(move |e| {
+        if matches!(e, WindowEvent::Destroyed) {
+            handle.state::<TimerState>().stop_ticker();
+        }
+    });
     std::thread::spawn(move || {
         loop {
+            if !app.state::<TimerState>().wait_running(id) {
+                break;
+            }
             std::thread::sleep(TICK);
             let Some(w) = app.get_webview_window(LABEL) else {
                 break;
@@ -419,7 +473,40 @@ mod tests {
             compact: false,
             click_through: false,
             position: None,
+            ticker: 0,
         }
+    }
+
+    #[test]
+    fn ticker_sleeps_until_a_timer_runs() {
+        let d = tempfile::tempdir().expect("tempdir");
+        let st = std::sync::Arc::new(TimerState::new(&Config {
+            dir: d.path().to_owned(),
+        }));
+        let id = st.new_ticker();
+        let waiter = {
+            let st = std::sync::Arc::clone(&st);
+            std::thread::spawn(move || st.wait_running(id))
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!waiter.is_finished(), "nothing runs: it waits");
+        st.apply(Command::Countdown(60_000));
+        assert!(waiter.join().expect("join"), "a started timer wakes it");
+        // Paused: waits again; the window closing ends it.
+        st.apply(Command::Toggle);
+        let waiter = {
+            let st = std::sync::Arc::clone(&st);
+            std::thread::spawn(move || st.wait_running(id))
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!waiter.is_finished());
+        st.stop_ticker();
+        assert!(!waiter.join().expect("join"), "ends with the window");
+        // A newer ticker replaces an older one.
+        let old = st.new_ticker();
+        let new = st.new_ticker();
+        st.apply(Command::Stopwatch);
+        assert!(!st.wait_running(old) && st.wait_running(new));
     }
 
     #[test]
