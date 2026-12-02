@@ -14,7 +14,10 @@
 //! that has it open (`GetOpenClipboardWindow`). If it is Explorer and an
 //! Explorer folder or the desktop has the focus, the file format follows the
 //! "when pasting in a folder" setting (asking with a small dialog if needed);
-//! any other program gets the default format silently. The file is written to
+//! any other program gets the default format silently. Explorer also reads
+//! the file list on its own (a folder window opening): when the dialog would
+//! be needed but no paste gesture is seen, the request is left unrendered so
+//! the real paste asks again. The file is written to
 //! `%TEMP%\Samtix\Screenshots` (or the already saved file is reused) and
 //! Explorer copies it into the target folder.
 //!
@@ -28,7 +31,10 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use ::windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, WPARAM};
+use ::windows::Win32::Foundation::{
+    GetLastError, GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, SetLastError, WIN32_ERROR,
+    WPARAM,
+};
 use ::windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardOwner, GetOpenClipboardWindow, OpenClipboard,
     RegisterClipboardFormatW, SetClipboardData,
@@ -70,7 +76,12 @@ thread_local! {
     static HWND_NOW: Cell<isize> = const { Cell::new(0) };
     /// Set while this thread empties the clipboard itself.
     static REPLACING: Cell<bool> = const { Cell::new(false) };
+    /// Set while the format dialog is open.
+    static ASKING: Cell<bool> = const { Cell::new(false) };
 }
+
+/// Input this recent (ms) counts as the click that asked for the paste.
+const PASTE_INPUT_MS: u32 = 500;
 
 fn png_format() -> u32 {
     // SAFETY: registering (or looking up) a named format with a static name.
@@ -111,6 +122,22 @@ fn put(format: u32, bytes: &[u8]) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Offer `format` for delayed rendering (the clipboard must be open).
+/// With NULL data `SetClipboardData` returns NULL even on success, so only
+/// a fresh last-error code means it failed.
+fn announce(format: u32) -> Result<()> {
+    // SAFETY: NULL data = delayed rendering; WM_RENDERFORMAT follows. The
+    // last error is cleared first so a stale code is not read as failure.
+    unsafe {
+        SetLastError(WIN32_ERROR(0));
+        match SetClipboardData(format, None) {
+            Ok(_) => Ok(()),
+            Err(_) if GetLastError() == WIN32_ERROR(0) => Ok(()),
+            Err(e) => Err(os_err(e)),
+        }
+    }
 }
 
 /// Closes the clipboard when dropped.
@@ -187,13 +214,10 @@ pub fn set_clipboard(data: ClipboardImage) -> Result<()> {
             let _open = open(hwnd)?;
             // SAFETY: the clipboard is open by this thread (`_open`).
             unsafe { EmptyClipboard() }.map_err(os_err)?;
-            // SAFETY: NULL data = delayed rendering; WM_RENDERFORMAT follows.
-            unsafe {
-                SetClipboardData(png_format(), None).map_err(os_err)?;
-                SetClipboardData(CF_DIB, None).map_err(os_err)?;
-                if offer_file {
-                    SetClipboardData(CF_HDROP, None).map_err(os_err)?;
-                }
+            announce(png_format())?;
+            announce(CF_DIB)?;
+            if offer_file {
+                announce(CF_HDROP)?;
             }
             if offer_file {
                 put(drop_effect_format(), &DROPEFFECT_COPY.to_le_bytes())?;
@@ -303,7 +327,35 @@ fn requester() -> (Option<String>, Option<String>) {
     (exe, class)
 }
 
+/// Whether the user is pasting right now: Ctrl is held (Ctrl+V) or there
+/// was input a moment ago (a Paste menu item or button). Explorer also reads
+/// the file list on its own, e.g. when a folder window opens; those reads
+/// must not pop the format dialog.
+fn paste_gesture() -> bool {
+    use ::windows::Win32::System::SystemInformation::GetTickCount;
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_CONTROL,
+    };
+    // SAFETY: plain state queries into a local struct sized for the call.
+    unsafe {
+        if GetAsyncKeyState(i32::from(VK_CONTROL.0)) < 0 {
+            return true;
+        }
+        let mut info = LASTINPUTINFO {
+            cbSize: size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        GetLastInputInfo(&mut info).as_bool()
+            && GetTickCount().wrapping_sub(info.dwTime) <= PASTE_INPUT_MS
+    }
+}
+
 fn render_file() -> Result<()> {
+    // A second request while the dialog is open (Explorer retrying): leave
+    // it unrendered; the answer is given to the first one.
+    if ASKING.with(Cell::get) {
+        return Ok(());
+    }
     let (exe, class) = requester();
     let folder = is_folder_paste(exe.as_deref(), class.as_deref());
     tracing::info!(
@@ -331,7 +383,15 @@ fn render_file() -> Result<()> {
         match policy {
             FolderPaste::Always(f) => f,
             FolderPaste::Ask => {
-                let Some((f, remember)) = card::ask(&ask, primary, rtl) else {
+                if !paste_gesture() {
+                    // Left unrendered, so the real paste asks for it again.
+                    tracing::debug!("file list read without a paste; not rendered");
+                    return Ok(());
+                }
+                ASKING.with(|a| a.set(true));
+                let asked = card::ask(&ask, primary, rtl);
+                ASKING.with(|a| a.set(false));
+                let Some((f, remember)) = asked else {
                     tracing::info!("screenshot paste cancelled");
                     return Ok(());
                 };

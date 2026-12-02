@@ -510,18 +510,30 @@ mod tests {
     }
 
     /// Paste into an Explorer window showing a new, empty temp folder (never
-    /// the real desktop): the format dialog appears, "JPEG" is chosen, and
-    /// Explorer creates the image file in that folder.
+    /// the real desktop) with a real Ctrl+V: the format dialog appears,
+    /// "JPEG" is chosen, and Explorer creates the image file in that folder.
+    /// Explorer's own reads when the folder opens must create nothing.
     #[test]
     #[ignore = "needs an interactive desktop; opens File Explorer"]
     fn screenshot_paste_into_folder_live() {
         use ::windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+        use ::windows::Win32::UI::Input::KeyboardAndMouse::{
+            INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
+            SendInput, VIRTUAL_KEY, VK_CONTROL,
+        };
         use ::windows::Win32::UI::WindowsAndMessaging::{
             FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, WM_CHAR, WM_CLOSE,
-            WM_COMMAND,
         };
-        /// Explorer's Edit > Paste command.
-        const PASTE: usize = 0x701A;
+        let key = |vk: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: vk,
+                    dwFlags: flags,
+                    ..Default::default()
+                },
+            },
+        };
 
         let name = format!("samtix-paste-test-{}", std::process::id());
         let dir = std::env::temp_dir().join(&name);
@@ -578,10 +590,15 @@ mod tests {
             cleanup(Some(explorer));
             panic!("could not bring the test folder to the front; nothing was pasted");
         }
-        let Some(view) = find_child(explorer, "SHELLDLL_DefView") else {
+        if find_child(explorer, "SHELLDLL_DefView").is_none() {
             cleanup(Some(explorer));
             panic!("no folder view");
-        };
+        }
+        // Opening the folder may already have made Explorer read the file
+        // list; that must not have created anything.
+        let early: Vec<_> = std::fs::read_dir(&dir)
+            .map(|d| d.flatten().map(|e| e.file_name()).collect())
+            .unwrap_or_default();
 
         // Answer the dialog with "J" (JPEG) once it shows up.
         let answer = std::thread::spawn(|| {
@@ -598,8 +615,17 @@ mod tests {
             }
             false
         });
-        // SAFETY: Explorer's own Paste command, sent to the test folder view.
-        let _ = unsafe { PostMessageW(Some(view), WM_COMMAND, WPARAM(PASTE), LPARAM(0)) };
+        // A real Ctrl+V into the test folder, which is in front.
+        let v = VIRTUAL_KEY(u16::from(b'V'));
+        let none = KEYBD_EVENT_FLAGS(0);
+        let inputs = [
+            key(VK_CONTROL, none),
+            key(v, none),
+            key(v, KEYEVENTF_KEYUP),
+            key(VK_CONTROL, KEYEVENTF_KEYUP),
+        ];
+        // SAFETY: a fully initialized INPUT array of the stated element size.
+        let _ = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
 
         let want = dir.join(format!("{name}.jpg"));
         let end = Instant::now() + Duration::from_secs(20);
@@ -613,7 +639,11 @@ mod tests {
             .map(|d| d.flatten().map(|e| e.file_name()).collect())
             .unwrap_or_default();
         cleanup(Some(explorer));
-        assert!(asked, "the format dialog appeared");
+        assert!(early.is_empty(), "nothing before the paste: {early:?}");
+        assert!(
+            asked,
+            "the format dialog appeared; folder holds {entries:?}"
+        );
         assert_eq!(
             bytes,
             Some(fake_bytes(ImageFormat::Jpeg)),
