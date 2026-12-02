@@ -96,6 +96,12 @@ fn uninstall() -> anyhow::Result<()> {
         tracing::error!("uninstall: cannot remove autostart: {e}");
         result = Err(e.into());
     }
+    // The Windows 11 menu package first: removing it also brings back the
+    // classic verbs, which the next steps then delete.
+    if let Err(e) = samtix_platform::shell_menu::modern_menu::remove() {
+        tracing::error!("uninstall: cannot remove the Windows 11 menu: {e}");
+        result = Err(e.into());
+    }
     // Both entries: "Rename with Samtix" and "Create folders here…".
     let none = samtix_module_rename::context_menu::Wanted::NONE;
     if let Err(e) = samtix_module_rename::context_menu::apply(none, "en") {

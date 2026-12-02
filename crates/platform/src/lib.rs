@@ -131,6 +131,19 @@ pub trait Autostart {
     fn set_autostart(&mut self, enabled: bool) -> Result<()>;
 }
 
+/// The Samtix submenu in the Windows 11 File Explorer menu
+/// ([`shell_menu::modern_menu`]).
+pub trait ExplorerMenu {
+    /// Bring the menu in line with `want` in the background (it talks to the
+    /// deployment service and can take seconds); `report` gets the outcome
+    /// on that background thread.
+    fn sync_explorer_menu(
+        &mut self,
+        want: bool,
+        report: Box<dyn FnOnce(shell_menu::modern_menu::Status) + Send>,
+    );
+}
+
 /// Event loop of the runner. Platform events, hotkeys, tray clicks and
 /// messages posted through [`EventProxy`] all arrive in `handler`.
 pub trait EventLoop: Sized {

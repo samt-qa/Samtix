@@ -187,3 +187,18 @@ impl Overlay for NativePlatform {
         Err(PlatformError::Unsupported)
     }
 }
+
+impl crate::ExplorerMenu for NativePlatform {
+    fn sync_explorer_menu(
+        &mut self,
+        want: bool,
+        report: Box<dyn FnOnce(crate::shell_menu::modern_menu::Status) + Send>,
+    ) {
+        use crate::shell_menu::modern_menu::Status;
+        report(if want {
+            Status::Unavailable("Windows 11 only".into())
+        } else {
+            Status::Off
+        });
+    }
+}

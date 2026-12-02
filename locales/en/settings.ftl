@@ -29,6 +29,13 @@ run-elevated-hint = Lets shortcuts and pinning work on programs that run as admi
 elevated-now = Running as administrator now
 not-elevated-now = Not running as administrator now
 
+group-explorer = File Explorer
+windows11-menu = Samtix in the Windows 11 right-click menu
+windows11-menu-hint = Shows one "Samtix" entry with the tools inside it in the short menu, instead of separate entries under "Show more options". Turn off to keep the classic entries. Each tool's own menu switch still applies.
+windows11-menu-pending = Setting up…
+windows11-menu-active = Showing in the menu
+windows11-menu-unavailable = Not available on this PC: this build is not signed and Developer Mode is off. The classic entries are used.
+
 group-backup = Backup and restore
 config-folder = Settings folder
 config-folder-open = Open folder

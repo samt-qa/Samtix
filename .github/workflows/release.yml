@@ -54,9 +54,90 @@ jobs:
           npm --prefix apps/settings run build
           cargo test --workspace --locked
 
+      - name: Build
+        shell: pwsh
+        run: |
+          cargo build --release --locked
+          # The publisher must equal the signing certificate's subject
+          # (repository variable SIGNPATH_PUBLISHER, see docs/signing.md).
+          $publisher = '${{ vars.SIGNPATH_PUBLISHER }}'
+          if (-not $publisher) { $publisher = 'CN=Samtix' }
+          ./scripts/build-shell-package.ps1 -OutDir target/release -Publisher $publisher
+
+      # ----- Code signing (SignPath Foundation). Skipped until the repository
+      # variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN
+      # exist; unsigned releases keep the classic Explorer menu (the Windows 11
+      # menu then needs Developer Mode). See docs/signing.md.
+      - name: Collect files to sign
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force target/to-sign | Out-Null
+          Copy-Item target/release/samtix.exe, target/release/samtix-settings.exe,
+            target/release/samtix-rename.exe, target/release/samtix-utilities.exe,
+            target/release/samtix_shell.dll, target/release/samtix-shell.msix target/to-sign/
+
+      - name: Upload files to sign
+        id: unsigned
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-binaries
+          path: target/to-sign/
+          if-no-files-found: error
+
+      - name: Sign binaries (SignPath)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: samtix
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY || 'release-signing' }}
+          artifact-configuration-slug: binaries
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: target/signed
+
+      - name: Use the signed binaries
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          Copy-Item target/signed/* target/release/ -Force
+          "SAMTIX_SIGNED_MSIX=1" >> $env:GITHUB_ENV
+
       - name: Package
         shell: pwsh
-        run: ./scripts/package.ps1
+        run: ./scripts/package.ps1 -SkipBuild
+
+      - name: Upload installer to sign
+        id: unsigned-setup
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          path: target/package/Samtix-*-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Sign installer (SignPath)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: samtix
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: target/signed-setup
+
+      - name: Use the signed installer
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          Copy-Item target/signed-setup/* target/package/ -Force
+          ./scripts/package.ps1 -RefreshChecksums
 
       - uses: actions/upload-artifact@v7
         with:

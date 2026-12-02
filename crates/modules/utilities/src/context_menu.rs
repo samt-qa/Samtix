@@ -42,6 +42,7 @@ pub fn verb(language: &str) -> Option<ShellVerb> {
         label: Localizer::new(language).t("dm-shell-verb"),
         exe: ui_exe()?,
         args: launch_args(Page::DiskMap, None),
+        multi_select: false,
     })
 }
 

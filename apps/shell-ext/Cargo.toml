@@ -1,0 +1,20 @@
+[package]
+name = "samtix-shell"
+description = "Samtix entry in the Windows 11 File Explorer context menu (COM DLL)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "samtix_shell"
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+samtix-platform = { workspace = true, features = ["shell-ext"] }
+
+[lints]
+workspace = true

@@ -35,6 +35,8 @@ export interface GeneralSettings {
   theme: Theme;
   run_at_startup: boolean;
   run_elevated: boolean;
+  /** Windows 11: the "Samtix" submenu in File Explorer's short menu. */
+  windows11_menu: boolean;
   modules: Record<string, boolean>;
 }
 
@@ -51,6 +53,8 @@ export interface RunnerInfo {
   language: string;
   active_modules: string[];
   hotkey_conflicts: Record<string, string[]>;
+  /** Outcome of registering the Windows 11 menu package. */
+  explorer_menu?: { state: "pending" | "active" | "off" | "unavailable"; detail?: string };
 }
 
 export interface RuntimeState {
@@ -368,6 +372,7 @@ function mockBridge(): Bridge {
           theme: "system",
           run_at_startup: false,
           run_elevated: false,
+          windows11_menu: true,
           modules: {},
         },
         modules: {},
@@ -391,6 +396,7 @@ function mockBridge(): Bridge {
         (data.modules.color_picker?.hotkey ?? "Win+Shift+C") === "Win+Shift+C"
           ? { color_picker: ["Win+Shift+C"] }
           : {},
+      explorer_menu: data.general.windows11_menu === false ? { state: "off" } : { state: "active" },
     },
   });
   const state = (): AppState => ({

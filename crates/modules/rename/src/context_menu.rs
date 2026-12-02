@@ -90,6 +90,7 @@ fn register(
         label: Localizer::new(language).t(label_id),
         exe,
         args,
+        multi_select: key == VERB_KEY,
     };
     shell_menu::register_for(&verb, targets)
 }

@@ -16,12 +16,18 @@
 .PARAMETER SkipBuild
   Package the binaries already in target\release (no npm/cargo build).
 
+.PARAMETER RefreshChecksums
+  Recompute SHA256SUMS.txt and the winget manifests only (after signing).
+
 .EXAMPLE
   pwsh scripts/package.ps1
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    # Only redo SHA256SUMS.txt and the winget manifests from the files in
+    # target\package (after the release pipeline signed the installer).
+    [switch]$RefreshChecksums
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +42,36 @@ $m = [regex]::Match($cargo, '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"
 if (-not $m.Success) { throw 'version not found in [workspace.package] of Cargo.toml' }
 $version = $m.Groups[1].Value
 Write-Host "Samtix $version" -ForegroundColor Cyan
+
+# --- checksums and winget manifests (also after signing the installer) -----
+function Write-ReleaseIndex {
+    $setup = Join-Path $out "Samtix-$version-x64-setup.exe"
+    $zip = Join-Path $out "Samtix-$version-x64-portable.zip"
+    $sums = foreach ($f in @($setup, $zip)) {
+        $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$h  $(Split-Path $f -Leaf)"
+    }
+    $sums | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+
+    # --- winget manifests ------------------------------------------------------
+    $setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToUpperInvariant()
+    $wingetOut = Join-Path $out "winget\$version"
+    New-Item -ItemType Directory -Force $wingetOut | Out-Null
+    foreach ($t in Get-ChildItem 'packaging\winget\*.yaml') {
+        $text = (Get-Content $t.FullName -Raw -Encoding utf8).
+            Replace('{{VERSION}}', $version).
+            Replace('{{SHA256}}', $setupHash).
+            Replace('{{RELEASE_DATE}}', (Get-Date -Format 'yyyy-MM-dd'))
+        [IO.File]::WriteAllText((Join-Path $wingetOut $t.Name), $text, [Text.UTF8Encoding]::new($false))
+    }
+}
+
+if ($RefreshChecksums) {
+    $out = Join-Path $root 'target\package'
+    Write-ReleaseIndex
+    Write-Host 'Checksums and winget manifests updated.' -ForegroundColor Green
+    return
+}
 
 # --- tools -----------------------------------------------------------------
 function Find-Iscc {
@@ -79,6 +115,16 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 
 foreach ($e in $exes) { Copy-Item (Join-Path $bin $e) $stage }
+# Windows 11 menu: handler DLL, loose package (Developer Mode) and, when the
+# release pipeline signed it, samtix-shell.msix. See docs/signing.md.
+if (-not (Test-Path (Join-Path $bin 'shell\AppxManifest.xml'))) {
+    Invoke-Checked 'Explorer menu package' { & (Join-Path $PSScriptRoot 'build-shell-package.ps1') -OutDir 'target/release'; $global:LASTEXITCODE = 0 }
+}
+Copy-Item (Join-Path $bin 'samtix_shell.dll') $stage
+Copy-Item (Join-Path $bin 'shell') (Join-Path $stage 'shell') -Recurse
+if ($env:SAMTIX_SIGNED_MSIX -eq '1') {
+    Copy-Item (Join-Path $bin 'samtix-shell.msix') $stage
+}
 Copy-Item LICENSE (Join-Path $stage 'LICENSE.txt')
 Copy-Item NOTICE (Join-Path $stage 'NOTICE.txt')
 
@@ -103,24 +149,7 @@ Run samtix.exe to start. https://github.com/samt-qa/Samtix
 $zip = Join-Path $out "Samtix-$version-x64-portable.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
 
-# --- checksums -------------------------------------------------------------
-$sums = foreach ($f in @($setup, $zip)) {
-    $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$h  $(Split-Path $f -Leaf)"
-}
-$sums | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
-
-# --- winget manifests ------------------------------------------------------
-$setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToUpperInvariant()
-$wingetOut = Join-Path $out "winget\$version"
-New-Item -ItemType Directory -Force $wingetOut | Out-Null
-foreach ($t in Get-ChildItem 'packaging\winget\*.yaml') {
-    $text = (Get-Content $t.FullName -Raw -Encoding utf8).
-        Replace('{{VERSION}}', $version).
-        Replace('{{SHA256}}', $setupHash).
-        Replace('{{RELEASE_DATE}}', (Get-Date -Format 'yyyy-MM-dd'))
-    [IO.File]::WriteAllText((Join-Path $wingetOut $t.Name), $text, [Text.UTF8Encoding]::new($false))
-}
+Write-ReleaseIndex
 
 Remove-Item (Join-Path $out 'stage') -Recurse -Force
 

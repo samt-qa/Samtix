@@ -63,6 +63,9 @@ pub struct GeneralSettings {
     pub theme: Theme,
     pub run_at_startup: bool,
     pub run_elevated: bool,
+    /// Windows 11: show the "Samtix" submenu in File Explorer's short menu
+    /// (instead of separate entries under "Show more options").
+    pub windows11_menu: bool,
     /// Module id → enabled.
     pub modules: BTreeMap<String, bool>,
 }
@@ -75,6 +78,7 @@ impl Default for GeneralSettings {
             theme: Theme::System,
             run_at_startup: false,
             run_elevated: false,
+            windows11_menu: true,
             modules: BTreeMap::new(),
         }
     }

@@ -67,6 +67,7 @@ export function GeneralPage() {
   };
 
   const elevatedNow = runtime.runner?.elevated;
+  const menuState = runtime.runner?.explorer_menu?.state;
 
   return (
     <div className="page">
@@ -125,6 +126,30 @@ export function GeneralPage() {
           onChange={(run_elevated) => updateGeneral({ run_elevated })}
         />
       </Group>
+
+      {state.os === "windows" && (
+        <Group title={l10n.getString("group-explorer")}>
+          <SwitchRow
+            label={l10n.getString("windows11-menu")}
+            hint={
+              <>
+                {l10n.getString("windows11-menu-hint")}
+                {general.windows11_menu && menuState && menuState !== "off" && (
+                  <span
+                    className="badge"
+                    data-on={menuState === "active"}
+                    title={runtime.runner?.explorer_menu?.detail}
+                  >
+                    {l10n.getString(`windows11-menu-${menuState}`)}
+                  </span>
+                )}
+              </>
+            }
+            checked={general.windows11_menu !== false}
+            onChange={(windows11_menu) => updateGeneral({ windows11_menu })}
+          />
+        </Group>
+      )}
 
       <Group title={l10n.getString("group-backup")}>
         <Row

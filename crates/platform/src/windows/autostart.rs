@@ -9,8 +9,10 @@ use ::windows::Win32::System::Registry::{
 };
 use ::windows::core::{HSTRING, w};
 
+use std::path::Path;
+
 use super::event_loop::NativePlatform;
-use crate::{Autostart, PlatformError, Result};
+use crate::{Autostart, ExplorerMenu, PlatformError, Result};
 
 const RUN_KEY: ::windows::core::PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 
@@ -80,5 +82,31 @@ impl Autostart for NativePlatform {
             )
         };
         check(e)
+    }
+}
+
+impl ExplorerMenu for NativePlatform {
+    fn sync_explorer_menu(
+        &mut self,
+        want: bool,
+        report: Box<dyn FnOnce(crate::shell_menu::modern_menu::Status) + Send>,
+    ) {
+        use crate::shell_menu::modern_menu::{self, Status};
+        let dir = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(Path::to_path_buf));
+        let spawned = std::thread::Builder::new()
+            .name("explorer-menu".into())
+            .spawn(move || {
+                let status = match dir {
+                    Some(dir) => modern_menu::sync(want, &dir)
+                        .unwrap_or_else(|e| Status::Unavailable(e.to_string())),
+                    None => Status::Unavailable("cannot locate the Samtix folder".into()),
+                };
+                report(status);
+            });
+        if let Err(e) = spawned {
+            tracing::error!("cannot start the Explorer menu thread: {e}");
+        }
     }
 }

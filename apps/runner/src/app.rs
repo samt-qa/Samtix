@@ -8,21 +8,26 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use samtix_core::hotkey::Hotkey;
 use samtix_core::i18n::{Direction, Localizer};
 use samtix_core::ipc::IpcMessage;
 use samtix_core::module::{Module, ModuleContext};
 use samtix_core::settings::{GeneralSettings, SettingsError, SettingsStore, write_json_atomic};
+use samtix_platform::shell_menu::modern_menu::Status as MenuStatus;
 use samtix_platform::{
-    Autostart, Event, Flow, HotkeyId, Hotkeys, Menu, MenuId, Notifier, NotifyKind, PlatformError,
-    Tray,
+    Autostart, Event, ExplorerMenu, Flow, HotkeyId, Hotkeys, Menu, MenuId, Notifier, NotifyKind,
+    PlatformError, Tray,
 };
 use serde_json::{Value, json};
 
 /// Everything the runner needs from the OS.
-pub trait RunnerPlatform: Hotkeys + Tray + Notifier + Autostart {}
-impl<T: Hotkeys + Tray + Notifier + Autostart> RunnerPlatform for T {}
+pub trait RunnerPlatform: Hotkeys + Tray + Notifier + Autostart + ExplorerMenu {}
+impl<T: Hotkeys + Tray + Notifier + Autostart + ExplorerMenu> RunnerPlatform for T {}
+
+/// Written for the settings window: what the runner is doing right now.
+const RUNTIME_FILE: &str = "runtime_state.json";
 
 const MENU_OPEN_SETTINGS: MenuId = MenuId(1);
 const MENU_EXIT: MenuId = MenuId(2);
@@ -74,6 +79,9 @@ pub struct App {
     /// Tray tool entries of the current menu: (slot, action), indexed by
     /// `MenuId - MENU_ACTION_BASE`.
     tray: Vec<(usize, &'static str)>,
+    /// Last outcome of the Windows 11 menu sync, for `runtime_state.json`
+    /// (`{"state": "pending"|"active"|"off"|"unavailable", "detail": ...}`).
+    explorer_menu: Arc<Mutex<Value>>,
 }
 
 impl App {
@@ -111,6 +119,7 @@ impl App {
             slots,
             next_hotkey: 1,
             tray: Vec::new(),
+            explorer_menu: Arc::new(Mutex::new(json!({"state": "pending"}))),
         }
     }
 
@@ -128,6 +137,7 @@ impl App {
             }
         }
         self.sync_autostart(p);
+        self.sync_explorer_menu(p);
         self.refresh_tray(p);
         self.write_state();
     }
@@ -341,6 +351,9 @@ impl App {
         if old.run_at_startup != self.general.run_at_startup {
             self.sync_autostart(p);
         }
+        if old.windows11_menu != self.general.windows11_menu {
+            self.sync_explorer_menu(p);
+        }
         if old.run_elevated != self.general.run_elevated {
             tracing::info!(
                 "run_elevated -> {} (applies on next start)",
@@ -424,6 +437,43 @@ impl App {
             Err(PlatformError::Unsupported) => {}
             Err(e) => tracing::error!("cannot read autostart state: {e}"),
         }
+    }
+
+    /// Register or remove the Windows 11 menu package in the background and
+    /// record the outcome in `runtime_state.json` when it is known.
+    fn sync_explorer_menu<P: RunnerPlatform>(&mut self, p: &mut P) {
+        let want = self.general.windows11_menu;
+        if let Ok(mut s) = self.explorer_menu.lock() {
+            *s = json!({"state": "pending"});
+        }
+        let shared = Arc::clone(&self.explorer_menu);
+        let path = self.store.dir().join(RUNTIME_FILE);
+        p.sync_explorer_menu(
+            want,
+            Box::new(move |status| {
+                let value = match status {
+                    MenuStatus::Active => json!({"state": "active"}),
+                    MenuStatus::Off => json!({"state": "off"}),
+                    MenuStatus::Unavailable(why) => {
+                        tracing::warn!("Windows 11 menu not available: {why}");
+                        json!({"state": "unavailable", "detail": why})
+                    }
+                };
+                tracing::info!("Windows 11 menu: {value}");
+                let Ok(mut s) = shared.lock() else { return };
+                *s = value.clone();
+                // Patch the file the UI reads; the lock orders this against
+                // `write_state` on the UI thread.
+                if let Ok(text) = std::fs::read_to_string(&path)
+                    && let Ok(mut doc) = serde_json::from_str::<Value>(&text)
+                {
+                    doc["explorer_menu"] = value;
+                    if let Err(e) = write_json_atomic(&path, &doc) {
+                        tracing::warn!("cannot write runtime state: {e}");
+                    }
+                }
+            }),
+        );
     }
 
     fn refresh_tray<P: RunnerPlatform>(&mut self, p: &mut P) {
@@ -524,14 +574,18 @@ impl App {
             .filter(|s| s.active)
             .map(|s| s.module.id())
             .collect();
+        let Ok(menu) = self.explorer_menu.lock() else {
+            return;
+        };
         let state = json!({
             "pid": std::process::id(),
             "elevated": samtix_platform::is_elevated(),
             "language": self.loc.language(),
             "active_modules": active,
             "hotkey_conflicts": conflicts,
+            "explorer_menu": *menu,
         });
-        let path: PathBuf = self.store.dir().join("runtime_state.json");
+        let path: PathBuf = self.store.dir().join(RUNTIME_FILE);
         if let Err(e) = write_json_atomic(&path, &state) {
             tracing::warn!("cannot write runtime state: {e}");
         }
@@ -569,6 +623,7 @@ mod tests {
         notifications: Vec<String>,
         menu: Option<Menu>,
         autostart: bool,
+        explorer_menu: Vec<bool>,
     }
 
     impl Hotkeys for FakePlatform {
@@ -606,6 +661,16 @@ mod tests {
         fn set_autostart(&mut self, e: bool) -> samtix_platform::Result<()> {
             self.autostart = e;
             Ok(())
+        }
+    }
+    impl ExplorerMenu for FakePlatform {
+        fn sync_explorer_menu(&mut self, want: bool, report: Box<dyn FnOnce(MenuStatus) + Send>) {
+            self.explorer_menu.push(want);
+            report(if want {
+                MenuStatus::Active
+            } else {
+                MenuStatus::Off
+            });
         }
     }
 

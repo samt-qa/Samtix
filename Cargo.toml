@@ -24,6 +24,7 @@ members = [
     "apps/settings/src-tauri",
     "apps/rename-ui",
     "apps/utilities-ui",
+    "apps/shell-ext",
 ]
 
 [workspace.package]

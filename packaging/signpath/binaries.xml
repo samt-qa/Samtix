@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "binaries" (paste into the SignPath project
+  "samtix"; see docs/signing.md). The release workflow uploads these files as
+  one GitHub artifact, which SignPath receives as a ZIP.
+  The msix manifest Publisher must equal the certificate subject: the
+  workflow fills it from the repository variable SIGNPATH_PUBLISHER.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="samtix.exe"><authenticode-sign /></pe-file>
+    <pe-file path="samtix-settings.exe"><authenticode-sign /></pe-file>
+    <pe-file path="samtix-rename.exe"><authenticode-sign /></pe-file>
+    <pe-file path="samtix-utilities.exe"><authenticode-sign /></pe-file>
+    <pe-file path="samtix_shell.dll"><authenticode-sign /></pe-file>
+    <msix-file path="samtix-shell.msix"><authenticode-sign hash-algorithm="sha256" /></msix-file>
+  </zip-file>
+</artifact-configuration>

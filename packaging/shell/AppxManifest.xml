@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sparse package for the Samtix entry in the Windows 11 File Explorer menu.
+  It holds only this manifest and a logo; the DLL and the executables stay in
+  the Samtix folder (the package's external location).
+
+  Built into samtix-shell.msix by scripts/build-shell-package.ps1, which fills
+  in $VERSION$. Registered per user, unsigned, by the runner
+  (samtix_platform::shell_menu::modern_menu). Packaged menus cannot target
+  drives, so drive entries stay classic verbs. The publisher carries
+  Microsoft's unsigned-package OID; Name and Publisher must match
+  crates/platform/src/windows/modern_menu.rs, the CLSIDs
+  crates/platform/src/windows/shell_ext.rs.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap uap10 rescap desktop4 desktop5 desktop6 com">
+  <Identity
+    Name="Samtix.ShellMenu"
+    ProcessorArchitecture="x64"
+    Publisher="$PUBLISHER$"
+    Version="$VERSION$" />
+  <Properties>
+    <DisplayName>Samtix</DisplayName>
+    <PublisherDisplayName>Samt Software Solutions</PublisherDisplayName>
+    <Logo>assets\logo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+    <!-- The handler reads the verb list the runner writes under HKCU; with
+         virtualization on, the package would see only its own private hive. -->
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+  </Properties>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+  <Applications>
+    <Application Id="Samtix" Executable="samtix.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements
+        AppListEntry="none"
+        DisplayName="Samtix"
+        Description="Samtix File Explorer menu"
+        BackgroundColor="transparent"
+        Square150x150Logo="assets\logo.png"
+        Square44x44Logo="assets\logo.png" />
+      <Extensions>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="Samtix" Clsid="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B1" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="Samtix" Clsid="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B1" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory\Background">
+              <desktop5:Verb Id="SamtixHere" Clsid="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B2" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Samtix File Explorer menu">
+              <com:Class Id="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B1" Path="samtix_shell.dll" ThreadingModel="STA" />
+              <com:Class Id="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B2" Path="samtix_shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

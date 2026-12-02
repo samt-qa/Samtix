@@ -8,6 +8,11 @@ license.workspace = true
 repository.workspace = true
 authors.workspace = true
 
+[features]
+# Export the COM entry points of the Windows 11 menu handler
+# (`apps/shell-ext` builds `samtix_shell.dll` with it).
+shell-ext = []
+
 [dependencies]
 samtix-core.workspace = true
 samtix-utilities-core.workspace = true
@@ -20,6 +25,9 @@ interprocess.workspace = true
 workspace = true
 features = [
     "Wdk_System_Threading",
+    "Foundation",
+    "Management_Deployment",
+    "ApplicationModel",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",

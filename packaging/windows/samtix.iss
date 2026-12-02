@@ -6,7 +6,7 @@
 ; Installs per user by default (no admin rights, %LOCALAPPDATA%\Programs\Samtix);
 ; the user can choose "install for all users" in the first dialog.
 ; The uninstaller runs `samtix.exe --uninstall`, which stops Samtix and removes
-; what it registered (autostart entry, Explorer menu), then offers to delete
+; what it registered (autostart entry, Explorer menus), then offers to delete
 ; the settings folder.
 
 #ifndef AppVersion
@@ -81,6 +81,12 @@ Source: "{#SourceDir}\samtix.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\samtix-settings.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\samtix-rename.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\samtix-utilities.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Windows 11 File Explorer menu: the handler DLL and its package (the runner
+; registers it per user). Explorer loads the DLL in a COM Surrogate, which
+; Restart Manager closes on upgrade. The msix exists only in signed builds.
+Source: "{#SourceDir}\samtix_shell.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\samtix-shell.msix"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\shell\*"; DestDir: "{app}\shell"; Flags: ignoreversion recursesubdirs
 Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
 

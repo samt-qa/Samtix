@@ -1,6 +1,6 @@
-# Explorer integration (Bulk Rename)
+# Explorer integration
 
-## Now: classic context menu verb
+## Classic context menu verbs
 
 "Rename with Samtix" is a classic shell verb, written per user under `HKCU`, so no
 administrator rights are needed. Code: `crates/platform/src/windows/shell_menu.rs`
@@ -47,24 +47,50 @@ reg delete "HKCU\Software\Classes\Directory\shell\SamtixRename" /f
 
 On Windows 11 the classic verb shows under "Show more options" (Shift+F10).
 
-## Later: Windows 11 modern menu
+## Windows 11 short menu
 
-The top-level Windows 11 menu only lists `IExplorerCommand` handlers that belong to a
-packaged app. PowerToys does this with a COM DLL plus a sparse MSIX package
-(`PowerRenameContextMenu`). Plan for Samtix:
+Windows 11 lists only `IExplorerCommand` handlers of packaged apps in its short
+right-click menu. Samtix adds one entry, "Samtix", with a submenu holding every
+verb above.
 
-1. A small `cdylib` crate (`samtix-rename-shell`) using `windows-rs` `#[implement]`
-   for `IExplorerCommand` (+ `IObjectWithSite`): `GetTitle` from the same `.ftl` string,
-   `GetIcon`, `GetState` (hidden when the module is off: read `general.json`), and
-   `Invoke`, which receives the whole `IShellItemArray` at once and starts
-   `samtix-rename.exe` with the paths (or a temporary file with the list, to avoid the
-   32k command-line limit). One invoke per selection, so no 15-item limit and no
-   process per item.
-2. A sparse package (`AppxManifest.xml` with `desktop4:FileExplorerContextMenus` and
-   `com:SurrogateServer`/`com:Class` for the DLL), registered at install with
-   `Add-AppxPackage -ExternalLocation`. It must be signed with a certificate the
-   machine trusts; this is the main cost and belongs with the installer work (Phase 10).
-3. When the modern handler is installed, the classic verb is not written, to avoid two
-   entries in "Show more options".
+Pieces:
+- `samtix_shell.dll` (`apps/shell-ext`, code in
+  `crates/platform/src/windows/shell_ext.rs`): two COM classes, one for files
+  and folders, one for the empty area of an open folder. The submenu is built
+  from the Samtix verb list (below), so module switches and the UI language
+  apply unchanged. A selection reaches the handler whole: Bulk Rename gets
+  every path in one launch (no 15-item limit, no process per item); other
+  verbs start once per item (at most 16).
+- A sparse package `Samtix.ShellMenu` (`packaging/shell/AppxManifest.xml`) that
+  declares the menu and points COM at the DLL. Its external location is the
+  Samtix folder. Packaged menus cannot target drives, so the drive entry of the
+  disk map stays a classic verb.
+- `crates/platform/src/windows/modern_menu.rs`: the runner registers the
+  package for the current user at start and whenever the General setting
+  "Samtix in the Windows 11 right-click menu" (`windows11_menu`, on by default)
+  changes. It uses the signed `samtix-shell.msix` when present, otherwise the
+  loose `shell\AppxManifest.xml` if Developer Mode is on. The outcome is in
+  `runtime_state.json` (`explorer_menu`) and on the General page.
 
-Not in Phase 4: needs code signing and an installer, and cannot be tested without them.
+The verb list: every verb is written to
+`HKCU\Software\Samt\Samtix\ShellMenu\<Files|Folders|Background|Drives>\<key>`
+(`Label`, `Icon`, `Exe`, `Args`, `Multi`, `Command`). While the short menu is
+active (`Modern` = `1` under `ShellMenu`), the classic verbs for files,
+folders and folder backgrounds are removed, so "Show more options" does not
+list them twice; turning the setting off, or a failed registration, writes
+them back from the list.
+
+Signing: Windows accepts the package only when it is signed with a trusted
+certificate, or in Developer Mode. Release signing is set up through SignPath,
+see `docs/signing.md`.
+
+The handler runs in a COM Surrogate (`dllhost.exe`), not in Explorer. When
+testing a rebuilt DLL, end that `dllhost.exe` first.
+
+Testing from a tool that is itself a packaged app (for example the Claude
+desktop app): processes it starts see its private copy of `HKCU\Software` and
+`%APPDATA%`, so a runner started from there writes the verb list where
+Explorer cannot see it. Start the runner from Explorer or a normal terminal.
+
+Live test: `cargo test -p samtix-platform --lib live_handler -- --ignored`
+(needs the package registered).
