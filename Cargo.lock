@@ -3372,7 +3372,7 @@ dependencies = [
 
 [[package]]
 name = "samtix"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "samtix-core",
@@ -3397,7 +3397,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-clipboard-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "png",
  "serde",
@@ -3407,14 +3407,14 @@ dependencies = [
 
 [[package]]
 name = "samtix-color-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "samtix-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fluent-bundle",
  "serde",
@@ -3425,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-drop-shelf-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3433,7 +3433,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-always-on-top"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-core",
  "samtix-platform",
@@ -3443,7 +3443,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-clipboard"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "getrandom 0.3.4",
  "samtix-clipboard-core",
@@ -3460,7 +3460,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-color-picker"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-color-core",
  "samtix-core",
@@ -3473,7 +3473,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-drop-shelf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-core",
  "samtix-drop-shelf-core",
@@ -3485,7 +3485,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-recipes"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-color-core",
  "samtix-core",
@@ -3499,7 +3499,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-rename"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "samtix-core",
@@ -3514,7 +3514,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-screenshot"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jpeg-encoder",
  "png",
@@ -3527,7 +3527,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-snippets"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-core",
  "samtix-platform",
@@ -3538,7 +3538,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-text-tools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-core",
  "samtix-platform",
@@ -3549,7 +3549,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-undo-close"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-core",
  "samtix-platform",
@@ -3560,7 +3560,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-module-utilities"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-core",
  "samtix-platform",
@@ -3570,7 +3570,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-platform"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "directories",
  "interprocess",
@@ -3585,7 +3585,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-rename-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "regex",
  "samtix-text-core",
@@ -3596,7 +3596,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-rename-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "samtix-core",
@@ -3617,7 +3617,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-settings"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "samtix-clipboard-core",
@@ -3650,21 +3650,21 @@ dependencies = [
 
 [[package]]
 name = "samtix-shell"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "samtix-platform",
 ]
 
 [[package]]
 name = "samtix-text-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "samtix-utilities-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3672,7 +3672,7 @@ dependencies = [
 
 [[package]]
 name = "samtix-utilities-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "samtix-core",

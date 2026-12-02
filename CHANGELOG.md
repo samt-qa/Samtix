@@ -7,6 +7,8 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
 ### Added
 
 #### Color Picker
@@ -297,5 +299,6 @@ settings window in Arabic and English.
   run the installer. Choose "More info" then "Run anyway", and compare the file with
   `SHA256SUMS.txt`.
 
-[Unreleased]: https://github.com/samt-qa/Samtix/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/samt-qa/Samtix/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/samt-qa/Samtix/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samt-qa/Samtix/releases/tag/v0.1.0
