@@ -3445,7 +3445,7 @@ dependencies = [
 name = "samtix-module-clipboard"
 version = "0.2.0"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "samtix-clipboard-core",
  "samtix-core",
  "samtix-platform",
@@ -3612,7 +3612,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "webview2-com",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -3645,7 +3645,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "webview2-com",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -3688,7 +3688,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "webview2-com",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
