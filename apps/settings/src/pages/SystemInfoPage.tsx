@@ -13,7 +13,8 @@ import { HotkeyRow, ModulePage } from "./ModulePage";
 
 const on = (v: unknown, fallback = true) => (typeof v === "boolean" ? v : fallback);
 
-const METRICS = ["cpu", "memory", "network", "gpu", "disk"] as const;
+const METRICS = ["cpu", "memory", "network", "gpu", "gpu_temp", "disk", "disk_temp"] as const;
+const OFF_BY_DEFAULT: readonly string[] = ["gpu_temp", "disk", "disk_temp"];
 const REFRESH = ["500", "1000", "2000", "5000"] as const;
 
 export function SystemInfoPage() {
@@ -59,6 +60,13 @@ export function SystemInfoPage() {
                 onChange={(v) => ctx.update({ show_serials: v })}
                 disabled={!info}
               />
+              <SwitchRow
+                label={t("si-sensors-setting")}
+                hint={t("si-sensors-hint")}
+                checked={on(ctx.settings.info_sensors)}
+                onChange={(v) => ctx.update({ info_sensors: v })}
+                disabled={!info}
+              />
               <Row label={t("si-open-now")} hint={t("si-open-now-hint")} disabled={!info}>
                 <Button onClick={() => run("open")} disabled={!info || ctx.disabled || !runner}>
                   {t("si-open-button")}
@@ -100,7 +108,8 @@ export function SystemInfoPage() {
                 <SwitchRow
                   key={m}
                   label={t(`pb-show-${m}`)}
-                  checked={on(ctx.settings[`bar_${m}`], m !== "disk")}
+                  hint={m.endsWith("_temp") ? t(`pb-show-${m}-hint`) : undefined}
+                  checked={on(ctx.settings[`bar_${m}`], !OFF_BY_DEFAULT.includes(m))}
                   onChange={(v) => ctx.update({ [`bar_${m}`]: v })}
                   disabled={!bar}
                 />

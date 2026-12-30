@@ -7,7 +7,7 @@
 import { LocalizationProvider, useLocalization } from "@fluent/react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Lang } from "../../api";
-import { utilApi, type DeviceInfo, type SiStartup } from "../api";
+import { utilApi, type DeviceInfo, type Sensors, type SiStartup } from "../api";
 import { formatBytes, formatNumber, useDocument } from "../shared";
 
 export function SystemInfoApp({ startup }: { startup: SiStartup }) {
@@ -94,14 +94,15 @@ function SystemInfo({ startup, lang }: { startup: SiStartup; lang: Lang }) {
       .finally(() => setBusy(false));
   };
   useEffect(load, []);
+  const sensors = useSensors(startup.settings.info_sensors !== false, tab);
 
-  const sections = data ? buildSections(data, tab, f) : [];
+  const sections = data ? buildSections(data, tab, f, sensors) : [];
 
   const copyReport = () => {
     if (!data) return;
     const lines: string[] = [t("si-report-title"), ""];
     for (const tb of TABS.filter((x) => x !== "overview")) {
-      for (const s of buildSections(data, tb, f)) {
+      for (const s of buildSections(data, tb, f, sensors)) {
         lines.push(`[${s.title}]`);
         for (const fl of s.fields) {
           if (!fl.value) continue;
@@ -225,10 +226,42 @@ function Parts({ items }: { items: string[] }) {
   );
 }
 
-function buildSections(d: DeviceInfo, tab: Tab, f: Fmt): Section[] {
+const SENSORS_EVERY_MS = 3000;
+
+/** Temperatures: read once when a tab opens (so the report has them), then
+ *  again and again only while the graphics or storage tab is on screen. */
+function useSensors(enabled: boolean, tab: Tab): Sensors | null {
+  const [sensors, setSensors] = useState<Sensors | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    let reading = false;
+    const read = () => {
+      if (reading || document.hidden) return;
+      reading = true;
+      utilApi
+        .siSensors()
+        .then((s) => live && setSensors(s))
+        .catch(() => live && setSensors(null))
+        .finally(() => (reading = false));
+    };
+    read();
+    if (tab !== "gpu" && tab !== "storage") return () => void (live = false);
+    const timer = window.setInterval(read, SENSORS_EVERY_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [enabled, tab]);
+  return sensors;
+}
+
+function buildSections(d: DeviceInfo, tab: Tab, f: Fmt, sensors: Sensors | null): Section[] {
   const { t, bytes, n, ghz, linkSpeed, yesNo } = f;
   const sys = obj(d.system);
   const os = obj(d.os);
+  const celsius = (v: number | null | undefined) => (v == null ? "" : t("si-celsius", { value: n(Math.round(v)) }));
+  const percent = (v: number | null | undefined) => (v == null ? "" : t("si-percent", { value: n(Math.round(v)) }));
   switch (tab) {
     case "cpu":
       return list(d.cpu).map((c, i, all) => ({
@@ -332,17 +365,25 @@ function buildSections(d: DeviceInfo, tab: Tab, f: Fmt): Section[] {
     }
     case "gpu":
       return [
-        ...list(d.gpu).map((g) => ({
-          title: str(g.name) || t("si-tab-gpu"),
-          fields: [
-            { id: "si-manufacturer", value: str(g.vendor) },
-            { id: "si-gpu-memory", value: bytes(num(g.memory)) },
-            { id: "si-gpu-driver", value: str(g.driver_version), mono: true },
-            { id: "si-gpu-driver-date", value: str(g.driver_date) },
-            { id: "si-resolution", value: str(g.resolution) },
-            { id: "si-refresh", value: num(g.refresh) > 1 ? t("si-hz", { value: n(num(g.refresh)) }) : "" },
-          ],
-        })),
+        ...list(d.gpu).map((g, i, all) => {
+          // Two cards of the same model: pair them in order.
+          const nth = all.slice(0, i).filter((x) => str(x.name) === str(g.name)).length;
+          const s = sensors?.gpus.filter((x) => x.name === str(g.name))[nth];
+          return {
+            title: str(g.name) || t("si-tab-gpu"),
+            fields: [
+              { id: "si-temperature", value: celsius(s?.celsius) },
+              { id: "si-fan", value: s?.fan_rpm ? t("si-rpm", { value: n(s.fan_rpm) }) : "" },
+              { id: "si-power", value: percent(s?.power_percent) },
+              { id: "si-manufacturer", value: str(g.vendor) },
+              { id: "si-gpu-memory", value: bytes(num(g.memory)) },
+              { id: "si-gpu-driver", value: str(g.driver_version), mono: true },
+              { id: "si-gpu-driver-date", value: str(g.driver_date) },
+              { id: "si-resolution", value: str(g.resolution) },
+              { id: "si-refresh-rate", value: num(g.refresh) > 1 ? t("si-hz", { value: n(num(g.refresh)) }) : "" },
+            ],
+          };
+        }),
         ...list(d.monitors).map((m, i) => ({
           title: t("si-monitor-n", { n: i + 1 }),
           fields: [
@@ -354,18 +395,23 @@ function buildSections(d: DeviceInfo, tab: Tab, f: Fmt): Section[] {
       ];
     case "storage":
       return [
-        ...list(d.disks).map((x) => ({
-          title: str(x.model) || t("si-disk"),
-          fields: [
-            { id: "si-capacity", value: bytes(num(x.size)) },
-            { id: "si-media", value: str(x.media) },
-            { id: "si-interface", value: str(x.interface) },
-            { id: "si-health", value: str(x.health) ? t(`si-health-${str(x.health)}`) : "" },
-            { id: "si-partitions", value: num(x.partitions) ? n(num(x.partitions)) : "" },
-            { id: "si-firmware-rev", value: str(x.firmware), mono: true },
-            { id: "si-serial", value: str(x.serial), secret: true, mono: true },
-          ],
-        })),
+        ...list(d.disks).map((x) => {
+          const s = sensors?.disks.find((r) => r.index === x.index);
+          return {
+            title: str(x.model) || t("si-disk"),
+            fields: [
+              { id: "si-temperature", value: celsius(s?.celsius) },
+              { id: "si-life-used", value: percent(s?.life_used) },
+              { id: "si-capacity", value: bytes(num(x.size)) },
+              { id: "si-media", value: str(x.media) },
+              { id: "si-interface", value: str(x.interface) },
+              { id: "si-health", value: str(x.health) ? t(`si-health-${str(x.health)}`) : "" },
+              { id: "si-partitions", value: num(x.partitions) ? n(num(x.partitions)) : "" },
+              { id: "si-firmware-rev", value: str(x.firmware), mono: true },
+              { id: "si-serial", value: str(x.serial), secret: true, mono: true },
+            ],
+          };
+        }),
         ...list(d.volumes).map((v) => ({
           title: [str(v.letter), str(v.label)].filter(Boolean).join(" "),
           fields: [

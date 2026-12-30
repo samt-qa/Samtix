@@ -22,6 +22,7 @@ pub mod screenshot;
 pub mod shell_menu;
 pub mod sound;
 pub mod text_io;
+pub mod thermal;
 mod types;
 
 #[cfg(windows)]

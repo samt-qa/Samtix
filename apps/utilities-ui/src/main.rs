@@ -218,6 +218,7 @@ fn main() -> anyhow::Result<()> {
             timers::tm_set_click_through,
             sysinfo::si_startup,
             sysinfo::si_collect,
+            sysinfo::si_sensors,
         ])
         .setup(move |app| {
             open(app.handle(), first);

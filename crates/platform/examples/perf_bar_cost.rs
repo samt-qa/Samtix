@@ -6,6 +6,7 @@
 //! cargo run --release -p samtix-platform --example perf_bar_cost -- shown 40
 //! cargo run --release -p samtix-platform --example perf_bar_cost -- hidden 40
 //! cargo run --release -p samtix-platform --example perf_bar_cost -- no-gpu 40
+//! cargo run --release -p samtix-platform --example perf_bar_cost -- temps 40
 //! ```
 
 use std::time::Duration;
@@ -27,6 +28,9 @@ fn main() {
         };
         if mode == "no-gpu" {
             cfg.metrics.retain(|m| *m != Metric::Gpu);
+        }
+        if mode == "temps" {
+            cfg.metrics.extend([Metric::GpuTemp, Metric::DiskTemp]);
         }
         if let Err(e) = perf_bar::show(cfg) {
             eprintln!("show: {e}");

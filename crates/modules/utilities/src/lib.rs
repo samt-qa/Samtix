@@ -381,6 +381,7 @@ pub mod system_info {
             "hotkey": DEFAULT_HOTKEY,
             "tray_entry": true,
             "show_serials": false,
+            "info_sensors": true,
             "bar_enabled": true,
             "bar_hotkey": DEFAULT_BAR_HOTKEY,
             "bar_tray_entry": true,
@@ -389,7 +390,9 @@ pub mod system_info {
             "bar_memory": true,
             "bar_network": true,
             "bar_gpu": true,
+            "bar_gpu_temp": false,
             "bar_disk": false,
+            "bar_disk_temp": false,
             "bar_labels": true,
             "bar_refresh_ms": 1000,
             "bar_click_through": false
@@ -400,7 +403,7 @@ pub mod system_info {
     pub fn bar_config(s: &Value, language: &str, state_dir: &Path) -> BarConfig {
         let metrics = Metric::ALL
             .into_iter()
-            .filter(|m| bool_or(s, &format!("bar_{}", m.key()), *m != Metric::Disk))
+            .filter(|m| bool_or(s, &format!("bar_{}", m.key()), m.on_by_default()))
             .collect();
         let refresh_ms = s.get("bar_refresh_ms").and_then(Value::as_u64).map_or(
             perf_bar::REFRESH_DEFAULT_MS,
@@ -678,12 +681,21 @@ mod tests {
             &json!({
                 "bar_cpu": false, "bar_disk": true, "bar_gpu": false,
                 "bar_labels": false, "bar_refresh_ms": 50,
-                "bar_click_through": true
+                "bar_click_through": true, "bar_disk_temp": true
             }),
             "en",
             dir,
         );
-        assert_eq!(c.metrics, [Metric::Memory, Metric::Network, Metric::Disk]);
+        assert_eq!(
+            c.metrics,
+            [
+                Metric::Memory,
+                Metric::Network,
+                Metric::Disk,
+                Metric::DiskTemp
+            ]
+        );
+        assert!(c.counters().disk_temp && !c.counters().gpu_temp);
         assert!(!c.labels && c.click_through);
         assert_eq!(c.refresh_ms, 500);
         let slow = system_info::bar_config(&json!({"bar_refresh_ms": 60_000}), "en", dir);

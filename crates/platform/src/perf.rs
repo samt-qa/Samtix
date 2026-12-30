@@ -17,6 +17,10 @@ pub struct Counters {
     pub network: bool,
     pub gpu: bool,
     pub disk: bool,
+    /// Temperatures (`crate::thermal`), read every few seconds on their own
+    /// thread.
+    pub gpu_temp: bool,
+    pub disk_temp: bool,
 }
 
 impl Counters {
@@ -25,6 +29,8 @@ impl Counters {
         network: true,
         gpu: true,
         disk: true,
+        gpu_temp: true,
+        disk_temp: true,
     };
 }
 
@@ -44,6 +50,9 @@ pub struct Sample {
     pub gpu: Option<f64>,
     /// Percent of time the disks were busy.
     pub disk: Option<f64>,
+    /// Degrees Celsius of the hottest graphics card and disk.
+    pub gpu_temp: Option<f64>,
+    pub disk_temp: Option<f64>,
 }
 
 #[cfg(windows)]
@@ -131,11 +140,14 @@ mod tests {
             network: false,
             gpu: false,
             disk: false,
+            gpu_temp: false,
+            disk_temp: false,
         };
         let mut s = Sampler::with(none).expect("sampler");
         std::thread::sleep(std::time::Duration::from_millis(100));
         let v = s.sample();
         assert_eq!((v.cpu, v.net_rx, v.gpu, v.disk), (None, None, None, None));
+        assert_eq!((v.gpu_temp, v.disk_temp), (None, None));
         if cfg!(windows) {
             assert!(v.mem_total > 0, "{v:?}");
         }

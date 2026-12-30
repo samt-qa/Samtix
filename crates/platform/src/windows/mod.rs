@@ -34,6 +34,7 @@ pub(crate) mod shell_menu;
 pub(crate) mod sound;
 pub(crate) mod test_edit;
 pub(crate) mod text_io;
+pub(crate) mod thermal;
 pub(crate) mod user_session;
 
 use std::path::{Path, PathBuf};

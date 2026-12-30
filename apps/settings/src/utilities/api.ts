@@ -190,6 +190,13 @@ export type TimerEvent =
 /** What `sysinfo.ps1` returns; every part may be missing on odd hardware. */
 export type DeviceInfo = Record<string, unknown>;
 
+/** Temperatures now; `null` where the hardware or driver has no reading. */
+export interface Sensors {
+  gpus: { name: string; celsius: number | null; fan_rpm: number | null; power_percent: number | null }[];
+  /** `index` matches `index` in `DeviceInfo.disks`; `life_used` is a percentage. */
+  disks: { index: number; celsius: number | null; life_used: number | null }[];
+}
+
 export interface SiStartup extends Common {
   settings: Record<string, unknown>;
 }
@@ -232,6 +239,7 @@ interface Bridge {
 
   siStartup(): Promise<SiStartup>;
   siCollect(): Promise<DeviceInfo>;
+  siSensors(): Promise<Sensors>;
   copyText(text: string): Promise<void>;
 }
 
@@ -279,6 +287,7 @@ const tauriBridge: Bridge = {
 
   siStartup: () => invoke("si_startup"),
   siCollect: () => invoke("si_collect"),
+  siSensors: () => invoke("si_sensors"),
   copyText: (text) => navigator.clipboard.writeText(text),
 };
 
@@ -517,11 +526,18 @@ function mockBridge(): Bridge {
     onTmEvent: unlisten,
     onTmMode: unlisten,
 
-    siStartup: async () => ({ ...common(), settings: { show_serials: false } }),
+    siStartup: async () => ({ ...common(), settings: { show_serials: false, info_sensors: true } }),
     siCollect: async () => {
       await new Promise((r) => setTimeout(r, 600));
       return MOCK_DEVICE;
     },
+    siSensors: async () => ({
+      gpus: [{ name: "NVIDIA GeForce RTX 4070 SUPER", celsius: 48 + Math.random() * 6, fan_rpm: 1240, power_percent: 12.4 }],
+      disks: [
+        { index: 0, celsius: 47, life_used: 7 },
+        { index: 1, celsius: 34, life_used: null },
+      ],
+    }),
     copyText: async (text) => navigator.clipboard?.writeText(text),
   };
 }
@@ -594,8 +610,8 @@ const MOCK_DEVICE: DeviceInfo = {
   ],
   monitors: [{ maker: "CTS", name: "Contoso 27Q", serial: "MON000001" }],
   disks: [
-    { model: "Contoso NVMe 2TB", size: 2_000_398_934_016, interface: "NVMe", media: "SSD", health: "healthy", firmware: "1.0.2", serial: "SSD0001", partitions: 3 },
-    { model: "Contoso HDD 4TB", size: 4_000_787_030_016, interface: "SATA", media: "HDD", health: "healthy", firmware: "CC43", serial: "HDD0001", partitions: 1 },
+    { index: 0, model: "Contoso NVMe 2TB", size: 2_000_398_934_016, interface: "NVMe", media: "SSD", health: "healthy", firmware: "1.0.2", serial: "SSD0001", partitions: 3 },
+    { index: 1, model: "Contoso HDD 4TB", size: 4_000_787_030_016, interface: "SATA", media: "HDD", health: "healthy", firmware: "CC43", serial: "HDD0001", partitions: 1 },
   ],
   volumes: [
     { letter: "C:", label: "Windows", fs: "NTFS", size: 1_022_836_903_936, free: 232_390_320_128 },

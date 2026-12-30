@@ -28,16 +28,20 @@ pub enum Metric {
     Memory,
     Network,
     Gpu,
+    GpuTemp,
     Disk,
+    DiskTemp,
 }
 
 impl Metric {
-    pub const ALL: [Metric; 5] = [
+    pub const ALL: [Metric; 7] = [
         Metric::Cpu,
         Metric::Memory,
         Metric::Network,
         Metric::Gpu,
+        Metric::GpuTemp,
         Metric::Disk,
+        Metric::DiskTemp,
     ];
 
     /// Settings key suffix (`bar_<key>`).
@@ -47,8 +51,18 @@ impl Metric {
             Metric::Memory => "memory",
             Metric::Network => "network",
             Metric::Gpu => "gpu",
+            Metric::GpuTemp => "gpu_temp",
             Metric::Disk => "disk",
+            Metric::DiskTemp => "disk_temp",
         }
+    }
+
+    /// Shown until the user chooses otherwise.
+    pub fn on_by_default(self) -> bool {
+        matches!(
+            self,
+            Metric::Cpu | Metric::Memory | Metric::Network | Metric::Gpu
+        )
     }
 }
 
@@ -107,6 +121,8 @@ impl BarConfig {
             network: self.shows(Metric::Network),
             gpu: self.shows(Metric::Gpu),
             disk: self.shows(Metric::Disk),
+            gpu_temp: self.shows(Metric::GpuTemp),
+            disk_temp: self.shows(Metric::DiskTemp),
         }
     }
 
@@ -128,6 +144,29 @@ pub fn level(percent: Option<f64>) -> Level {
         Some(v) if v >= 90.0 => Level::High,
         Some(v) if v >= 70.0 => Level::Mid,
         _ => Level::Low,
+    }
+}
+
+/// Graphics cards run hotter than disks: they start to slow down around
+/// 85–90 °C, NVMe disks around 70–80 °C.
+pub fn temp_level(m: Metric, celsius: Option<f64>) -> Level {
+    let (mid, high) = if m == Metric::DiskTemp {
+        (60.0, 70.0)
+    } else {
+        (75.0, 85.0)
+    };
+    match celsius {
+        Some(v) if v >= high => Level::High,
+        Some(v) if v >= mid => Level::Mid,
+        _ => Level::Low,
+    }
+}
+
+/// `51°C`, Latin digits in both languages.
+pub fn temp_text(celsius: Option<f64>) -> String {
+    match celsius {
+        Some(v) if v.is_finite() => format!("{}°C", v.round() as i64),
+        _ => DASH.to_owned(),
     }
 }
 
@@ -219,6 +258,22 @@ pub fn views(sample: Option<&Sample>, cfg: &BarConfig, loc: &Localizer) -> Vec<I
                     tip: loc.t(id),
                     level: level(v),
                     value_room: pct_room.clone(),
+                    label_room: String::new(),
+                }
+            }
+            Metric::GpuTemp | Metric::DiskTemp => {
+                let (v, id, tip) = if metric == Metric::GpuTemp {
+                    (s.gpu_temp, "pb-gpu", "pb-gpu-temp")
+                } else {
+                    (s.disk_temp, "pb-disk", "pb-disk-temp")
+                };
+                ItemView {
+                    metric,
+                    value: temp_text(v),
+                    label: caption(id),
+                    tip: loc.t(tip),
+                    level: temp_level(metric, v),
+                    value_room: "100°C".to_owned(),
                     label_room: String::new(),
                 }
             }
@@ -467,7 +522,9 @@ mod tests {
                 cpu: true,
                 network: true,
                 gpu: true,
-                disk: false
+                disk: false,
+                gpu_temp: false,
+                disk_temp: false,
             }
         );
         c.metrics = vec![Metric::Memory];
@@ -493,6 +550,8 @@ mod tests {
             net_tx: Some(1_000.0),
             gpu: Some(71.0),
             disk: None,
+            gpu_temp: Some(51.4),
+            disk_temp: Some(70.0),
         };
         let v = views(Some(&s), &cfg, &loc);
         assert_eq!(v[0].value, "95%");
@@ -511,6 +570,13 @@ mod tests {
             (v.len(), v[0].value.as_str(), v[0].label.as_str()),
             (1, DASH, "")
         );
+        cfg.metrics = vec![Metric::GpuTemp, Metric::DiskTemp];
+        let v = views(Some(&s), &cfg, &loc);
+        assert_eq!((v[0].value.as_str(), v[0].level), ("51°C", Level::Low));
+        // Disks count as hot much earlier than graphics cards.
+        assert_eq!((v[1].value.as_str(), v[1].level), ("70°C", Level::High));
+        assert_eq!(temp_level(Metric::GpuTemp, Some(70.0)), Level::Low);
+        assert_eq!(temp_text(None), DASH);
         // Every id exists in both languages (no raw ids on screen).
         for lang in ["en", "ar"] {
             let loc = Localizer::new(lang);
@@ -519,6 +585,8 @@ mod tests {
                 "pb-memory",
                 "pb-gpu",
                 "pb-disk",
+                "pb-gpu-temp",
+                "pb-disk-temp",
                 "pb-download",
                 "pb-upload-title",
                 "pb-nothing",

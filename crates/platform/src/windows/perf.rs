@@ -12,6 +12,7 @@ use ::windows::core::{HSTRING, PCWSTR};
 use std::time::{Duration, Instant};
 
 use crate::perf::{Counters, GPU_EVERY, Sample};
+use crate::thermal::Watcher;
 
 const CPU: [&str; 2] = [
     // Matches Task Manager (frequency-aware); not on older Windows.
@@ -71,6 +72,7 @@ pub struct Sampler {
     net_tx: Option<PDH_HCOUNTER>,
     disk_idle: Option<PDH_HCOUNTER>,
     gpu: Option<Gpu>,
+    thermal: Option<Watcher>,
 }
 
 // SAFETY: PDH handles are plain process-wide handles; the sampler is used
@@ -203,12 +205,16 @@ impl Sampler {
         } else {
             None
         };
+        let thermal = (want.gpu_temp || want.disk_temp)
+            .then(|| Watcher::start(want.gpu_temp, want.disk_temp))
+            .and_then(|w| w.inspect_err(|e| tracing::warn!("temperatures: {e}")).ok());
         let s = Self {
             cpu,
             net_rx: on(want.network, NET_RX),
             net_tx: on(want.network, NET_TX),
             disk_idle: on(want.disk, DISK_IDLE),
             gpu,
+            thermal,
             query,
         };
         // Rate counters need two collections; the first one primes them.
@@ -223,6 +229,11 @@ impl Sampler {
             q.collect();
         }
         let (mem_used, mem_total) = memory();
+        let hottest = self
+            .thermal
+            .as_ref()
+            .map(Watcher::latest)
+            .unwrap_or_default();
         let sum = |c: Option<PDH_HCOUNTER>| {
             c.and_then(values)
                 .map(|v| v.iter().map(|(_, x)| x).sum::<f64>())
@@ -238,6 +249,8 @@ impl Sampler {
                 .disk_idle
                 .and_then(value)
                 .map(|idle| (100.0 - idle).clamp(0.0, 100.0)),
+            gpu_temp: hottest.gpu,
+            disk_temp: hottest.disk,
         }
     }
 }

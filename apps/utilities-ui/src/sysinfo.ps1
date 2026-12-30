@@ -134,6 +134,7 @@ $result = [ordered]@{
     disks = @(All Win32_DiskDrive | ForEach-Object {
         $p = $physical["$($_.Index)"]
         [ordered]@{
+            index = [int]$_.Index
             model = Str $_.Model
             size = [uint64]$_.Size
             interface = if ($p) { Str $busTypes[[int]$p.BusType] } else { Str $_.InterfaceType }

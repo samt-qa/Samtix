@@ -7,6 +7,20 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+#### System Info
+- Graphics card and disk temperature in the performance bar, each with its own switch
+  (both off until you turn them on). The bar shows the hottest card and the hottest SSD.
+- Temperature, fan speed and power of the graphics card, and temperature and rated life
+  used of the disks, in the System Info window and its report. Turn them off with "Show
+  temperatures". Readings come from Windows itself: no driver is installed and no
+  administrator rights are needed. Hardware that does not report a value shows none;
+  processor temperature needs a kernel driver and is not included.
+
+### Fixed
+- System Info: the monitor refresh rate was labelled "Refresh".
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

@@ -112,7 +112,9 @@ pub enum Icon {
     Memory,
     Network,
     Gpu,
+    GpuTemp,
     Disk,
+    DiskTemp,
     Close,
 }
 
@@ -171,6 +173,32 @@ const DISK: &[Prim] = &[
     Line(17.0, 8.0, 17.01, 8.0),
 ];
 
+// A thermometer beside a small chip (graphics card) or drive (disk), so the
+// two can be told apart with captions off.
+const GPU_TEMP: &[Prim] = &[
+    Arc(7.0, 5.5, 2.3, 180.0, 360.0),
+    Line(4.7, 5.5, 4.7, 13.9),
+    Line(9.3, 5.5, 9.3, 13.9),
+    Arc(7.0, 17.0, 3.9, -53.0, 233.0),
+    Line(7.0, 9.5, 7.0, 17.0),
+    RRect(14.5, 8.5, 6.0, 7.0, 0.8),
+    Line(16.2, 6.0, 16.2, 8.5),
+    Line(18.8, 6.0, 18.8, 8.5),
+    Line(16.2, 15.5, 16.2, 18.0),
+    Line(18.8, 15.5, 18.8, 18.0),
+];
+
+const DISK_TEMP: &[Prim] = &[
+    Arc(7.0, 5.5, 2.3, 180.0, 360.0),
+    Line(4.7, 5.5, 4.7, 13.9),
+    Line(9.3, 5.5, 9.3, 13.9),
+    Arc(7.0, 17.0, 3.9, -53.0, 233.0),
+    Line(7.0, 9.5, 7.0, 17.0),
+    RRect(14.0, 5.0, 7.0, 14.0, 1.2),
+    Circle(17.5, 9.8, 1.6),
+    Line(17.5, 15.5, 17.51, 15.5),
+];
+
 const CLOSE: &[Prim] = &[Line(6.0, 6.0, 18.0, 18.0), Line(18.0, 6.0, 6.0, 18.0)];
 
 impl Icon {
@@ -180,7 +208,9 @@ impl Icon {
             Icon::Memory => MEMORY,
             Icon::Network => NETWORK,
             Icon::Gpu => GPU,
+            Icon::GpuTemp => GPU_TEMP,
             Icon::Disk => DISK,
+            Icon::DiskTemp => DISK_TEMP,
             Icon::Close => CLOSE,
         }
     }
@@ -385,7 +415,9 @@ mod tests {
             Icon::Memory,
             Icon::Network,
             Icon::Gpu,
+            Icon::GpuTemp,
             Icon::Disk,
+            Icon::DiskTemp,
             Icon::Close,
         ] {
             let (w, h) = (40, 40);

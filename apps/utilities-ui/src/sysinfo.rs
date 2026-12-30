@@ -3,11 +3,12 @@
 //! as-is by the page, which formats every value.
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::State;
 
 use crate::common::{CmdResult, Common, Config};
 use samtix_module_utilities::system_info;
+use samtix_platform::thermal;
 
 #[cfg(windows)]
 const SCRIPT: &str = include_str!("sysinfo.ps1");
@@ -87,6 +88,25 @@ fn parse(text: &str) -> CmdResult<Value> {
 #[tauri::command(async)]
 pub fn si_collect() -> CmdResult<Value> {
     parse(&run_script()?)
+}
+
+/// Temperatures now. Hard disks are included: the window is open only
+/// while someone is looking at it.
+#[tauri::command(async)]
+pub fn si_sensors() -> Value {
+    json!({
+        "gpus": thermal::gpus().iter().map(|g| json!({
+            "name": g.name,
+            "celsius": g.celsius,
+            "fan_rpm": g.fan_rpm,
+            "power_percent": g.power_percent,
+        })).collect::<Vec<_>>(),
+        "disks": thermal::disks(true).iter().map(|d| json!({
+            "index": d.index,
+            "celsius": d.celsius,
+            "life_used": d.life_used,
+        })).collect::<Vec<_>>(),
+    })
 }
 
 #[cfg(test)]

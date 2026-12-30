@@ -482,7 +482,9 @@ fn icon_for(m: Metric) -> Icon {
         Metric::Memory => Icon::Memory,
         Metric::Network => Icon::Network,
         Metric::Gpu => Icon::Gpu,
+        Metric::GpuTemp => Icon::GpuTemp,
         Metric::Disk => Icon::Disk,
+        Metric::DiskTemp => Icon::DiskTemp,
     }
 }
 
@@ -1191,6 +1193,8 @@ mod tests {
             net_tx: Some(40_000.0),
             gpu: Some(94.0),
             disk: Some(3.0),
+            gpu_temp: Some(51.0),
+            disk_temp: Some(63.0),
         };
         for (lang, dark, dpi, labels, hot) in [
             ("en", false, 96, true, false),
