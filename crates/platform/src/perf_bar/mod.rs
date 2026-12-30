@@ -279,7 +279,7 @@ pub fn views(sample: Option<&Sample>, cfg: &BarConfig, loc: &Localizer) -> Vec<I
             }
             Metric::Memory => {
                 let pct = (have && s.mem_total > 0)
-                    .then(|| s.mem_used as f64 / s.mem_total as f64 * 100.0);
+                    .then_some(s.mem_used as f64 / s.mem_total as f64 * 100.0);
                 const GB: f64 = 1024.0 * 1024.0 * 1024.0;
                 let tip = if have && s.mem_total > 0 {
                     loc.t_args(
