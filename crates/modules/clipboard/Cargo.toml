@@ -22,7 +22,7 @@ snow = { version = "0.10.3", default-features = false, features = ["std", "use-c
 # SPAKE2 turns the short pairing code into a strong key without allowing
 # offline guessing (RustCrypto PAKEs).
 spake2 = "0.4.0"
-getrandom = "0.3.4"
+getrandom = "0.4.3"
 
 [dev-dependencies]
 tempfile.workspace = true
