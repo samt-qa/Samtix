@@ -62,7 +62,8 @@ foreach ($f in 'samtix.exe', 'samtix-settings.exe', 'samtix-rename.exe', 'samtix
   Copy-Item (Join-Path $bin $f) $layout
 }
 Copy-Item (Join-Path $root 'packaging/store/assets') $layout -Recurse
-Copy-Item (Join-Path $root 'LICENSE*') $layout
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $layout 'LICENSE.txt')
+Copy-Item (Join-Path $root 'NOTICE') (Join-Path $layout 'NOTICE.txt')
 
 $manifest = (Get-Content (Join-Path $root 'packaging/store/AppxManifest.xml') -Raw).Replace('$VERSION$', "$Version.0")
 [IO.File]::WriteAllText((Join-Path $layout 'AppxManifest.xml'), $manifest, (New-Object Text.UTF8Encoding $false))

@@ -21,16 +21,8 @@ user-to-user communication, no location sharing.
 
 ### Why runFullTrust is needed
 
-```text runfulltrust
-Samtix is a classic Win32 desktop app (Rust) that bundles small productivity tools. It needs runFullTrust because its features use Win32 APIs that are not available to sandboxed apps:
-- global keyboard shortcuts the user can change (RegisterHotKey);
-- keeping the active window on top and drawing a frame around it (SetWindowPos on windows of other apps);
-- reading the selected text and pasting into the active app when the user presses a shortcut (SendInput and the clipboard);
-- capturing a region, window or screen, and picking a color from the screen;
-- renaming files and measuring folder sizes in folders the user chooses;
-- listing open network ports and hardware details;
-- a notification-area icon and a File Explorer context-menu command (packaged COM server).
-The app runs as the signed-in user, never asks for administrator rights, installs no driver or service, and sends no data to the publisher.
+```text en runfulltrust 500
+Samtix is a Win32 desktop toolkit. It uses runFullTrust for Win32 APIs that sandboxed apps cannot use: global shortcuts (RegisterHotKey), keeping other apps' windows on top, copying and pasting in the active app on a shortcut (SendInput), screen capture and color picking, renaming files and measuring folders the user picks, listing network ports and hardware, a tray icon and an Explorer menu. It runs as the signed-in user: no admin rights, driver or service, and no data is sent to us.
 ```
 
 ### Notes for certification
