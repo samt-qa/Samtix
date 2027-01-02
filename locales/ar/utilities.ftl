@@ -96,6 +96,7 @@ pi-kill-system-warning = هذه عملية من Windows أو النظام. قد 
 pi-kill-unsaved = سيضيع أي عمل غير محفوظ فيها.
 pi-killed = أُنهيت { $name } (رقم العملية { $pid }).
 pi-kill-denied = لم يسمح Windows بإنهاء هذه العملية. أعد المحاولة كمسؤول.
+pi-kill-denied-store = لم يسمح Windows بإنهاء هذه العملية، فهي تخص Windows أو تعمل كمسؤول.
 pi-kill-gone = كانت العملية قد انتهت بالفعل.
 pi-kill-refused = لا ينهي Samtix هذه العملية: فهي حرجة لـ Windows أو تغيّرت منذ تحميل القائمة.
 pi-kill-failed = تعذّر إنهاء العملية: { $error }

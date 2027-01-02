@@ -26,7 +26,8 @@ fn now() -> u64 {
 }
 
 /// Where the shelf keeps what it writes: the chosen folder, or
-/// `<portable>\data\Drop Shelf` in portable mode, or
+/// `<portable>\data\Drop Shelf` in portable mode, the package folder in the
+/// Store build (other apps must be able to open the files), or
 /// `%LOCALAPPDATA%\Samtix\Drop Shelf`.
 pub fn store_dir(config: &DropShelfConfig, config_dir: &Path) -> PathBuf {
     if !config.folder.is_empty() {
@@ -35,7 +36,7 @@ pub fn store_dir(config: &DropShelfConfig, config_dir: &Path) -> PathBuf {
     let portable = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().and_then(samtix_platform::portable_data_dir));
-    if portable.is_some() {
+    if portable.is_some() || samtix_platform::store::is_store() {
         return config_dir.join("Drop Shelf");
     }
     ui::default_store_dir()

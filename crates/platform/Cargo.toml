@@ -28,6 +28,7 @@ features = [
     "Foundation",
     "Management_Deployment",
     "ApplicationModel",
+    "ApplicationModel_Activation",
     "Wdk_Graphics_Direct3D",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",

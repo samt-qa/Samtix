@@ -26,7 +26,8 @@ fn main() -> ExitCode {
 
 fn run() -> anyhow::Result<()> {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
-    let cli = cli::Cli::parse(&raw_args);
+    let mut cli = cli::Cli::parse(&raw_args);
+    cli.autostart |= samtix_platform::store::started_at_sign_in();
 
     let config_dir = samtix_platform::config_dir()?;
     let _log_guard = logging::init(&config_dir.join("logs"));
@@ -59,7 +60,9 @@ fn run() -> anyhow::Result<()> {
         }
     };
 
-    if general.run_elevated && !cli.no_elevate && !samtix_platform::is_elevated() {
+    // The Store build does not offer it; the setting can come from an import.
+    let elevate = general.run_elevated && !samtix_platform::store::is_store();
+    if elevate && !cli.no_elevate && !samtix_platform::is_elevated() {
         // Release the mutex first so the elevated copy can take it.
         drop(instance);
         let mut args = raw_args.clone();
@@ -68,11 +71,14 @@ fn run() -> anyhow::Result<()> {
             Ok(true) => return Ok(()),
             Ok(false) | Err(_) => {
                 tracing::warn!("continuing without elevation");
-                return run_with_instance(store, general, load_error, None);
+                return run_with_instance(store, general, load_error, None, false);
             }
         }
     }
-    run_with_instance(store, general, load_error, Some(instance))
+    // Opened from the Start menu or the Store page: show a window, or it looks
+    // as if nothing happened.
+    let open_settings = samtix_platform::store::is_store() && !cli.autostart;
+    run_with_instance(store, general, load_error, Some(instance), open_settings)
 }
 
 /// Undo what Samtix registered for this user, for the uninstaller: stop the
@@ -121,6 +127,7 @@ fn run_with_instance(
     general: samtix_core::settings::GeneralSettings,
     load_error: Option<samtix_core::settings::SettingsError>,
     instance: Option<samtix_platform::InstanceGuard>,
+    open_settings: bool,
 ) -> anyhow::Result<()> {
     // If we gave the mutex up for a declined elevation, take it back.
     let _instance = match instance {
@@ -144,6 +151,13 @@ fn run_with_instance(
     app.start(&mut platform);
     if let Some(e) = load_error {
         app.report_invalid_settings(&mut platform, &e);
+    }
+    if open_settings {
+        platform
+            .proxy()
+            .send(Event::Ipc(samtix_core::ipc::IpcMessage::OpenSettings {
+                page: None,
+            }))?;
     }
     platform.run(&mut |p, ev| app.handle(p, ev))?;
     app.shutdown(&mut platform);

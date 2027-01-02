@@ -94,6 +94,7 @@ pi-kill-system-warning = This is a Windows or system process. Ending it can make
 pi-kill-unsaved = Any unsaved work in it will be lost.
 pi-killed = { $name } (PID { $pid }) was ended.
 pi-kill-denied = Windows did not allow ending this process. Try again as administrator.
+pi-kill-denied-store = Windows did not allow ending this process. It belongs to Windows or runs as administrator.
 pi-kill-gone = The process had already exited.
 pi-kill-refused = Samtix does not end this process: it is critical to Windows or it changed since the list was loaded.
 pi-kill-failed = Could not end the process: { $error }

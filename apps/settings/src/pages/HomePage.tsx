@@ -79,7 +79,7 @@ export function HomePage(props: { onNavigate: (m: ModuleId) => void }) {
         <button
           type="button"
           className="home-card"
-          onClick={() => api.openUrl(`${state.repository_url}/releases`).catch(() => {})}
+          onClick={() => api.openUrl(`${state.repository_url}/${state.store ? "blob/main/CHANGELOG.md" : "releases"}`).catch(() => {})}
         >
           <span className="home-card-icon">
             <SparkleIcon size={22} />

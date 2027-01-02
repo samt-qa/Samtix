@@ -45,6 +45,27 @@ pwsh scripts/package.ps1 -SkipBuild # packages what is already in target\release
 
 Needs Rust (MSVC), Node.js 22+ and Inno Setup 6 (`winget install JRSoftware.InnoSetup`). Output goes to `target\package\`.
 
+## Microsoft Store package
+
+```powershell
+pwsh scripts/package.ps1                # builds the executables
+pwsh scripts/build-store-package.ps1    # target\store\Samtix-<v>-x64.msix
+```
+
+Upload the `.msix` in Partner Center; it is not signed here, Microsoft signs it. The Store refuses versions that start with 0 (pass `-Version 1.0.0` until `Cargo.toml` gets there), and each upload needs a higher version than the last.
+
+The executables are the same files as in the installer. They notice the package's `AppxManifest.xml` next to them (`crates/platform/src/store.rs`) and then:
+
+- keep settings in `%LOCALAPPDATA%\Packages\SamtSoftware.Samtix_w4gvyrej5ggb0\LocalState`, which Windows deletes with the app;
+- use the startup task from the manifest instead of the `Run` key;
+- take the Explorer menu from the manifest: nothing is registered, the setting only hides or shows the entry, and there are no classic verbs (so none on drives);
+- hide the update check and everything that restarts as administrator;
+- open Settings when started by the user.
+
+Logos come from `python packaging/store/make-assets.py`.
+
+To try a build, with Developer Mode on: `Add-AppxPackage -Register target\store\layout\AppxManifest.xml`. Remove it with `Get-AppxPackage SamtSoftware.Samtix | Remove-AppxPackage`.
+
 ## How install and uninstall work
 
 - The installer asks a running Samtix to exit (`samtix --quit`) before replacing files, so upgrades need no reboot.

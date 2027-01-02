@@ -32,6 +32,7 @@ pub(crate) mod screenshot;
 pub(crate) mod shell_ext;
 pub(crate) mod shell_menu;
 pub(crate) mod sound;
+pub(crate) mod store;
 pub(crate) mod test_edit;
 pub(crate) mod text_io;
 pub(crate) mod thermal;

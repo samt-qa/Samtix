@@ -20,8 +20,9 @@
 #![cfg_attr(not(feature = "shell-ext"), allow(dead_code))]
 
 use std::os::windows::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use ::windows::Win32::Foundation::{
     CLASS_E_NOAGGREGATION, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
@@ -42,6 +43,12 @@ use crate::shell_menu::ShellTarget;
 pub const CLSID_ITEMS: GUID = GUID::from_u128(0x6f1c2b8e_2d4a_4e57_9a3c_51a7c0d2e9b1);
 /// The empty area inside an open folder.
 pub const CLSID_BACKGROUND: GUID = GUID::from_u128(0x6f1c2b8e_2d4a_4e57_9a3c_51a7c0d2e9b2);
+
+/// The same two in the Microsoft Store package
+/// (`packaging/store/AppxManifest.xml`), which can be installed next to the
+/// GitHub version.
+pub const CLSID_STORE_ITEMS: GUID = GUID::from_u128(0x6f1c2b8e_2d4a_4e57_9a3c_51a7c0d2e9b3);
+pub const CLSID_STORE_BACKGROUND: GUID = GUID::from_u128(0x6f1c2b8e_2d4a_4e57_9a3c_51a7c0d2e9b4);
 
 /// Longest command line handed to one launch (Windows allows 32767).
 const MAX_COMMAND: usize = 30_000;
@@ -103,12 +110,32 @@ struct Verb {
     multi: bool,
 }
 
+/// The Samtix folder when it is the Store package. Its path has the version
+/// in it, so paths in the list are stale after an update until the runner
+/// starts again.
+fn store_dir() -> Option<&'static Path> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| install_dir().filter(|d| crate::store::is_store_dir(d)))
+        .as_deref()
+}
+
+/// `exe` moved to the folder `dir`.
+fn in_dir(exe: &str, dir: &Path) -> Option<String> {
+    Some(dir.join(Path::new(exe).file_name()?).display().to_string())
+}
+
 fn read_verb(t: ShellTarget, key: &str) -> Option<Verb> {
     let path = format!("{LIST_ROOT}\\{}\\{key}", list_name(t));
+    let mut exe = get_string(&path, "Exe")?;
+    let mut icon = get_string(&path, "Icon").unwrap_or_default();
+    if let Some(dir) = store_dir() {
+        exe = in_dir(&exe, dir)?;
+        icon = format!("\"{exe}\",0");
+    }
     Some(Verb {
         label: get_string(&path, "Label")?,
-        icon: get_string(&path, "Icon").unwrap_or_default(),
-        exe: get_string(&path, "Exe")?,
+        icon,
+        exe,
         args: get_string(&path, "Args").unwrap_or_default(),
         multi: get_string(&path, "Multi").as_deref() == Some("1"),
     })
@@ -117,6 +144,10 @@ fn read_verb(t: ShellTarget, key: &str) -> Option<Verb> {
 /// Keys a handler can offer: every key of the lists it covers, in a stable
 /// order.
 fn keys_for(background: bool) -> Vec<String> {
+    // The Store package cannot unregister its menu: the switch hides it.
+    if store_dir().is_some() && !super::shell_menu::modern() {
+        return Vec::new();
+    }
     let mut keys = Vec::new();
     for t in ALL_TARGETS {
         if (t == ShellTarget::FolderBackground) != background
@@ -187,7 +218,7 @@ fn dup(s: &str) -> ::windows::core::Result<PWSTR> {
 }
 
 /// Directory of this DLL (the Samtix install folder).
-fn install_dir() -> Option<std::path::PathBuf> {
+fn install_dir() -> Option<PathBuf> {
     use ::windows::Win32::Foundation::HMODULE;
     use ::windows::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -462,9 +493,9 @@ pub unsafe extern "system" fn DllGetClassObject(
     unsafe { ppv.write(std::ptr::null_mut()) };
     // SAFETY: non-null pointer from COM to a GUID.
     let clsid = unsafe { *rclsid };
-    let background = if clsid == CLSID_ITEMS {
+    let background = if clsid == CLSID_ITEMS || clsid == CLSID_STORE_ITEMS {
         false
-    } else if clsid == CLSID_BACKGROUND {
+    } else if clsid == CLSID_BACKGROUND || clsid == CLSID_STORE_BACKGROUND {
         true
     } else {
         return ::windows::Win32::Foundation::CLASS_E_CLASSNOTAVAILABLE;
@@ -502,6 +533,14 @@ mod tests {
     }
 
     #[test]
+    fn listed_programs_follow_the_package_folder() {
+        assert_eq!(
+            in_dir(r"C:\old 1.0\samtix-rename.exe", Path::new(r"C:\new 1.1")).as_deref(),
+            Some(r"C:\new 1.1\samtix-rename.exe")
+        );
+    }
+
+    #[test]
     fn chunks_stay_under_the_limit() {
         let paths: Vec<String> = (0..10).map(|i| format!("C:\\folder\\{i:04}")).collect();
         let groups = chunks(&paths, 40);
@@ -516,7 +555,8 @@ mod tests {
 
     /// The registered handler (through COM, the way Explorer reaches it)
     /// lists the Samtix verbs for a folder. Needs the menu package
-    /// registered (`modern_menu::install`, or Developer Mode).
+    /// registered (`modern_menu::install`, or Developer Mode), or the Store
+    /// package with `SAMTIX_STORE` set.
     #[test]
     #[ignore = "live: needs the Samtix menu package registered"]
     fn live_handler_lists_verbs() {
@@ -543,7 +583,12 @@ mod tests {
             let item: IShellItem =
                 SHCreateItemFromParsingName(&HSTRING::from(dir.as_os_str()), None).expect("item");
             let items: IShellItemArray = SHCreateShellItemArrayFromShellItem(&item).expect("array");
-            for clsid in [CLSID_ITEMS, CLSID_BACKGROUND] {
+            let ids = if std::env::var_os("SAMTIX_STORE").is_some() {
+                [CLSID_STORE_ITEMS, CLSID_STORE_BACKGROUND]
+            } else {
+                [CLSID_ITEMS, CLSID_BACKGROUND]
+            };
+            for clsid in ids {
                 let root: IExplorerCommand =
                     CoCreateInstance(&clsid, None, CLSCTX_ALL).expect("handler registered");
                 assert_eq!(title(root.GetTitle(&items).expect("title")), "Samtix");

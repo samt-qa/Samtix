@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Microsoft Store package. Built by scripts/build-store-package.ps1, which
+  fills in $VERSION$. Microsoft signs the package when it is published.
+
+  Identity comes from Partner Center (Product identity) and must not change.
+  Name and TaskId must match crates/platform/src/store.rs, the CLSIDs
+  crates/platform/src/windows/shell_ext.rs (a test checks both).
+  Packaged menus cannot target drives.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap rescap desktop desktop4 desktop5 com">
+  <Identity
+    Name="SamtSoftware.Samtix"
+    ProcessorArchitecture="x64"
+    Publisher="CN=8E4CFA04-1EF6-4663-AA86-19A6D514B850"
+    Version="$VERSION$" />
+  <Properties>
+    <DisplayName>Samtix</DisplayName>
+    <PublisherDisplayName>Samt Software</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="ar-sa" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+  <Applications>
+    <Application Id="Samtix" Executable="samtix.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Samtix"
+        Description="Small tools for Windows in one app"
+        BackgroundColor="transparent"
+        Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Off until the user turns on "Start when I sign in". -->
+        <desktop:Extension Category="windows.startupTask" Executable="samtix.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="SamtixStartup" Enabled="false" DisplayName="Samtix" />
+        </desktop:Extension>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="Samtix" Clsid="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B3" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="Samtix" Clsid="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B3" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory\Background">
+              <desktop5:Verb Id="SamtixHere" Clsid="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B4" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Samtix File Explorer menu">
+              <com:Class Id="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B3" Path="samtix_shell.dll" ThreadingModel="STA" />
+              <com:Class Id="6F1C2B8E-2D4A-4E57-9A3C-51A7C0D2E9B4" Path="samtix_shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

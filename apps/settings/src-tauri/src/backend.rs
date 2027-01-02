@@ -110,6 +110,10 @@ pub struct AppState {
     pub config_dir: String,
     pub repository_url: &'static str,
     pub releases_api_url: &'static str,
+    /// Microsoft Store build: no update check and no "run as administrator".
+    pub store: bool,
+    /// Turned off in Windows' own startup list (Store build only).
+    pub startup_blocked: bool,
     pub initial_page: Option<String>,
 }
 
@@ -387,6 +391,8 @@ impl<R: Runner> Backend<R> {
             config_dir: self.store.dir().display().to_string(),
             repository_url: brand::REPOSITORY_URL,
             releases_api_url: brand::RELEASES_API_URL,
+            store: samtix_platform::store::is_store(),
+            startup_blocked: samtix_platform::store::startup_blocked(),
             initial_page,
         }
     }

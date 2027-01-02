@@ -103,7 +103,9 @@ function Ports({ startup, lang }: { startup: PiStartup; lang: Lang }) {
           setMessage({ text: l10n.getString("pi-killed", { name: r.process, pid: formatNumber(r.pid, lang) }) });
           break;
         case "access_denied":
-          setMessage({ text: l10n.getString("pi-kill-denied"), admin: !res.elevated });
+          setMessage({ text: l10n.getString(startup.can_elevate ? "pi-kill-denied" : "pi-kill-denied-store"),
+            admin: startup.can_elevate && !res.elevated,
+          });
           break;
         case "not_found":
           setMessage({ text: l10n.getString("pi-kill-gone") });
@@ -155,7 +157,7 @@ function Ports({ startup, lang }: { startup: PiStartup; lang: Lang }) {
         <div className="util-header-actions">
           {startup.elevated ? (
             <span className="dm-badge">{l10n.getString("pi-admin-badge")}</span>
-          ) : (
+          ) : !startup.can_elevate ? null : (
             <Button variant="ghost" onClick={restartAdmin} title={l10n.getString("pi-admin-hint")}>
               {l10n.getString("pi-restart-admin")}
             </Button>

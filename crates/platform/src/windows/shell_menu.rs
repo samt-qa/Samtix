@@ -248,6 +248,10 @@ fn write_classic_from_list(t: ShellTarget, key: &str) -> Result<()> {
 }
 
 fn write_classic(t: ShellTarget, key: &str, label: &str, icon: &str, command: &str) -> Result<()> {
+    // Explorer does not see what the Store package writes to the registry.
+    if crate::store::is_store() {
+        return Ok(());
+    }
     let (class, _) = class_of(t);
     let base = verb_path(class, key);
     set_string(&base, None, label)?;

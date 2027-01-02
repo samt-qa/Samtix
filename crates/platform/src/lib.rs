@@ -21,6 +21,7 @@ pub mod ports;
 pub mod screenshot;
 pub mod shell_menu;
 pub mod sound;
+pub mod store;
 pub mod text_io;
 pub mod thermal;
 mod types;
@@ -76,10 +77,16 @@ pub const PORTABLE_MARKER: &str = "portable.txt";
 ///
 /// In portable mode (a [`PORTABLE_MARKER`] file next to the executable) this
 /// is the `data` folder beside it, so the whole app lives in one folder.
-/// Otherwise it is the per-user folder (`%APPDATA%\Samt\Samtix` on Windows).
+/// The Microsoft Store build uses its package folder ([`store`]). Otherwise
+/// it is the per-user folder (`%APPDATA%\Samt\Samtix` on Windows).
 pub fn config_dir() -> Result<PathBuf> {
     let exe = std::env::current_exe()?;
     if let Some(dir) = exe.parent().and_then(portable_data_dir) {
+        return Ok(dir);
+    }
+    if store::is_store()
+        && let Some(dir) = store::local_state()
+    {
         return Ok(dir);
     }
     imp::config_dir()

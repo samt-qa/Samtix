@@ -74,6 +74,10 @@ export interface AppState {
   config_dir: string;
   repository_url: string;
   releases_api_url: string;
+  /** Microsoft Store build: no update check and no "run as administrator". */
+  store: boolean;
+  /** Turned off in Windows' own startup list (Store build only). */
+  startup_blocked: boolean;
   initial_page: string | null;
 }
 
@@ -459,6 +463,8 @@ function mockBridge(): Bridge {
     config_dir: "C:\\Users\\you\\AppData\\Roaming\\Samt\\Samtix",
     repository_url: "https://github.com/samt-qa/Samtix",
     releases_api_url: "https://api.github.com/repos/samt-qa/Samtix/releases/latest",
+    store: new URLSearchParams(location.search).has("store"),
+    startup_blocked: false,
     initial_page: new URLSearchParams(location.search).get("page"),
   });
   const ok = async () => {};

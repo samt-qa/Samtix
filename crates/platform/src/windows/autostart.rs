@@ -1,4 +1,5 @@
-//! Start with Windows through the per-user `Run` key (no admin needed).
+//! Start with Windows through the per-user `Run` key (no admin needed), or
+//! the package's startup task in the Microsoft Store build.
 //! PowerToys uses a scheduled task (`auto_start_helper.cpp`) so it can start
 //! elevated; that variant is used here only when "run as administrator" is on
 //! and is planned together with the installer (Phase 5).
@@ -42,6 +43,9 @@ pub(crate) fn remove() -> Result<()> {
 
 impl Autostart for NativePlatform {
     fn autostart_enabled(&self) -> Result<bool> {
+        if crate::store::is_store() {
+            return super::store::startup_enabled();
+        }
         let name = value_name();
         // SAFETY: querying only the size (no data buffer); strings are valid.
         let e = unsafe {
@@ -62,6 +66,9 @@ impl Autostart for NativePlatform {
     }
 
     fn set_autostart(&mut self, enabled: bool) -> Result<()> {
+        if crate::store::is_store() {
+            return super::store::set_startup(enabled);
+        }
         if !enabled {
             return remove();
         }

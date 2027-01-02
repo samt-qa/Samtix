@@ -143,6 +143,8 @@ export type KillResult =
 export interface PiStartup extends Common {
   settings: Record<string, unknown>;
   elevated: boolean;
+  /** False in the Microsoft Store build: no restart as administrator. */
+  can_elevate: boolean;
 }
 
 // ----- timers -----------------------------------------------------------------
@@ -484,6 +486,7 @@ function mockBridge(): Bridge {
       ...common(),
       settings: { auto_refresh: true, refresh_seconds: 3, show_tcp: true, show_udp: true, listening_only: false },
       elevated: false,
+      can_elevate: !new URLSearchParams(location.search).has("store"),
     }),
     piList: async (filter) => {
       const q = filter.query.trim().replace(/^:/, "");

@@ -197,26 +197,35 @@ export function GeneralPage() {
         <SwitchRow
           icon={<PowerIcon />}
           label={l10n.getString("run-at-startup")}
-          hint={l10n.getString("run-at-startup-hint")}
-          checked={general.run_at_startup}
-          onChange={(run_at_startup) => updateGeneral({ run_at_startup })}
-        />
-        <SwitchRow
-          icon={<ShieldIcon />}
-          label={l10n.getString("run-elevated")}
           hint={
             <>
-              {l10n.getString("run-elevated-hint")}
-              {elevatedNow !== undefined && (
-                <span className="badge" data-on={elevatedNow}>
-                  {l10n.getString(elevatedNow ? "elevated-now" : "not-elevated-now")}
-                </span>
+              {l10n.getString("run-at-startup-hint")}
+              {general.run_at_startup && state.startup_blocked && (
+                <span className="text-error"> {l10n.getString("run-at-startup-blocked")}</span>
               )}
             </>
           }
-          checked={general.run_elevated}
-          onChange={(run_elevated) => updateGeneral({ run_elevated })}
+          checked={general.run_at_startup}
+          onChange={(run_at_startup) => updateGeneral({ run_at_startup })}
         />
+        {!state.store && (
+          <SwitchRow
+            icon={<ShieldIcon />}
+            label={l10n.getString("run-elevated")}
+            hint={
+              <>
+                {l10n.getString("run-elevated-hint")}
+                {elevatedNow !== undefined && (
+                  <span className="badge" data-on={elevatedNow}>
+                    {l10n.getString(elevatedNow ? "elevated-now" : "not-elevated-now")}
+                  </span>
+                )}
+              </>
+            }
+            checked={general.run_elevated}
+            onChange={(run_elevated) => updateGeneral({ run_elevated })}
+          />
+        )}
       </Group>
 
       {state.os === "windows" && (
@@ -226,7 +235,7 @@ export function GeneralPage() {
             label={l10n.getString("windows11-menu")}
             hint={
               <>
-                {l10n.getString("windows11-menu-hint")}
+                {l10n.getString(state.store ? "windows11-menu-hint-store" : "windows11-menu-hint")}
                 {general.windows11_menu && menuState && menuState !== "off" && (
                   <span
                     className="badge"
@@ -283,7 +292,7 @@ export function GeneralPage() {
           label={l10n.getString("current-version", { version: state.version })}
           hint={
             <span aria-live="polite">
-              {update.kind === "idle" && l10n.getString("updates-hint")}
+              {update.kind === "idle" && l10n.getString(state.store ? "updates-hint-store" : "updates-hint")}
               {update.kind === "checking" && l10n.getString("updates-checking")}
               {update.kind === "latest" && l10n.getString("updates-latest")}
               {update.kind === "failed" && <span className="text-error">{l10n.getString("updates-failed")}</span>}
@@ -295,7 +304,7 @@ export function GeneralPage() {
             </span>
           }
         >
-          {update.kind === "available" ? (
+          {state.store ? null : update.kind === "available" ? (
             <Button variant="primary" onClick={() => api.openUrl(update.url)}>
               {l10n.getString("updates-download")}
               <ExternalIcon />

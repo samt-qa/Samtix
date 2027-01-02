@@ -172,7 +172,14 @@ fn registered_dir() -> Option<PathBuf> {
 /// register (or update) the package and hide the classic verbs, or remove
 /// it and bring the classic verbs back. Any failure leaves the classic
 /// verbs in place.
+///
+/// In the Store build the menu is part of the app's own package: nothing is
+/// registered, and the handler shows its entry while the setting is on.
 pub fn sync(want: bool, dir: &Path) -> Result<Status> {
+    if crate::store::is_store() {
+        shell_menu::set_modern(want)?;
+        return Ok(if want { Status::Active } else { Status::Off });
+    }
     if !want {
         shell_menu::set_modern(false)?;
         remove()?;

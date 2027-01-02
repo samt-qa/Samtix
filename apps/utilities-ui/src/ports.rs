@@ -18,6 +18,8 @@ pub struct PiStartup {
     common: Common,
     settings: Value,
     elevated: bool,
+    /// Whether a restart as administrator is offered (not in the Store build).
+    can_elevate: bool,
 }
 
 #[derive(Serialize)]
@@ -33,6 +35,7 @@ pub fn pi_startup(cfg: State<'_, Config>) -> PiStartup {
         common: cfg.common(),
         settings: cfg.module(port_inspector::ID, port_inspector::default_settings()),
         elevated: samtix_platform::is_elevated(),
+        can_elevate: !samtix_platform::store::is_store(),
     }
 }
 
@@ -113,6 +116,9 @@ pub fn pi_kill(pid: u32, name: String) -> KillResult {
 /// (then this one exits).
 #[tauri::command(async)]
 pub fn pi_restart_elevated(app: AppHandle) -> bool {
+    if samtix_platform::store::is_store() {
+        return false;
+    }
     let args = [
         "--page".to_owned(),
         "ports".to_owned(),

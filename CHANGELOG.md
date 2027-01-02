@@ -7,6 +7,13 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- A Microsoft Store package (`scripts/build-store-package.ps1`). There, updates come from
+  the Store, starting with Windows uses the system's startup list, settings live in the
+  package folder and go with the app, and "run as administrator" is not offered. The
+  right-click menu is the Windows 11 "Samtix" entry only: no classic entries and none on
+  drives.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
