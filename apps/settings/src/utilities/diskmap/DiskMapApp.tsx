@@ -477,7 +477,8 @@ function Treemap(props: {
         data-kind={n.kind}
         data-depth={depth}
         data-selected={props.selected === n.id}
-        style={{ ...style(box(r)), "--tile": color } as CSSProperties}
+        // Nested tiles are already mirrored inside their parent.
+        style={{ ...style(depth === 1 ? box(r) : r), "--tile": color } as CSSProperties}
         role="button"
         tabIndex={depth === 1 ? 0 : -1}
         aria-label={`${label}, ${props.bytes(n.size)}`}

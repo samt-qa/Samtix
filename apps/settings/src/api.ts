@@ -441,9 +441,10 @@ function mockBridge(): Bridge {
       elevated: false,
       language: data.general.language,
       active_modules: [],
-      // Mirrors a real case: PowerToys already owns Win+Shift+C.
+      // Mirrors a real case: PowerToys already owns Win+Shift+C. `?store` is
+      // for the Store screenshots, which show a clean state.
       hotkey_conflicts:
-        (data.modules.color_picker?.hotkey ?? "Win+Shift+C") === "Win+Shift+C"
+        !query.has("store") && (data.modules.color_picker?.hotkey ?? "Win+Shift+C") === "Win+Shift+C"
           ? { color_picker: ["Win+Shift+C"] }
           : {},
       explorer_menu: data.general.windows11_menu === false ? { state: "off" } : { state: "active" },
@@ -459,7 +460,7 @@ function mockBridge(): Bridge {
     })),
     runtime: runtime(),
     os: "windows",
-    version: "0.1.0",
+    version: query.has("store") ? "1.0.0" : "0.1.0",
     config_dir: "C:\\Users\\you\\AppData\\Roaming\\Samt\\Samtix",
     repository_url: "https://github.com/samt-qa/Samtix",
     releases_api_url: "https://api.github.com/repos/samt-qa/Samtix/releases/latest",

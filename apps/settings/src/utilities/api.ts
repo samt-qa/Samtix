@@ -324,7 +324,7 @@ function mockBridge(): Bridge {
       children: [],
       rest: 0,
       parent,
-      path: p ? `${p.path}\\${name}` : name,
+      path: p ? `${p.path.replace(/\\$/, "")}\\${name}` : name,
     };
     nodes.set(id, n);
     if (p) {

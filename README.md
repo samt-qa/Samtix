@@ -29,7 +29,7 @@ Clipboard · Color Picker · Always on Top · Bulk Rename · Text Tools · Snipp
 - **Zero cost when closed.** The settings window and the rename window start only when you open them and exit completely when you close them. The color picker overlay exists only while it is on screen.
 - **Disabled means gone.** A tool you turn off loads nothing and holds no shortcut.
 - **Bilingual by design.** Arabic and English, with a mirrored RTL layout. Every visible string comes from [Fluent](https://projectfluent.org) files that the Rust code and the UI share.
-- **Private.** No telemetry. Nothing leaves your computer unless you click “Check for updates”.
+- **Private.** No telemetry. Nothing leaves your computer unless you click “Check for updates” or turn on clipboard sync between your own PCs. See the [privacy policy](PRIVACY.md).
 - **Built to travel.** All OS-specific code sits behind one platform layer, so Linux and macOS ports need no rewrite.
 
 Measured numbers and the method are in [docs/benchmarks.md](docs/benchmarks.md).

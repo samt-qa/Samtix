@@ -52,7 +52,7 @@ pwsh scripts/package.ps1                # builds the executables
 pwsh scripts/build-store-package.ps1    # target\store\Samtix-<v>-x64.msix
 ```
 
-Upload the `.msix` in Partner Center; it is not signed here, Microsoft signs it. The Store refuses versions that start with 0 (pass `-Version 1.0.0` until `Cargo.toml` gets there), and each upload needs a higher version than the last.
+Upload the `.msix` in Partner Center with the texts in `packaging/store/listing.md`; it is not signed here, Microsoft signs it. The Store refuses versions that start with 0 (pass `-Version 1.0.0` until `Cargo.toml` gets there), and each upload needs a higher version than the last.
 
 The executables are the same files as in the installer. They notice the package's `AppxManifest.xml` next to them (`crates/platform/src/store.rs`) and then:
 

@@ -13,6 +13,11 @@ and Samtix uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   package folder and go with the app, and "run as administrator" is not offered. The
   right-click menu is the Windows 11 "Samtix" entry only: no classic entries and none on
   drives.
+- A [privacy policy](PRIVACY.md) in English and Arabic.
+
+### Fixed
+- Disk space map: in Arabic, the folders inside each block were drawn in the wrong place
+  and their names were missing.
 
 ## [0.3.0] - 2026-12-30
 
