@@ -47,7 +47,7 @@ tauri-plugin-single-instance = "2.5.5"
 # Same versions Tauri/wry already use (no new packages): the WebView2
 # memory target level while a window is minimized (see `webview_mem.rs`).
 webview2-com = "0.39.1"
-windows-core = "0.62.2"
+windows-core = "0.101.0"
 
 [dev-dependencies]
 tempfile.workspace = true
